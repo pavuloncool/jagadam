@@ -144,10 +144,30 @@ Według rozdz. 7. Julia udostępnia link → Magda się rejestruje → kupuje �
 Prospekt wypełnia formularz „Podcasty i lekcje specjalnie dla Ciebie” (cel, branża, poziom, liczba podcastów i lekcji; Turnstile) → zapis do `leads` → e-mail do `admin@` i potwierdzenie do prospekta (Resend) → admin w panelu tworzy ofertę z ceną → system wysyła prospektowi link do Stripe Checkout (jednorazowa cena lub Payment Link) → po zapłacie ten sam mechanizm co we Flow 2.
 **Test:** pełna ścieżka od formularza do opłaconej oferty i nadanego dostępu.
 
+**Decyzje wdrożeniowe Flow 5 (zrealizowane):**
+- Formularz `/specjalnie-dla-ciebie` (bez konta; Turnstile weryfikowany w `/api/leads`; wymagana akceptacja polityki prywatności, wersja zapisana w `leads.privacy_version`; najwyżej 3 zapytania z adresu na dobę).
+- Oferty w tabeli `offers` (migracja 0008): cena, lekcje, podcasty z biblioteki nadawane od razu, podcasty „do przygotowania” (admin przypisuje je do opłaconego zakupu, gdy są gotowe; zwrot je cofa). Nowa oferta anuluje poprzednią nieopłaconą. Panel: `/admin/zapytania`.
+- Link `/oferta/<token>` (losowy token). Płatność wymaga konta: niezalogowany idzie do rejestracji/logowania z powrotem na ofertę. Oferta przypina się do konta, które pierwsze przeszło do płatności; opłacić można ją raz (unikalny indeks `purchases.offer_id`, druga płatność → `needs_review`).
+- Checkout z `price_data` (kwota z oferty), `product_type = custom_offer`; nadaje ten sam webhook (`fulfillCheckout`), z wpisem w `lesson_ledger`. Oferta indywidualna nie liczy się do nagrody za polecenie (nie ma jej w rozdz. 7).
+- Podcast na zamówienie: pole `isPrivate` w Sanity ukrywa go w katalogu i w sprzedaży.
+
+### Etap 6: porządki w koncie kursanta (po zaliczeniu Flow 5, przed językiem ukraińskim)
+Zgłoszone przez właściciela przy teście Flow 5. Kursant, który opłacił ofertę indywidualną, z „Moje konto” → „Zobacz wszystkie podcasty i lekcje” trafia do zwykłego katalogu: pakiet za 549 zł, „Kup podcast”, „Podcast z lekcją”. Wygląda to tak, jakby po zapłacie musiał płacić znowu.
+- „Moje konto” pokazuje to, co już opłacone: ofertę indywidualną (lekcje, podcasty na zamówienie „gotowe X z Y, dostaniesz e-mail”), pakiet i wybory podcastów.
+- Link z konta i katalog nie mogą sugerować ponownego zakupu tego, co kursant już ma; oferty sprzedażowe dopiero jako wyraźnie osobna sekcja „Dokup”.
+- Przy okazji: surowe kody błędów Better Auth (np. `INVALID_TOKEN`) na „Moje konto” zamieniamy na teksty z Sanity, tak jak na stronie oferty.
+**Test:** Prospekt po opłaceniu oferty indywidualnej widzi na koncie, co kupił i co jest w przygotowaniu, i nigdzie nie jest prowadzony do płatności za to samo.
+
 ---
 
 ## 9. Poza zakresem prototypu
 Kalendarz rezerwacji lekcji (na razie saldo + umawianie się mailowo), wielu lektorów i Stripe Connect (prowizja), język ukraiński, B2B i dofinansowania z BUR, faktury i KSeF, praca nad wyglądem.
+
+**Po prototypie: newsletter i zgoda marketingowa.**
+- Na listę trafiają wyłącznie osoby z wyraźną zgodą marketingową: dziś `users.marketingConsent = 1` (checkbox przy rejestracji). Konta bez zgody i leady z Flow 5 (ich zgoda dotyczy tylko przygotowania oferty) nie trafiają.
+- Zgoda zawsze przez osobny, **niezaznaczony** checkbox (RODO, motyw 32; TSUE C-673/17 Planet49; Prawo komunikacji elektronicznej). Nigdy domyślnie zaznaczona.
+- Do zbudowania: zapis daty i źródła zgody (rejestracja, formularz, konto) z wersją treści zgody; wycofanie zgody tak łatwe jak jej wyrażenie (przełącznik w „Moje konto” i link „wypisz się” w każdym mailu); opcjonalny niezaznaczony checkbox zgody w formularzu Flow 5; segmenty/filtry odbiorców; wysyłka (np. Resend Broadcasts) z treścią w Sanity.
+- Przed startem: treść zgody i polityki prywatności do sprawdzenia przez prawnika.
 
 ## 10. Kwestie otwarte (pytać właściciela, nie zgadywać)
 - Treść regulaminu i polityki prywatności (właściciel dostarcza; system tylko wersjonuje i zapisuje akceptację).

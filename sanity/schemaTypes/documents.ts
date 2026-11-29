@@ -121,6 +121,13 @@ export const podcast = defineType({
       readOnly: true,
     }),
     defineField({ name: "isDemo", title: "Darmowe demo", type: "boolean", initialValue: false }),
+    defineField({
+      name: "isPrivate",
+      title: "Na zamówienie (ukryty w katalogu)",
+      type: "boolean",
+      initialValue: false,
+      description: "Podcast przygotowany dla jednej osoby (oferta indywidualna). Nie ma go w katalogu ani w sprzedaży.",
+    }),
   ],
   preview: { select: { title: "title.pl", subtitle: "level" } },
 });
@@ -141,6 +148,7 @@ export const product = defineType({
           { title: "Podcast + lekcja", value: "podcast_lesson" },
           { title: "Pakiet 4 lekcji", value: "lesson_package" },
           { title: "Kontynuacja pakietu", value: "package_continuation" },
+          { title: "Podcasty i lekcje specjalnie dla Ciebie", value: "custom_offer" },
         ],
       },
       validation: (r) => r.required(),

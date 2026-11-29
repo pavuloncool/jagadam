@@ -8,8 +8,9 @@ export default async function AdminHome() {
   const stats = await env.DB.prepare(
     `SELECT (SELECT COUNT(*) FROM users) AS users,
             (SELECT COUNT(*) FROM exercises) AS exercises,
-            (SELECT COUNT(*) FROM purchases WHERE status = 'paid') AS purchases`,
-  ).first<{ users: number; exercises: number; purchases: number }>();
+            (SELECT COUNT(*) FROM purchases WHERE status = 'paid') AS purchases,
+            (SELECT COUNT(*) FROM leads WHERE status = 'new') AS new_leads`,
+  ).first<{ users: number; exercises: number; purchases: number; new_leads: number }>();
   // Kto ma lekcje do umówienia i kto ostatnio o termin prosił.
   const [toBook, requests] = await Promise.all([
     env.DB.prepare(
@@ -37,6 +38,11 @@ export default async function AdminHome() {
             ))}
           </ul>
         </section>
+      )}
+      {(stats?.new_leads ?? 0) > 0 && (
+        <p className="notice">
+          <Link href="/admin/zapytania">{t("admin.home.newLeads", { n: stats?.new_leads ?? 0 })}</Link>
+        </p>
       )}
       <ul>
         <li>

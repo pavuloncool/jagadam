@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const cfg = PRODUCTS[product];
   if (cfg.needsPodcast) {
     const podcast = podcastId ? await getPodcast(podcastId, { fresh: true }) : null;
-    if (!podcast || podcast.isDemo) return back(request, "/podcasty");
+    if (!podcast || podcast.isDemo || podcast.isPrivate) return back(request, "/podcasty");
     if (product === "podcast") {
       const owned = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
         .bind(session.user.id, podcastId)

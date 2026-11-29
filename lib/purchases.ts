@@ -1,6 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { sendTemplateEmail } from "@/lib/email";
-import { CONTINUATION_DAYS, PRODUCTS, isProductKey, type ProductKey } from "@/lib/products";
+import { getOffer, OFFER_PRODUCT, offerPodcastIds } from "@/lib/offers";
+import { CONTINUATION_DAYS, PRODUCTS, isProductKey } from "@/lib/products";
 import {
   REFERRAL_PRODUCTS,
   REFERRAL_REFUND_DAYS,
@@ -67,6 +68,45 @@ export async function getContinuationBase(userId: string): Promise<ContinuationB
 
 // --- Realizacja zakupu ---------------------------------------------------------------
 
+type Grant = {
+  podcastIds: string[];
+  /** purchases.podcast_id: podcast wybrany przy zakupie (produkty z biblioteki). */
+  podcastIdCol: string | null;
+  lessons: number;
+  picks: number;
+  baseId: number | null;
+  offerId: number | null;
+  offerInactive?: boolean;
+};
+
+/** Co nadaje sesja: produkt z cennika (PRODUCTS) albo oferta indywidualna (offers). */
+async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant | null> {
+  if (product === OFFER_PRODUCT) {
+    const offer = await getOffer(Number(s.metadata.offer_id));
+    if (!offer) return null;
+    return {
+      podcastIds: offerPodcastIds(offer),
+      podcastIdCol: null,
+      lessons: offer.lessons,
+      picks: 0,
+      baseId: null,
+      offerId: offer.id,
+      offerInactive: offer.status === "cancelled" || offer.status === "refunded",
+    };
+  }
+  if (!isProductKey(product)) return null;
+  const cfg = PRODUCTS[product];
+  const podcastId = cfg.needsPodcast ? (s.metadata.podcast_id ?? null) : null;
+  return {
+    podcastIds: podcastId ? [podcastId] : [],
+    podcastIdCol: podcastId,
+    lessons: cfg.lessons,
+    picks: cfg.picks,
+    baseId: cfg.needsBase ? Number(s.metadata.base_purchase_id) || null : null,
+    offerId: null,
+  };
+}
+
 export async function fulfillCheckout(eventId: string, type: string, s: CheckoutSession): Promise<HandleResult> {
   if (await seen(eventId)) return "duplicate";
   // BLIK/P24 mogą być asynchroniczne: wtedy nadajemy dopiero przy async_payment_succeeded.
@@ -77,7 +117,7 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
 
   const userId = s.metadata.user_id ?? s.client_reference_id;
   const product = s.metadata.product;
-  if (!userId || !isProductKey(product)) {
+  if (!userId || !(isProductKey(product) || product === OFFER_PRODUCT)) {
     console.error("[stripe] sesja bez user_id/product", s.id);
     return recordOnly(eventId, type);
   }
@@ -88,21 +128,33 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     console.error("[stripe] sesja dla nieistniejącego konta", s.id, userId);
     return recordOnly(eventId, type);
   }
-  const cfg = PRODUCTS[product];
-  const podcastId = cfg.needsPodcast ? (s.metadata.podcast_id ?? null) : null;
-  const baseId = cfg.needsBase ? Number(s.metadata.base_purchase_id) || null : null;
+  const grant = await resolveGrant(product, s);
+  if (!grant) {
+    console.error("[stripe] sesja z nieznaną ofertą", s.id);
+    return recordOnly(eventId, type);
+  }
+  const { podcastIds, lessons, picks, baseId, offerId } = grant;
   const consentAt = Number(s.metadata.digital_consent_at) || null;
   const purchaseId = `(SELECT id FROM purchases WHERE stripe_session_id = ?)`;
 
-  const insertPurchase = (status: "paid" | "needs_review", lessons: number) =>
+  const insertPurchase = (status: "paid" | "needs_review", lessonsGranted: number) =>
     env.DB.prepare(
       `INSERT INTO purchases (user_id, stripe_session_id, stripe_payment_intent, product_type, amount_pln, status,
-                              podcast_id, lessons_granted, digital_consent_at, base_purchase_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(userId, s.id, s.payment_intent, product, s.amount_total ?? 0, status, podcastId, lessons, consentAt, baseId);
+                              podcast_id, lessons_granted, digital_consent_at, base_purchase_id, offer_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(userId, s.id, s.payment_intent, product, s.amount_total ?? 0, status,
+      grant.podcastIdCol, lessonsGranted, consentAt, baseId, offerId);
 
-  const stmts = [recordEvent(eventId, type), insertPurchase("paid", cfg.lessons)];
-  if (podcastId) {
+  const review = async () => {
+    await env.DB.batch([recordEvent(eventId, type), insertPurchase("needs_review", 0)]);
+    waitUntil(notifyAdmin(userId, product, s).catch((err) => console.error("[stripe] admin e-mail", err)));
+    return "needs_review" as const;
+  };
+  // Oferta anulowana przez admina, a mimo to opłacona (sesja Checkout otwarta wcześniej): decyduje admin.
+  if (grant.offerInactive) return review();
+
+  const stmts = [recordEvent(eventId, type), insertPurchase("paid", lessons)];
+  for (const podcastId of podcastIds) {
     // Prezent lub demo zamienia się w zakup (odebranie prezentu nie zabierze opłaconego dostępu).
     stmts.push(
       env.DB.prepare(
@@ -112,22 +164,32 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
       ).bind(userId, podcastId, s.id),
     );
   }
-  if (cfg.picks > 0) {
+  if (picks > 0) {
     stmts.push(
       env.DB.prepare(
         `INSERT INTO podcast_picks (purchase_id, user_id, picks_total) VALUES (${purchaseId}, ?, ?)`,
-      ).bind(s.id, userId, cfg.picks),
+      ).bind(s.id, userId, picks),
     );
   }
-  if (cfg.lessons > 0) {
+  if (lessons > 0) {
     stmts.push(
       env.DB.prepare(
         `INSERT INTO lesson_balance (user_id, lessons_total) VALUES (?, ?)
          ON CONFLICT(user_id) DO UPDATE SET lessons_total = lessons_total + excluded.lessons_total, updated_at = unixepoch()`,
-      ).bind(userId, cfg.lessons),
+      ).bind(userId, lessons),
       env.DB.prepare(
         `INSERT INTO lesson_ledger (user_id, kind, delta_total, purchase_id) VALUES (?, 'purchase', ?, ${purchaseId})`,
-      ).bind(userId, cfg.lessons, s.id),
+      ).bind(userId, lessons, s.id),
+    );
+  }
+  if (offerId) {
+    stmts.push(
+      env.DB.prepare(
+        `UPDATE offers SET status = 'paid', user_id = ?, purchase_id = ${purchaseId}, paid_at = unixepoch() WHERE id = ?`,
+      ).bind(userId, s.id, offerId),
+      env.DB.prepare(
+        "UPDATE leads SET status = 'paid' WHERE id = (SELECT lead_id FROM offers WHERE id = ?)",
+      ).bind(offerId),
     );
   }
 
@@ -144,17 +206,16 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     if (raced) return recordOnly(eventId, type);
     // Druga opłacona Kontynuacja na ten sam zakup (np. dwie równoległe sesje Checkout):
     // zapisujemy płatność do ręcznej decyzji, niczego nie nadajemy.
-    if (baseId && String(e).includes("base_purchase_id")) {
-      await env.DB.batch([recordEvent(eventId, type), insertPurchase("needs_review", 0)]);
-      waitUntil(notifyAdmin(userId, product, s).catch((err) => console.error("[stripe] admin e-mail", err)));
-      return "needs_review";
+    // To samo dla drugiej płatności za jedną ofertę.
+    if ((baseId && String(e).includes("base_purchase_id")) || (offerId && String(e).includes("offer_id"))) {
+      return review();
     }
     throw e;
   }
 
   waitUntil(sendConfirmation(userId, product, s.amount_total ?? 0).catch((e) => console.error("[stripe] e-mail", e)));
   waitUntil(
-    notifyNewPurchase(userId, product, s.amount_total ?? 0, cfg.lessons).catch((e) => console.error("[stripe] admin e-mail", e)),
+    notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons).catch((e) => console.error("[stripe] admin e-mail", e)),
   );
   if (rewardIdx !== null && results[rewardIdx].meta.changes === 1) {
     waitUntil(sendRewardEmail(userId).catch((e) => console.error("[referral] e-mail", e)));
@@ -169,7 +230,7 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
  * UNIQUE(referee_id) + DO NOTHING: jedna polecona osoba daje najwyżej jedną nagrodę.
  * Zwraca indeks instrukcji w batchu albo null, gdy konto nie jest polecone.
  */
-async function addReferralReward(stmts: D1PreparedStatement[], userId: string, product: ProductKey, sessionId: string) {
+async function addReferralReward(stmts: D1PreparedStatement[], userId: string, product: string, sessionId: string) {
   const ref = await env.DB.prepare(
     `SELECT a.referralCode AS code FROM users u JOIN users a ON a.id = u.referredByUserId
      WHERE u.id = ? AND u.referredAt IS NOT NULL
@@ -238,7 +299,7 @@ async function sendConfirmation(userId: string, product: string, amount: number)
  * Każdy zakup: informacja dla admina („Nowy zakup: …”). Sygnał do działania („Nowe lekcje do umówienia”)
  * przychodzi osobno, gdy kursant poprosi o termin.
  */
-async function notifyNewPurchase(userId: string, product: ProductKey, amount: number, lessons: number) {
+async function notifyNewPurchase(userId: string, product: string, amount: number, lessons: number) {
   const user = await getUser(userId);
   if (!user) return;
   await sendTemplateEmail(
@@ -265,7 +326,7 @@ export async function lessonsLeft(userId: string) {
   return row?.n ?? 0;
 }
 
-async function notifyAdmin(userId: string, product: ProductKey, s: CheckoutSession) {
+async function notifyAdmin(userId: string, product: string, s: CheckoutSession) {
   const user = await getUser(userId);
   await sendTemplateEmail("admin.needsReview", env.ADMIN_EMAIL, {
     name: user?.name ?? userId,
@@ -301,6 +362,11 @@ export async function refundCharge(eventId: string, type: string, charge: Charge
     env.DB.prepare("UPDATE purchases SET status = 'refunded', refunded_at = unixepoch() WHERE id = ?").bind(purchase.id),
     env.DB.prepare("DELETE FROM entitlements WHERE purchase_id = ? AND source = 'purchase'").bind(purchase.id),
     env.DB.prepare("DELETE FROM podcast_picks WHERE purchase_id = ?").bind(purchase.id),
+    // Zwrot oferty indywidualnej: zapytanie wraca do „zamkniętych”; admin może je otworzyć i wysłać nową ofertę.
+    env.DB.prepare(
+      "UPDATE leads SET status = 'closed' WHERE id = (SELECT lead_id FROM offers WHERE purchase_id = ?)",
+    ).bind(purchase.id),
+    env.DB.prepare("UPDATE offers SET status = 'refunded' WHERE purchase_id = ?").bind(purchase.id),
     // Zwrot w 30 dni od zakupu unieważnia niewykorzystany kod nagrody, który ten zakup dał
     // (przy progu za podcasty: także zwrot wcześniejszego podcastu, który się do progu liczył).
     env.DB.prepare(
@@ -367,7 +433,7 @@ export type PickResult = "done" | "none" | "owned" | "invalid";
  */
 export async function pickPodcast(userId: string, podcastId: string): Promise<PickResult> {
   const podcast = await getPodcast(podcastId, { fresh: true });
-  if (!podcast || podcast.isDemo) return "invalid";
+  if (!podcast || podcast.isDemo || podcast.isPrivate) return "invalid";
   const owned = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
     .bind(userId, podcastId)
     .first();

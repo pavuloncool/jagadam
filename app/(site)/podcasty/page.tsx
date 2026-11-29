@@ -13,7 +13,7 @@ export default async function CatalogPage({
 }) {
   const { ok, error } = await searchParams;
   const [t, catalog, podcasts, session] = await Promise.all([getT(), getCatalog(), getAllPodcasts(), getSession()]);
-  const paid = podcasts.filter((p) => !p.isDemo);
+  const paid = podcasts.filter((p) => !p.isDemo && !p.isPrivate);
 
   const owned = new Set<string>();
   let picks = 0;

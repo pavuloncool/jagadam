@@ -16,6 +16,7 @@ export default async function SiteLayout({ children }: Readonly<{ children: Reac
         <nav>
           <Link href="/">{t("nav.brand")}</Link>
           <Link href="/podcasty">{t("nav.podcasts")}</Link>
+          <Link href="/specjalnie-dla-ciebie">{t("nav.custom")}</Link>
           <span className="spacer" />
           {session ? (
             <>

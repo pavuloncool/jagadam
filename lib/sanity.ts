@@ -88,9 +88,11 @@ export type Podcast = {
   chapters?: { _key: string; title?: Localized; startSec: number }[];
   audioKey?: string;
   isDemo?: boolean;
+  /** Podcast na zamówienie (Flow 5): ukryty w katalogu, nadawany tylko z oferty indywidualnej. */
+  isPrivate?: boolean;
 };
 
-const PODCAST_FIELDS = `_id, title, slug, level, topic, description, chapters[]{_key, title, startSec}, audioKey, isDemo`;
+const PODCAST_FIELDS = `_id, title, slug, level, topic, description, chapters[]{_key, title, startSec}, audioKey, isDemo, isPrivate`;
 
 export function getPodcast(id: string, { fresh = false } = {}) {
   return (fresh ? sanityFresh : sanity).fetch<Podcast | null>(

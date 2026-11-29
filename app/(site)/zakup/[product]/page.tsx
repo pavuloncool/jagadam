@@ -26,7 +26,7 @@ export default async function PurchasePage({
     getSession(),
     cfg.needsPodcast && podcastId ? getPodcast(podcastId) : Promise.resolve(null),
   ]);
-  if (cfg.needsPodcast && (!podcast || podcast.isDemo)) redirect("/podcasty");
+  if (cfg.needsPodcast && (!podcast || podcast.isDemo || podcast.isPrivate)) redirect("/podcasty");
   // Kontynuacja: tylko dla zalogowanego z zakupem „Podcast + lekcja” z ostatnich 30 dni.
   const base = cfg.needsBase && session ? await getContinuationBase(session.user.id) : null;
   if (cfg.needsBase && session && !base) redirect("/podcasty?error=purchase.errNoContinuation");
