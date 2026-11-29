@@ -122,6 +122,18 @@ export function getDemoPodcasts() {
   return sanity.fetch<Podcast[]>(`*[_type == "podcast" && isDemo == true] | order(_createdAt asc){${PODCAST_FIELDS}}`, {}, NO_STORE);
 }
 
+// --- Produkty (nazwy i opisy; ceny w Stripe) ---------------------------------------
+
+export type ProductDoc = { key: string; name?: Localized; description?: Localized };
+
+export function getProducts() {
+  return sanity.fetch<ProductDoc[]>(`*[_type == "product"]{key, name, description}`, {}, NO_STORE);
+}
+
+export async function getProduct(key: string) {
+  return (await getProducts()).find((p) => p.key === key) ?? null;
+}
+
 // --- Szablony e-maili ----------------------------------------------------------------
 
 export async function getEmailTemplate(key: string, locale: Locale = DEFAULT_LOCALE) {

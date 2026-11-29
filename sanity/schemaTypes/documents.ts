@@ -124,3 +124,28 @@ export const podcast = defineType({
   ],
   preview: { select: { title: "title.pl", subtitle: "level" } },
 });
+
+export const product = defineType({
+  name: "product",
+  title: "Produkt",
+  type: "document",
+  fields: [
+    defineField({
+      name: "key",
+      title: "Klucz",
+      type: "string",
+      description: "Produkt w kodzie. Ceny są w Stripe, tu tylko nazwa i opis.",
+      options: {
+        list: [
+          { title: "Podcast z biblioteki", value: "podcast" },
+          { title: "Podcast + lekcja", value: "podcast_lesson" },
+          { title: "Pakiet 4 lekcji", value: "lesson_package" },
+        ],
+      },
+      validation: (r) => r.required(),
+    }),
+    defineField({ name: "name", title: "Nazwa", type: "localeString", validation: (r) => r.required() }),
+    defineField({ name: "description", title: "Opis", type: "localeText" }),
+  ],
+  preview: { select: { title: "name.pl", subtitle: "key" } },
+});

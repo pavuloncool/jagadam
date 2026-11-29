@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getPodcasts, getT } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
@@ -8,19 +9,35 @@ export default async function AccountPage() {
   const session = await getSession();
   if (!session) redirect("/logowanie");
 
-  const { results } = await env.DB.prepare(
-    "SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at",
-  )
-    .bind(session.user.id)
-    .all<{ podcast_id: string; source: string }>();
-
+  const [ents, balance, hasCustomer] = await Promise.all([
+    env.DB.prepare("SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at")
+      .bind(session.user.id)
+      .all<{ podcast_id: string; source: string }>(),
+    env.DB.prepare("SELECT lessons_total, lessons_used FROM lesson_balance WHERE user_id = ?")
+      .bind(session.user.id)
+      .first<{ lessons_total: number; lessons_used: number }>(),
+    env.DB.prepare("SELECT stripeCustomerId FROM users WHERE id = ?")
+      .bind(session.user.id)
+      .first<{ stripeCustomerId: string | null }>(),
+  ]);
+  const results = ents.results;
   const [t, podcasts] = await Promise.all([getT(), getPodcasts(results.map((r) => r.podcast_id))]);
   const byId = new Map(podcasts.map((p) => [p._id, p]));
+  const total = balance?.lessons_total ?? 0;
+  const left = total - (balance?.lessons_used ?? 0);
 
   return (
     <main>
       <h1>{t("account.title")}</h1>
       <p>{t("account.hello", { name: session.user.name })}</p>
+
+      {total > 0 && (
+        <section>
+          <h2>{t("account.lessonsTitle")}</h2>
+          <p>{t("account.lessons", { left, total })}</p>
+          <p className="muted">{t("account.lessonsHint")}</p>
+        </section>
+      )}
 
       <h2>{t("account.podcasts")}</h2>
       {results.length === 0 && <p className="muted">{t("account.empty")}</p>}
@@ -31,6 +48,15 @@ export default async function AccountPage() {
           <PodcastCard key={p._id} podcast={p} t={t} badge={r.source === "demo" ? t("account.demoBadge") : undefined} />
         );
       })}
+      <p>
+        <Link href="/podcasty">{t("account.browse")}</Link>
+      </p>
+
+      {hasCustomer?.stripeCustomerId && (
+        <form method="post" action="/api/billing-portal">
+          <button type="submit">{t("account.billing")}</button>
+        </form>
+      )}
     </main>
   );
 }

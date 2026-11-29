@@ -1,0 +1,60 @@
+import { env } from "cloudflare:workers";
+import { getAuth } from "@/lib/auth";
+import { PRODUCTS, isProductKey, priceId } from "@/lib/products";
+import { getPodcast, getT } from "@/lib/sanity";
+import { getOrCreateCustomer, stripe } from "@/lib/stripe";
+
+const back = (request: Request, path: string) => Response.redirect(new URL(path, request.url), 303);
+
+/**
+ * Formularz z /zakup/[product] → sesja Stripe Checkout → 303 do Stripe.
+ * Nie nadaje dostępu (robi to tylko webhook).
+ */
+export async function POST(request: Request) {
+  const form = await request.formData();
+  const product = String(form.get("product") ?? "");
+  const podcastId = String(form.get("podcastId") ?? "") || null;
+  if (!isProductKey(product)) return back(request, "/podcasty");
+  const retry = `/zakup/${product}${podcastId ? `?podcast=${encodeURIComponent(podcastId)}` : ""}`;
+
+  const session = await getAuth().api.getSession({ headers: request.headers });
+  if (!session) return back(request, `/logowanie?next=${encodeURIComponent(retry)}`);
+  if (form.get("consent") !== "on") return back(request, `${retry}${podcastId ? "&" : "?"}error=purchase.errConsent`);
+
+  const cfg = PRODUCTS[product];
+  if (cfg.needsPodcast) {
+    const podcast = podcastId ? await getPodcast(podcastId, { fresh: true }) : null;
+    if (!podcast || podcast.isDemo) return back(request, "/podcasty");
+    if (product === "podcast") {
+      const owned = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
+        .bind(session.user.id, podcastId)
+        .first();
+      if (owned) return back(request, "/konto");
+    }
+  }
+
+  const t = await getT();
+  const customer = await getOrCreateCustomer(session.user);
+  const origin = new URL(request.url).origin;
+  const metadata = {
+    user_id: session.user.id,
+    product,
+    podcast_id: cfg.needsPodcast ? podcastId : null,
+    digital_consent_at: String(Math.floor(Date.now() / 1000)),
+  };
+
+  const checkout = await stripe<{ url: string }>("POST", "/checkout/sessions", {
+    mode: "payment",
+    customer,
+    client_reference_id: session.user.id,
+    line_items: [{ price: priceId(product), quantity: 1 }],
+    locale: "pl",
+    // Metody płatności (BLIK, Przelewy24, karty, Apple Pay, Google Pay) z ustawień konta Stripe.
+    metadata,
+    payment_intent_data: { metadata },
+    custom_text: { submit: { message: t("purchase.checkoutNote") } },
+    success_url: `${origin}/zakup/sukces?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}${retry}`,
+  });
+  return Response.redirect(checkout.url, 303);
+}

@@ -15,13 +15,19 @@ const KEYS = [
   ...AUTH_ERROR_KEYS,
 ] as const;
 
-export default async function LoginPage() {
-  if (await getSession()) redirect("/konto");
+/** Tylko ścieżki lokalne: chroni przed przekierowaniem na obcą domenę (open redirect). */
+function safeNext(v?: string) {
+  return v && v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : "/konto";
+}
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const next = safeNext((await searchParams).next);
+  if (await getSession()) redirect(next);
   const s = await getStrings(KEYS);
   return (
     <main>
       <h1>{s["login.title"]}</h1>
-      <LoginForm labels={s} />
+      <LoginForm labels={s} next={next} />
       <p>
         {s["login.noAccount"]} <Link href="/rejestracja">{s["nav.signup"]}</Link>
       </p>

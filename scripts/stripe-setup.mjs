@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+// Zakłada produkty i ceny MVP w Stripe (idempotentnie, po lookup_key) i wypisuje price_id
+// do wpisania w wrangler.jsonc. Klucz czyta z .dev.vars (STRIPE_SECRET_KEY), nigdy go nie wypisuje.
+// Użycie: node scripts/stripe-setup.mjs
+import { readFileSync } from "node:fs";
+
+const vars = Object.fromEntries(
+  readFileSync(new URL("../.dev.vars", import.meta.url), "utf8")
+    .split("\n")
+    .filter((l) => l && !l.startsWith("#") && l.includes("="))
+    .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]),
+);
+const KEY = vars.STRIPE_SECRET_KEY;
+if (!KEY) throw new Error("Brak STRIPE_SECRET_KEY w .dev.vars");
+if (!KEY.startsWith("sk_test_") && !KEY.startsWith("rk_test_")) throw new Error("To nie jest klucz testowy – przerywam.");
+
+const PRODUCTS = [
+  { lookup: "jagadam_podcast", env: "STRIPE_PRICE_PODCAST", name: "Podcast z biblioteki", amount: 4900 },
+  { lookup: "jagadam_podcast_lesson", env: "STRIPE_PRICE_PODCAST_LESSON", name: "Podcast + lekcja", amount: 14900 },
+  { lookup: "jagadam_lesson_package", env: "STRIPE_PRICE_LESSON_PACKAGE", name: "Pakiet 4 lekcji", amount: 49900 },
+];
+
+async function api(method, path, params) {
+  const body = params ? new URLSearchParams(params).toString() : undefined;
+  const url = `https://api.stripe.com/v1${path}${method === "GET" && body ? `?${body}` : ""}`;
+  const res = await fetch(url, {
+    method,
+    headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: method === "POST" ? body : undefined,
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(`${path}: ${json.error?.message ?? res.status}`);
+  return json;
+}
+
+for (const p of PRODUCTS) {
+  const found = await api("GET", "/prices", { "lookup_keys[]": p.lookup, active: "true" });
+  let price = found.data[0];
+  if (price && (price.unit_amount !== p.amount || price.currency !== "pln")) {
+    throw new Error(`${p.lookup}: istnieje cena ${price.unit_amount} ${price.currency}, oczekiwano ${p.amount} pln`);
+  }
+  if (!price) {
+    const product = await api("POST", "/products", { name: p.name, "metadata[app]": "jagadam" });
+    price = await api("POST", "/prices", {
+      product: product.id,
+      currency: "pln",
+      unit_amount: String(p.amount),
+      lookup_key: p.lookup,
+      "tax_behavior": "inclusive",
+    });
+    console.log(`utworzono ${p.lookup}`);
+  }
+  console.log(`${p.env}=${price.id}`);
+}
