@@ -154,7 +154,7 @@ async function notifyRedeemed(userId: string, code: string) {
   if (!row) return;
   await sendTemplateEmail(
     "admin.rewardRedeemed",
-    env.ADMIN_EMAIL,
+    env.CONTACT_EMAIL,
     {
       name: row.name,
       email: row.email,

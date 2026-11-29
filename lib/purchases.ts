@@ -243,7 +243,7 @@ async function notifyNewPurchase(userId: string, product: ProductKey, amount: nu
   if (!user) return;
   await sendTemplateEmail(
     "admin.newPurchase",
-    env.ADMIN_EMAIL,
+    env.CONTACT_EMAIL,
     {
       name: user.name,
       email: user.email,

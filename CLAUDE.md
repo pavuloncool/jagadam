@@ -31,7 +31,7 @@ Budujemy **prototyp: pięć flowów, jeden po drugim**. Kolejny flow zaczynamy d
 | Audio | Cloudflare R2 (prywatny bucket) | Tylko streaming, bez przycisku pobierania. |
 | Płatności | Stripe, sandbox „Jagadam sandbox” | Checkout + Customer Portal. Metody (z ustawień konta Stripe, nie z kodu): BLIK, Przelewy24, karty, Apple Pay, Google Pay, **Klarna** (zostaje włączona). Waluta PLN. |
 | E-mail wychodzący | Resend, domena `mail.jagadam.online` (zweryfikowana, region eu-west-1) | Śledzenie otwarć i kliknięć wyłączone. Nadawca np. `Jagadam <hello@mail.jagadam.online>`. |
-| E-mail przychodzący | Cloudflare Email Routing | `admin@` i `kontakt@jagadam.online` → skrzynka właściciela. |
+| E-mail przychodzący | Cloudflare Email Routing | `admin@` i `kontakt@jagadam.online` → skrzynka właściciela. Powiadomienia systemu: sprawy kursantów (zakup, prośba o termin, kod za polecenie) → `kontakt@` (`CONTACT_EMAIL`), techniczne (zakup do weryfikacji) → `admin@` (`ADMIN_EMAIL`). Odpowiedzi z Gmaila wychodzą jako ten sam adres (Gmail „Wyślij jako” przez SMTP Resend). |
 | Player | wavesurfer.js + plugin Regions | |
 
 Konto Cloudflare: `e04339101b73d58784823be776676566`.

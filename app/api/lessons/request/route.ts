@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   waitUntil(
     sendTemplateEmail(
       "admin.lessonRequest",
-      env.ADMIN_EMAIL,
+      env.CONTACT_EMAIL,
       {
         name: session.user.name,
         email: session.user.email,
