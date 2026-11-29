@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { PRODUCTS, isProductKey, priceId } from "@/lib/products";
 import { getContinuationBase } from "@/lib/purchases";
-import { getPodcast, getT } from "@/lib/sanity";
+import { DEFAULT_LOCALE, getPodcast, getT } from "@/lib/sanity";
 import { getOrCreateCustomer, stripe } from "@/lib/stripe";
 
 const back = (request: Request, path: string) => Response.redirect(new URL(path, request.url), 303);
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const base = cfg.needsBase ? await getContinuationBase(session.user.id) : null;
   if (cfg.needsBase && !base) return back(request, "/podcasty?error=purchase.errNoContinuation");
 
-  const t = await getT();
+  const t = await getT(DEFAULT_LOCALE, { preview: false });
   const customer = await getOrCreateCustomer(session.user);
   const origin = new URL(request.url).origin;
   const metadata = {

@@ -1,5 +1,7 @@
+import { env } from "cloudflare:workers";
 import { createClient } from "@sanity/client";
-import { apiVersion, dataset, projectId } from "@/sanity/env";
+import { apiVersion, dataset, projectId, studioUrl } from "@/sanity/env";
+import { isPreview } from "@/lib/preview";
 import { COPY_INDEX, COPY_TYPES } from "@/sanity/copyFields";
 
 export type Locale = "pl" | "uk";
@@ -31,24 +33,47 @@ export function interpolate(text: string, vars?: Record<string, string | number>
 const STRINGS_TTL_MS = 60_000;
 let stringsCache: { at: number; rows: Map<string, Localized> } | undefined;
 
-async function loadStrings() {
-  if (stringsCache && Date.now() - stringsCache.at < STRINGS_TTL_MS) return stringsCache.rows;
-  // Teksty stron: jeden dokument na URL (sanity/copyFields.ts), pole = jeden klucz.
-  const docs = await sanity.fetch<Record<string, unknown>[]>(`*[_type in $types]`, { types: COPY_TYPES }, NO_STORE);
+function flatten(docs: Record<string, unknown>[]) {
   const map = new Map<string, Localized>();
   for (const [key, { type, name }] of COPY_INDEX) {
     const value = docs.find((d) => d._type === type)?.[name] as Localized | undefined;
     if (value) map.set(key, value);
   }
-  stringsCache = { at: Date.now(), rows: map };
+  return map;
+}
+
+// Teksty stron: jeden dokument na URL (sanity/copyFields.ts), pole = jeden klucz.
+const COPY_QUERY = `*[_type in $types]`;
+
+async function loadStrings(preview: boolean) {
+  if (preview && env.SANITY_API_READ_TOKEN) {
+    // Podgląd w Presentation Tool: szkice, bez pamięci, z niewidocznymi znacznikami (stega),
+    // po których nakładki wiedzą, które pole w Studio otworzyć.
+    const docs = await sanity
+      .withConfig({
+        useCdn: false,
+        token: env.SANITY_API_READ_TOKEN,
+        perspective: "drafts",
+        stega: { enabled: true, studioUrl },
+      })
+      .fetch<Record<string, unknown>[]>(COPY_QUERY, { types: COPY_TYPES }, NO_STORE);
+    return flatten(docs);
+  }
+  if (stringsCache && Date.now() - stringsCache.at < STRINGS_TTL_MS) return stringsCache.rows;
+  const docs = await sanity.fetch<Record<string, unknown>[]>(COPY_QUERY, { types: COPY_TYPES }, NO_STORE);
+  stringsCache = { at: Date.now(), rows: flatten(docs) };
   return stringsCache.rows;
 }
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 
-/** Zwraca funkcję t(key, vars). Brakujący klucz zwraca sam klucz, żeby było go widać na stronie. */
-export async function getT(locale: Locale = DEFAULT_LOCALE): Promise<T> {
-  const rows = await loadStrings();
+/**
+ * Zwraca funkcję t(key, vars). Brakujący klucz zwraca sam klucz, żeby było go widać na stronie.
+ * W trybie podglądu (draft mode) teksty pochodzą ze szkiców. Trasy API, których teksty trafiają
+ * poza stronę (Stripe, e-maile), przekazują `preview: false`.
+ */
+export async function getT(locale: Locale = DEFAULT_LOCALE, { preview }: { preview?: boolean } = {}): Promise<T> {
+  const rows = await loadStrings(preview ?? (await isPreview()));
   return (key, vars) => interpolate(pick(rows.get(key), locale) ?? key, vars);
 }
 

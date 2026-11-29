@@ -8,17 +8,6 @@ const keyField = defineField({
   validation: (r) => r.required().regex(/^[a-z0-9]+(\.[a-zA-Z0-9_-]+)+$/, { name: "klucz z kropkami" }),
 });
 
-export const uiString = defineType({
-  name: "uiString",
-  title: "Tekst interfejsu",
-  type: "document",
-  fields: [
-    keyField,
-    defineField({ name: "value", title: "Treść", type: "localeText", validation: (r) => r.required() }),
-  ],
-  preview: { select: { title: "key", subtitle: "value.pl" } },
-});
-
 export const emailTemplate = defineType({
   name: "emailTemplate",
   title: "Szablon e-maila",

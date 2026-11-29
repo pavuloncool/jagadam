@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { getOfferByToken, isOfferToken, OFFER_PRODUCT } from "@/lib/offers";
-import { getProduct, getT, pick } from "@/lib/sanity";
+import { getProduct, DEFAULT_LOCALE, getT, pick } from "@/lib/sanity";
 import { getOrCreateCustomer, stripe } from "@/lib/stripe";
 
 const back = (request: Request, path: string) => Response.redirect(new URL(path, request.url), 303);
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const offer = await getOfferByToken(token);
   if (!offer) return back(request, "/");
 
-  const [t, product] = await Promise.all([getT(), getProduct(OFFER_PRODUCT)]);
+  const [t, product] = await Promise.all([getT(DEFAULT_LOCALE, { preview: false }), getProduct(OFFER_PRODUCT)]);
   const customer = await getOrCreateCustomer(session.user);
   const origin = new URL(request.url).origin;
   const metadata = {

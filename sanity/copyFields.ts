@@ -356,6 +356,7 @@ export const COPY_DOCS: CopyDoc[] = [
         f("legal.terms", "Stopka: regulamin"),
         f("legal.privacy", "Stopka: polityka prywatności"),
         f("legal.version", "Regulamin i polityka: wersja · {version} {date}"),
+        f("preview.exit", "Podgląd szkiców (poza Studio): link wyjścia z podglądu"),
       ]),
       g("player", "Player", [
         f("player.loading", "Ładowanie nagrania"),

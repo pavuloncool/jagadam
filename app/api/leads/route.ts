@@ -2,7 +2,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { sendTemplateEmail } from "@/lib/email";
 import { LEAD_DAILY_LIMIT, LEAD_LEVELS, LEAD_MAX_COUNT } from "@/lib/offers";
-import { getCurrentLegal, getT } from "@/lib/sanity";
+import { DEFAULT_LOCALE, getCurrentLegal, getT } from "@/lib/sanity";
 import { verifyTurnstile } from "@/lib/turnstile";
 
 type Body = {
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
   if (res.meta.changes !== 1) return fail("lead.errTooMany", 429);
   const leadId = res.meta.last_row_id;
 
-  const t = await getT();
+  const t = await getT(DEFAULT_LOCALE, { preview: false });
   const vars = {
     name,
     email,

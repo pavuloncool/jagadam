@@ -42,8 +42,6 @@ export const structure: StructureResolver = (S) =>
       S.documentTypeListItem("podcast").title("Podcasty"),
       S.documentTypeListItem("product").title("Produkty"),
       S.documentTypeListItem("legalDoc").title("Dokumenty prawne"),
-      // Stare pojedyncze teksty: widoczne tylko do końca migracji (potem typ znika ze schematu).
-      ...S.documentTypeListItems().filter((i) => i.getId() === "uiString"),
     ]);
 
 /** Dokumenty pojedyncze: bez tworzenia nowych, usuwania i duplikowania. */

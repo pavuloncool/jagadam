@@ -3,6 +3,8 @@ declare namespace Cloudflare {
   interface Env {
     RESEND_API_KEY?: string;
     SANITY_API_WRITE_TOKEN?: string;
+    /** Token z rolą Viewer: podgląd szkiców w Presentation Tool (tylko po stronie serwera). */
+    SANITY_API_READ_TOKEN?: string;
     STRIPE_SECRET_KEY?: string;
     STRIPE_WEBHOOK_SECRET?: string;
   }

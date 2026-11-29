@@ -1,6 +1,5 @@
 import { localeBlocks, localeString, localeText } from "./locale";
-import { emailTemplate, legalDoc, podcast, product, uiString } from "./documents";
+import { emailTemplate, legalDoc, podcast, product } from "./documents";
 import { copyTypes } from "./copy";
 
-// uiString: stare pojedyncze teksty, zostają tylko do końca migracji na „Teksty stron” (copyTypes).
-export const schemaTypes = [localeString, localeText, localeBlocks, ...copyTypes, uiString, emailTemplate, legalDoc, podcast, product];
+export const schemaTypes = [localeString, localeText, localeBlocks, ...copyTypes, emailTemplate, legalDoc, podcast, product];
