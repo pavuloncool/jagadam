@@ -13,7 +13,8 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
  */
 export async function GET(request: Request, { params }: { params: Promise<{ podcastId: string }> }) {
   const { podcastId } = await params;
-  const podcast = await getPodcast(podcastId);
+  // Bez CDN: po wgraniu nowego nagrania CDN Sanity przez chwilę zwraca stary audioKey.
+  const podcast = await getPodcast(podcastId, { fresh: true });
 
   if (!podcast?.isDemo) {
     const session = await getAuth().api.getSession({ headers: request.headers });
