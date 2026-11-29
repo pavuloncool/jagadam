@@ -1,0 +1,41 @@
+{
+  "name": "jagadam",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "npm@10.9.9",
+  "dependencies": {
+    "@sanity/client": "^8.17.0",
+    "@sanity/language-filter": "^5.0.25",
+    "@vinext/cloudflare": "^1.5.0",
+    "better-auth": "^1.7.29",
+    "next-sanity": "^13.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-server-dom-webpack": "^19.3.1",
+    "sanity": "^6.25.0",
+    "styled-components": "^6.7.0",
+    "vinext": "^1.4.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-rsc": "^0.5.39",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "wrangler": "^4.169.0"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "wrangler dev --config dist/server/wrangler.json",
+    "deploy": "vinext-cloudflare deploy --config dist/server/wrangler.json",
+    "cf-typegen": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply jagadam-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply jagadam-db --remote"
+  }
+}
