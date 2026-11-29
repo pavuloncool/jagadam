@@ -1,5 +1,6 @@
 import { createClient } from "@sanity/client";
 import { apiVersion, dataset, projectId } from "@/sanity/env";
+import { COPY_INDEX, COPY_TYPES } from "@/sanity/copyFields";
 
 export type Locale = "pl" | "uk";
 export const DEFAULT_LOCALE: Locale = "pl";
@@ -32,8 +33,14 @@ let stringsCache: { at: number; rows: Map<string, Localized> } | undefined;
 
 async function loadStrings() {
   if (stringsCache && Date.now() - stringsCache.at < STRINGS_TTL_MS) return stringsCache.rows;
-  const rows = await sanity.fetch<{ key: string; value?: Localized }[]>(`*[_type == "uiString"]{key, value}`, {}, NO_STORE);
-  stringsCache = { at: Date.now(), rows: new Map(rows.map((r) => [r.key, r.value ?? {}])) };
+  // Teksty stron: jeden dokument na URL (sanity/copyFields.ts), pole = jeden klucz.
+  const docs = await sanity.fetch<Record<string, unknown>[]>(`*[_type in $types]`, { types: COPY_TYPES }, NO_STORE);
+  const map = new Map<string, Localized>();
+  for (const [key, { type, name }] of COPY_INDEX) {
+    const value = docs.find((d) => d._type === type)?.[name] as Localized | undefined;
+    if (value) map.set(key, value);
+  }
+  stringsCache = { at: Date.now(), rows: map };
   return stringsCache.rows;
 }
 
