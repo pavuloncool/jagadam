@@ -27,6 +27,8 @@
   "vars": {
     "SANITY_PROJECT_ID": "3awqtn6e",
     "SANITY_DATASET": "production",
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAGXq-pAZEhxDpf6V"
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGXq-pAZEhxDpf6V",
+    // Adres publiczny: linki w e-mailach i przekierowania. Po podpięciu domeny: https://jagadam.online
+    "BETTER_AUTH_URL": "https://jagadam.pavulon-cool.workers.dev"
   }
 }

@@ -29,13 +29,24 @@ function loadScript() {
 
 export type TurnstileHandle = { reset: () => void };
 
-/** Widżet Cloudflare Turnstile. Token trafia do onToken; null po wygaśnięciu lub resecie. */
-const Turnstile = forwardRef<TurnstileHandle, { siteKey: string; onToken: (token: string | null) => void }>(
-  function Turnstile({ siteKey, onToken }, ref) {
+type Props = { siteKey: string; onToken: (token: string | null) => void; onError?: () => void };
+
+/**
+ * Widżet Cloudflare Turnstile. Token trafia do onToken; null po wygaśnięciu lub resecie.
+ * onError: widżet nie przeszedł weryfikacji albo skrypt się nie załadował (np. blokada w przeglądarce).
+ */
+const Turnstile = forwardRef<TurnstileHandle, Props>(
+  function Turnstile({ siteKey, onToken, onError }, ref) {
     const el = useRef<HTMLDivElement>(null);
     const widgetId = useRef<string>(undefined);
     const onTokenRef = useRef(onToken);
     onTokenRef.current = onToken;
+    const onErrorRef = useRef(onError);
+    onErrorRef.current = onError;
+    const fail = () => {
+      onTokenRef.current(null);
+      onErrorRef.current?.();
+    };
 
     useImperativeHandle(ref, () => ({
       reset() {
@@ -54,10 +65,10 @@ const Turnstile = forwardRef<TurnstileHandle, { siteKey: string; onToken: (token
             language: "pl",
             callback: (token: string) => onTokenRef.current(token),
             "expired-callback": () => onTokenRef.current(null),
-            "error-callback": () => onTokenRef.current(null),
+            "error-callback": fail,
           });
         })
-        .catch(() => onTokenRef.current(null));
+        .catch(fail);
       return () => {
         cancelled = true;
         if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);

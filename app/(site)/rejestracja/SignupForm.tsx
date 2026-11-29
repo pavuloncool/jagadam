@@ -111,7 +111,15 @@ export default function SignupForm({
         <span>{labels["signup.marketing"]}</span>
       </label>
 
-      <Turnstile ref={turnstile} siteKey={siteKey} onToken={setToken} />
+      <Turnstile
+        ref={turnstile}
+        siteKey={siteKey}
+        onToken={(t) => {
+          setToken(t);
+          if (t) setError((e) => (e === "error.turnstile" ? null : e));
+        }}
+        onError={() => setError("error.turnstile")}
+      />
 
       {error && (
         <p className="error" role="alert">
