@@ -2,15 +2,111 @@ import { createClient } from "@sanity/client";
 import { apiVersion, dataset, projectId } from "@/sanity/env";
 
 export type Locale = "pl" | "uk";
+export const DEFAULT_LOCALE: Locale = "pl";
 
+type Localized<T = string> = Partial<Record<Locale, T>>;
+
+/** Klient przez CDN: szybki, ale z kilkudziesięciosekundowym opóźnieniem po publikacji. */
 export const sanity = createClient({ projectId, dataset, apiVersion, useCdn: true, perspective: "published" });
+/** Klient bez CDN: tam, gdzie liczy się aktualność (np. wersje regulaminu przy rejestracji). */
+const sanityFresh = sanity.withConfig({ useCdn: false });
 
-/** Pobiera teksty interfejsu dla podanych kluczy. Brakujący klucz zwraca sam klucz, żeby było go widać. */
-export async function getStrings<K extends string>(keys: readonly K[], locale: Locale = "pl") {
-  const rows = await sanity.fetch<{ key: string; value?: Record<Locale, string | undefined> }[]>(
-    `*[_type == "uiString" && key in $keys]{key, value}`,
-    { keys: [...keys] },
+export function pick<T>(value: Localized<T> | undefined, locale: Locale = DEFAULT_LOCALE): T | undefined {
+  return value?.[locale] ?? value?.pl;
+}
+
+export function interpolate(text: string, vars?: Record<string, string | number>) {
+  if (!vars) return text;
+  return text.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m));
+}
+
+// --- Teksty interfejsu ---------------------------------------------------------------
+
+const STRINGS_TTL_MS = 60_000;
+let stringsCache: { at: number; rows: Map<string, Localized> } | undefined;
+
+async function loadStrings() {
+  if (stringsCache && Date.now() - stringsCache.at < STRINGS_TTL_MS) return stringsCache.rows;
+  const rows = await sanity.fetch<{ key: string; value?: Localized }[]>(`*[_type == "uiString"]{key, value}`);
+  stringsCache = { at: Date.now(), rows: new Map(rows.map((r) => [r.key, r.value ?? {}])) };
+  return stringsCache.rows;
+}
+
+export type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/** Zwraca funkcję t(key, vars). Brakujący klucz zwraca sam klucz, żeby było go widać na stronie. */
+export async function getT(locale: Locale = DEFAULT_LOCALE): Promise<T> {
+  const rows = await loadStrings();
+  return (key, vars) => interpolate(pick(rows.get(key), locale) ?? key, vars);
+}
+
+/** Słownik wybranych kluczy do przekazania komponentom klienckim. */
+export async function getStrings<K extends string>(keys: readonly K[], locale: Locale = DEFAULT_LOCALE) {
+  const t = await getT(locale);
+  return Object.fromEntries(keys.map((k) => [k, t(k)])) as Record<K, string>;
+}
+
+// --- Dokumenty prawne ----------------------------------------------------------------
+
+export type LegalKind = "terms" | "privacy";
+export type LegalDoc = {
+  _id: string;
+  kind: LegalKind;
+  version: string;
+  effectiveFrom: string;
+  title?: Localized;
+  body?: Localized<unknown[]>;
+};
+
+const LEGAL_QUERY = `*[_type == "legalDoc" && kind == $kind && effectiveFrom <= $today]
+  | order(effectiveFrom desc, _updatedAt desc)[0]{_id, kind, version, effectiveFrom, title, body}`;
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Aktualnie obowiązująca wersja dokumentu (najnowsza z datą wejścia w życie ≤ dziś). */
+export async function getCurrentLegal(kind: LegalKind, { fresh = false } = {}) {
+  const client = fresh ? sanityFresh : sanity;
+  return client.fetch<LegalDoc | null>(LEGAL_QUERY, { kind, today: today() });
+}
+
+// --- Podcasty ------------------------------------------------------------------------
+
+export type Podcast = {
+  _id: string;
+  title?: Localized;
+  slug?: { current?: string };
+  level?: string;
+  topic?: Localized;
+  description?: Localized;
+  chapters?: { _key: string; title?: Localized; startSec: number }[];
+  audioKey?: string;
+  isDemo?: boolean;
+};
+
+const PODCAST_FIELDS = `_id, title, slug, level, topic, description, chapters[]{_key, title, startSec}, audioKey, isDemo`;
+
+export function getPodcast(id: string) {
+  return sanity.fetch<Podcast | null>(`*[_type == "podcast" && _id == $id][0]{${PODCAST_FIELDS}}`, { id });
+}
+
+export function getPodcasts(ids: string[]) {
+  if (ids.length === 0) return Promise.resolve([] as Podcast[]);
+  return sanity.fetch<Podcast[]>(`*[_type == "podcast" && _id in $ids]{${PODCAST_FIELDS}}`, { ids });
+}
+
+export function getDemoPodcasts() {
+  return sanity.fetch<Podcast[]>(`*[_type == "podcast" && isDemo == true] | order(_createdAt asc){${PODCAST_FIELDS}}`);
+}
+
+// --- Szablony e-maili ----------------------------------------------------------------
+
+export async function getEmailTemplate(key: string, locale: Locale = DEFAULT_LOCALE) {
+  const tpl = await sanityFresh.fetch<{ subject?: Localized; body?: Localized } | null>(
+    `*[_type == "emailTemplate" && key == $key][0]{subject, body}`,
+    { key },
   );
-  const map = new Map(rows.map((r) => [r.key, r.value?.[locale] ?? r.value?.pl]));
-  return Object.fromEntries(keys.map((k) => [k, map.get(k) ?? k])) as Record<K, string>;
+  if (!tpl) throw new Error(`Brak szablonu e-maila w Sanity: ${key}`);
+  return { subject: pick(tpl.subject, locale) ?? key, body: pick(tpl.body, locale) ?? "" };
 }

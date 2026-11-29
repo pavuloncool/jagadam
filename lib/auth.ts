@@ -1,5 +1,34 @@
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { captcha } from "better-auth/plugins";
+import { sendTemplateEmail } from "@/lib/email";
+import { getCurrentLegal, getDemoPodcasts } from "@/lib/sanity";
+
+/**
+ * Pola, które formularz rejestracji wysyła obok name/email/password.
+ * Nie są polami użytkownika w Better Auth (te mają input: false), więc nie da się ich
+ * ustawić ani zmienić bezpośrednio; zapisuje je hook przy tworzeniu konta.
+ */
+export type SignupExtras = { acceptTerms?: string; acceptPrivacy?: string; marketing?: boolean };
+
+/** Kody błędów, które formularz zamienia na teksty z Sanity. */
+export const SIGNUP_ERRORS = { LEGAL_REQUIRED: "LEGAL_REQUIRED", LEGAL_OUTDATED: "LEGAL_OUTDATED" } as const;
+
+async function checkLegalAcceptance(body: SignupExtras) {
+  if (!body.acceptTerms || !body.acceptPrivacy) {
+    throw new APIError("BAD_REQUEST", { code: SIGNUP_ERRORS.LEGAL_REQUIRED, message: "Legal acceptance required" });
+  }
+  const [terms, privacy] = await Promise.all([
+    getCurrentLegal("terms", { fresh: true }),
+    getCurrentLegal("privacy", { fresh: true }),
+  ]);
+  if (!terms || !privacy) throw new Error("Brak aktualnego regulaminu lub polityki prywatności w Sanity");
+  if (body.acceptTerms !== terms.version || body.acceptPrivacy !== privacy.version) {
+    throw new APIError("BAD_REQUEST", { code: SIGNUP_ERRORS.LEGAL_OUTDATED, message: "Legal documents changed" });
+  }
+  return { terms: terms.version, privacy: privacy.version };
+}
 
 function createAuth() {
   return betterAuth({
@@ -7,11 +36,30 @@ function createAuth() {
     secret: env.BETTER_AUTH_SECRET,
     // Bez BETTER_AUTH_URL Better Auth bierze adres z żądania (wystarcza na workers.dev i localhost).
     baseURL: env.BETTER_AUTH_URL || undefined,
-    trustedOrigins: ["http://localhost:3000", "https://jagadam.online", ...(env.BETTER_AUTH_URL ? [env.BETTER_AUTH_URL] : [])],
+    trustedOrigins: [
+      "http://localhost:3000",
+      "https://jagadam.online",
+      "https://jagadam.pavulon-cool.workers.dev",
+      ...(env.BETTER_AUTH_URL ? [env.BETTER_AUTH_URL] : []),
+    ],
     emailAndPassword: {
       enabled: true,
-      // Flow 1 włączy wymóg potwierdzenia adresu (Resend).
-      requireEmailVerification: false,
+      minPasswordLength: 8,
+      requireEmailVerification: true,
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      expiresIn: 24 * 60 * 60,
+      sendVerificationEmail: async ({ user, url }) => {
+        // Nie czekamy na wysyłkę: odpowiedź nie zdradza czasem, czy konto istniało.
+        waitUntil(
+          sendTemplateEmail("auth.verifyEmail", user.email, { name: user.name, url }).catch((e) =>
+            console.error("[auth] verification email failed", e),
+          ),
+        );
+      },
     },
     user: {
       modelName: "users",
@@ -22,9 +70,58 @@ function createAuth() {
         referredAt: { type: "date", required: false, input: false },
         marketingConsent: { type: "boolean", defaultValue: false, input: false },
         termsVersionAccepted: { type: "string", required: false, input: false },
+        privacyVersionAccepted: { type: "string", required: false, input: false },
+        legalAcceptedAt: { type: "date", required: false, input: false },
         lastLoginAt: { type: "date", required: false, input: false },
       },
     },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user, ctx) => {
+            const body = (ctx?.body ?? {}) as SignupExtras;
+            const legal = await checkLegalAcceptance(body);
+            return {
+              data: {
+                ...user,
+                termsVersionAccepted: legal.terms,
+                privacyVersionAccepted: legal.privacy,
+                legalAcceptedAt: new Date(),
+                marketingConsent: body.marketing === true,
+              },
+            };
+          },
+          after: async (user) => {
+            // Każde nowe konto dostaje dostęp do podcastów demo.
+            const demos = await getDemoPodcasts();
+            if (demos.length === 0) return;
+            await env.DB.batch(
+              demos.map((p) =>
+                env.DB.prepare(
+                  "INSERT OR IGNORE INTO entitlements (user_id, podcast_id, source) VALUES (?, ?, 'demo')",
+                ).bind(user.id, p._id),
+              ),
+            );
+          },
+        },
+      },
+      session: {
+        create: {
+          after: async (session) => {
+            await env.DB.prepare("UPDATE users SET lastLoginAt = ? WHERE id = ?")
+              .bind(new Date().toISOString(), session.userId)
+              .run();
+          },
+        },
+      },
+    },
+    plugins: [
+      captcha({
+        provider: "cloudflare-turnstile",
+        secretKey: env.TURNSTILE_SECRET_KEY,
+        endpoints: ["/sign-up/email"],
+      }),
+    ],
   });
 }
 

@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "npm@10.9.9",
   "dependencies": {
+    "@portabletext/react": "^8.0.2",
     "@sanity/client": "^8.17.0",
     "@sanity/language-filter": "^5.0.25",
     "@vinext/cloudflare": "^1.5.0",

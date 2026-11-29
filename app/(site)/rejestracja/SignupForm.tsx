@@ -1,0 +1,126 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState } from "react";
+import Turnstile, { type TurnstileHandle } from "../_components/Turnstile";
+import { authErrorKey, type AuthErrorKey } from "../_components/authErrors";
+
+export type SignupLabels = Record<
+  | "signup.name"
+  | "signup.email"
+  | "signup.password"
+  | "signup.acceptTerms"
+  | "signup.acceptPrivacy"
+  | "signup.read"
+  | "signup.marketing"
+  | "signup.submit"
+  | "signup.done"
+  | AuthErrorKey,
+  string
+>;
+
+export default function SignupForm({
+  siteKey,
+  termsVersion,
+  privacyVersion,
+  labels,
+}: {
+  siteKey: string;
+  termsVersion: string;
+  privacyVersion: string;
+  labels: SignupLabels;
+}) {
+  const [token, setToken] = useState<string | null>(null);
+  const [error, setError] = useState<AuthErrorKey | null>(null);
+  const [doneEmail, setDoneEmail] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const turnstile = useRef<TurnstileHandle>(null);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (!f.get("terms") || !f.get("privacy")) return setError("error.legal");
+    if (!token) return setError("error.turnstile");
+    setBusy(true);
+    setError(null);
+    const email = String(f.get("email")).trim();
+    try {
+      const res = await fetch("/api/auth/sign-up/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-captcha-response": token },
+        body: JSON.stringify({
+          name: String(f.get("name")).trim(),
+          email,
+          password: String(f.get("password")),
+          callbackURL: "/konto",
+          acceptTerms: termsVersion,
+          acceptPrivacy: privacyVersion,
+          marketing: f.get("marketing") === "on",
+        }),
+      });
+      if (res.ok) return setDoneEmail(email);
+      setError(await authErrorKey(res));
+    } catch {
+      setError("error.generic");
+    } finally {
+      setBusy(false);
+      // Token Turnstile jest jednorazowy.
+      turnstile.current?.reset();
+    }
+  }
+
+  if (doneEmail) return <p className="notice">{labels["signup.done"].replace("{email}", doneEmail)}</p>;
+
+  return (
+    <form onSubmit={onSubmit} className="form">
+      <label>
+        {labels["signup.name"]}
+        <input name="name" required autoComplete="given-name" maxLength={100} />
+      </label>
+      <label>
+        {labels["signup.email"]}
+        <input name="email" type="email" required autoComplete="email" />
+      </label>
+      <label>
+        {labels["signup.password"]}
+        <input name="password" type="password" required minLength={8} autoComplete="new-password" />
+      </label>
+
+      <label className="check">
+        <input type="checkbox" name="terms" required />
+        <span>
+          {labels["signup.acceptTerms"]} (
+          <Link href="/regulamin" target="_blank">
+            {labels["signup.read"]}
+          </Link>
+          )
+        </span>
+      </label>
+      <label className="check">
+        <input type="checkbox" name="privacy" required />
+        <span>
+          {labels["signup.acceptPrivacy"]} (
+          <Link href="/polityka-prywatnosci" target="_blank">
+            {labels["signup.read"]}
+          </Link>
+          )
+        </span>
+      </label>
+      <label className="check">
+        <input type="checkbox" name="marketing" />
+        <span>{labels["signup.marketing"]}</span>
+      </label>
+
+      <Turnstile ref={turnstile} siteKey={siteKey} onToken={setToken} />
+
+      {error && (
+        <p className="error" role="alert">
+          {labels[error]}
+        </p>
+      )}
+      <button type="submit" disabled={busy}>
+        {labels["signup.submit"]}
+      </button>
+    </form>
+  );
+}

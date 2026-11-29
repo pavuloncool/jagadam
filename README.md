@@ -11,10 +11,14 @@ npm run db:migrate:local
 npm run dev                      # http://localhost:3000
 ```
 
-- `/` – teksty z Sanity (`uiString`: `home.title`, `home.intro`)
+- `/` – strona główna z podcastem demo (bez konta)
+- `/rejestracja`, `/logowanie`, `/konto` – Flow 1
+- `/regulamin`, `/polityka-prywatnosci` – aktualna wersja `legalDoc` z Sanity
 - `/studio` – Sanity Studio
-- `/api/health/d1`, `/api/health/r2` – test techniczny Etapu 0 (POST zapisuje, GET odczytuje)
-- `/api/auth/*` – Better Auth
+- `/api/auth/*` – Better Auth (Turnstile na rejestracji, potwierdzenie e-maila przez Resend)
+- `/api/audio/[podcastId]` – sprawdza dostęp i zwraca podpisany URL (10 min) do `/api/audio/stream`
+
+Lokalnie Turnstile używa publicznych kluczy testowych, a bez `RESEND_API_KEY` e-maile (z linkiem potwierdzającym) trafiają do logu serwera.
 
 ## Deploy
 
@@ -30,3 +34,5 @@ npm run build && npm run deploy
 
 - Dokumenty Sanity z kropką w `_id` są w publicznym datasecie niewidoczne dla anonimowych zapytań. Używaj ID z myślnikami.
 - Studio renderuje się tylko w przeglądarce (jego zależności nie działają w SSR na workerd).
+- Audio: R2 nie ma presigned URL przez binding, więc podpisujemy własne linki (HMAC z kluczem wyprowadzonym z `BETTER_AUTH_SECRET`) i strumieniujemy z R2 z obsługą Range. Nie są potrzebne klucze S3 do R2.
+- Upload audio (do czasu panelu admina): `npx wrangler r2 object put jagadam-audio/podcasts/<plik> --file <plik> --content-type audio/mp4 --remote`.
