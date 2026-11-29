@@ -12,7 +12,6 @@ const documentTypes = schemaTypes.filter((t) => t.type === "document").map((t) =
 export default defineConfig({
   name: "default",
   title: "Jagadam",
-  basePath: "/studio",
   projectId,
   dataset,
   plugins: [

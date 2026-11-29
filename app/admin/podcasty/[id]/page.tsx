@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listExercises } from "@/lib/exercises";
 import { getPodcast, getStrings, getT, pick } from "@/lib/sanity";
+import { studioUrl } from "@/sanity/env";
 import AudioPlayer from "../../../(site)/_components/AudioPlayer";
 import { createExercise, deleteExercise, moveExercise, updateExercise } from "./actions";
 import AudioUpload from "./AudioUpload";
@@ -47,7 +48,7 @@ export default async function AdminPodcast({
       <h1>{pick(podcast.title)}</h1>
       <p className="muted">
         {podcast.level} · {podcast.isDemo ? t("admin.podcast.demo") : t("admin.podcast.paid")} ·{" "}
-        <a href={`/studio/structure/podcast;${encodeURIComponent(podcast._id)}`} target="_blank" rel="noreferrer">
+        <a href={`${studioUrl}/structure/podcast;${encodeURIComponent(podcast._id)}`} target="_blank" rel="noreferrer">
           {t("admin.podcast.editInStudio")}
         </a>
       </p>

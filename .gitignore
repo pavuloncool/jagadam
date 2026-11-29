@@ -12,3 +12,4 @@ next-env.d.ts
 !.dev.vars.example
 .cloudflare/
 *.tsbuildinfo
+.sanity-dist/

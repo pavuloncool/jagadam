@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/lib/admin";
 import { getT } from "@/lib/sanity";
+import { studioUrl } from "@/sanity/env";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -15,7 +16,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
           <Link href="/admin">{t("admin.nav.home")}</Link>
           <Link href="/admin/podcasty">{t("admin.nav.podcasts")}</Link>
           <Link href="/admin/uzytkownicy">{t("admin.nav.users")}</Link>
-          <a href="/studio" target="_blank" rel="noreferrer">
+          <a href={studioUrl} target="_blank" rel="noreferrer">
             {t("admin.nav.studio")}
           </a>
           <span className="spacer" />
