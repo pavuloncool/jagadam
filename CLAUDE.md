@@ -44,9 +44,9 @@ Sekrety (wpisuje właściciel, nie Claude): `RESEND_API_KEY` (tylko wysyłka), `
 
 | Produkt | Cena | Co daje |
 |---|---|---|
-| Podcast z biblioteki | 49 zł *(do potwierdzenia)* | Dostęp do jednego podcastu z ćwiczeniami |
-| Podcast + lekcja | 149 zł | Podcast + 2 lekcje: 50 min i 30 min |
-| Pakiet 4 lekcji | 499 zł | 4 × (50'+30') + podcasty z biblioteki do tych lekcji |
+| Podcast z biblioteki | 49 zł | Dostęp do jednego podcastu z ćwiczeniami |
+| Podcast + lekcja | 149 zł | Podcast (wybierany przy zakupie) + 1 lekcja 50'+30' |
+| Pakiet 4 lekcji | 499 zł | 4 × (50'+30') + wszystkie płatne podcasty z biblioteki dostępne w chwili zakupu |
 | „Podcasty i lekcje specjalnie dla Ciebie” | od 99 zł / podcast; od 199 zł / podcast z lekcją; albo oferta indywidualna | Zamówienie przez formularz (Flow 5) |
 | Demo | 0 zł | Jeden darmowy podcast demo. Żadna pełna treść nie jest za darmo. |
 
@@ -139,7 +139,6 @@ Prospekt wypełnia formularz „Podcasty i lekcje specjalnie dla Ciebie” (cel,
 Kalendarz rezerwacji lekcji (na razie saldo + umawianie się mailowo), wielu lektorów i Stripe Connect (prowizja), język ukraiński, B2B i dofinansowania z BUR, faktury i KSeF, praca nad wyglądem.
 
 ## 10. Kwestie otwarte (pytać właściciela, nie zgadywać)
-- Cena pojedynczego podcastu: 49 zł?
 - Próg nagrody za podcasty: 249 zł czy 245 zł (5 × 49)?
 - Cena i forma lekcji próbnej dla poleconych.
 - Treść regulaminu i polityki prywatności (właściciel dostarcza; system tylko wersjonuje i zapisuje akceptację).
