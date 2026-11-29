@@ -1,7 +1,9 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { formatDate } from "@/lib/format";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
+import { formatPLN } from "@/lib/stripe";
 import { giftLessons, giftPodcast, revokeGift, useLesson } from "./actions";
 
 type User = {
@@ -34,7 +36,7 @@ export default async function AdminUser({
     .first<User>();
   if (!user) notFound();
 
-  const [t, podcasts, ents, balance] = await Promise.all([
+  const [t, podcasts, ents, balance, purchases] = await Promise.all([
     getT(),
     getAllPodcasts(),
     env.DB.prepare("SELECT podcast_id, source, created_at FROM entitlements WHERE user_id = ? ORDER BY created_at")
@@ -43,6 +45,24 @@ export default async function AdminUser({
     env.DB.prepare("SELECT lessons_total, lessons_used FROM lesson_balance WHERE user_id = ?")
       .bind(id)
       .first<{ lessons_total: number; lessons_used: number }>(),
+    env.DB.prepare(
+      `SELECT p.id, p.product_type, p.amount_pln, p.status, p.created_at, p.base_purchase_id, p.lessons_granted,
+              k.picks_total, k.picks_used
+       FROM purchases p LEFT JOIN podcast_picks k ON k.purchase_id = p.id
+       WHERE p.user_id = ? ORDER BY p.created_at DESC`,
+    )
+      .bind(id)
+      .all<{
+        id: number;
+        product_type: string;
+        amount_pln: number;
+        status: string;
+        created_at: number;
+        base_purchase_id: number | null;
+        lessons_granted: number;
+        picks_total: number | null;
+        picks_used: number | null;
+      }>(),
   ]);
   const title = new Map(podcasts.map((p) => [p._id, pick(p.title) ?? p._id]));
   const owned = new Set(ents.results.map((e) => e.podcast_id));
@@ -68,6 +88,42 @@ export default async function AdminUser({
 
       {error && <p className="error" role="alert">{t(error)}</p>}
       {ok && <p className="notice">{t(ok)}</p>}
+
+      <section>
+        <h2>{t("admin.purchases.title")}</h2>
+        {purchases.results.length === 0 && <p className="muted">{t("admin.purchases.empty")}</p>}
+        {purchases.results.length > 0 && (
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>{t("admin.purchases.colProduct")}</th>
+                <th>{t("admin.purchases.colAmount")}</th>
+                <th>{t("admin.purchases.colStatus")}</th>
+                <th>{t("admin.purchases.colDetails")}</th>
+                <th>{t("admin.purchases.colDate")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {purchases.results.map((p) => (
+                <tr key={p.id}>
+                  <td>{p.id}</td>
+                  <td>{t(`admin.product.${p.product_type}`)}</td>
+                  <td>{formatPLN(p.amount_pln)}</td>
+                  <td className={p.status === "needs_review" ? "error" : undefined}>{t(`admin.status.${p.status}`)}</td>
+                  <td>
+                    {p.lessons_granted > 0 && t("admin.purchases.lessons", { n: p.lessons_granted })}
+                    {p.picks_total !== null &&
+                      ` · ${t("admin.purchases.picks", { used: p.picks_used ?? 0, total: p.picks_total })}`}
+                    {p.base_purchase_id !== null && ` · ${t("admin.purchases.base", { id: p.base_purchase_id })}`}
+                  </td>
+                  <td>{formatDate(p.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
       <section>
         <h2>{t("admin.lessons.title")}</h2>

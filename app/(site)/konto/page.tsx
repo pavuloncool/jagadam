@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { formatDate } from "@/lib/format";
+import { getContinuationBase, picksLeft } from "@/lib/purchases";
 import { getPodcasts, getT } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
@@ -9,7 +11,7 @@ export default async function AccountPage() {
   const session = await getSession();
   if (!session) redirect("/logowanie");
 
-  const [ents, balance, hasCustomer] = await Promise.all([
+  const [ents, balance, hasCustomer, picks, base] = await Promise.all([
     env.DB.prepare("SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at")
       .bind(session.user.id)
       .all<{ podcast_id: string; source: string }>(),
@@ -19,6 +21,8 @@ export default async function AccountPage() {
     env.DB.prepare("SELECT stripeCustomerId FROM users WHERE id = ?")
       .bind(session.user.id)
       .first<{ stripeCustomerId: string | null }>(),
+    picksLeft(session.user.id),
+    getContinuationBase(session.user.id),
   ]);
   const results = ents.results;
   const [t, podcasts] = await Promise.all([getT(), getPodcasts(results.map((r) => r.podcast_id))]);
@@ -37,6 +41,18 @@ export default async function AccountPage() {
           <p>{t("account.lessons", { left, total })}</p>
           <p className="muted">{t("account.lessonsHint")}</p>
         </section>
+      )}
+
+      {picks > 0 && (
+        <p className="notice">
+          {t("account.picksLeft", { n: picks })} <Link href="/podcasty">{t("account.browse")}</Link>
+        </p>
+      )}
+      {base && (
+        <p className="notice">
+          {t("account.continuationUntil", { date: formatDate(base.expiresAt) })}{" "}
+          <Link href="/zakup/package_continuation">{t("account.continuationCta")}</Link>
+        </p>
       )}
 
       <h2>{t("account.podcasts")}</h2>

@@ -45,10 +45,13 @@ Sekrety (wpisuje właściciel, nie Claude): `RESEND_API_KEY` (tylko wysyłka), `
 | Produkt | Cena | Co daje |
 |---|---|---|
 | Podcast z biblioteki | 49 zł | Dostęp do jednego podcastu z ćwiczeniami |
-| Podcast + lekcja | 149 zł | Podcast (wybierany przy zakupie) + 1 lekcja 50'+30' |
-| Pakiet 4 lekcji | 499 zł | 4 × (50'+30') + wszystkie płatne podcasty z biblioteki dostępne w chwili zakupu |
+| Podcast + lekcja | 149 zł | Podcast (wybierany przy zakupie) + 1 lekcja 50'+30'. Można kupować wielokrotnie. |
+| Pakiet 4 lekcji | 549 zł | 4 × (podcast + lekcja): 4 lekcje + 4 podcasty do wyboru po zakupie |
+| Kontynuacja pakietu | 400 zł | 3 × (podcast + lekcja): 3 lekcje + 3 podcasty do wyboru. Tylko w 30 dni po zakupie „Podcast + lekcja”, raz na taki zakup (149 + 400 = 549 zł). |
 | „Podcasty i lekcje specjalnie dla Ciebie” | od 99 zł / podcast; od 199 zł / podcast z lekcją; albo oferta indywidualna | Zamówienie przez formularz (Flow 5) |
 | Demo | 0 zł | Jeden darmowy podcast demo. Żadna pełna treść nie jest za darmo. |
+
+Jedna lekcja to de facto **dwa spotkania: 50 min + 30 min**. Nie ma lekcji bez podcastu ani osobnej „lekcji próbnej”: wejściem jest „Podcast + lekcja”. Kontynuacja to osobny produkt w Stripe (bez kuponów i rabatów).
 
 Ceny trzymamy w Stripe (Products/Prices); w kodzie tylko `price_id` w konfiguracji. Opisy produktów w Sanity.
 
@@ -57,7 +60,8 @@ Ceny trzymamy w Stripe (Products/Prices); w kodzie tylko `price_id` w konfigurac
 ## 4. Model danych D1 (punkt wyjścia; Claude Code może go doprecyzować)
 
 - `users`: tabele Better Auth + pola `role` (`admin` | `user`), `referral_code` (unikalny, np. `JULIA100`), `referred_by_user_id`, `referred_at`, `marketing_consent`, `terms_version_accepted`, `last_login_at`.
-- `purchases`: `user_id`, `stripe_session_id`, `stripe_payment_intent`, `product_type`, `amount_pln`, `status` (`paid` | `refunded`), `created_at`.
+- `purchases`: `user_id`, `stripe_session_id`, `stripe_payment_intent`, `product_type`, `amount_pln`, `status` (`paid` | `refunded` | `needs_review`), `created_at`, `base_purchase_id` (Kontynuacja → zakup „Podcast + lekcja”).
+- `podcast_picks`: wybory podcastów z pakietu (4) lub Kontynuacji (3): `purchase_id`, `picks_total`, `picks_used`.
 - `entitlements`: `user_id`, `podcast_id` (= `_id` dokumentu w Sanity), `source` (`purchase` | `gift` | `demo`).
 - `lesson_balance`: `user_id`, `lessons_total`, `lessons_used` (zmienia tylko webhook albo admin). Jednostka to „lekcja 50'+30'”.
 - `exercises`: `podcast_id`, `order`, `type` (np. `gap`, `choice`, `open`), `prompt`, `answer`, `explanation`. Treść płatna, nigdy nie trafia do Sanity.
@@ -92,9 +96,9 @@ Ceny trzymamy w Stripe (Products/Prices); w kodzie tylko `price_id` w konfigurac
 
 1. Zakładka konta **„Poleć”** pokazuje link `https://jagadam.online/?kod=JULIA100` oraz przyciski udostępniania (Web Share API + kopiuj).
 2. Wejście przez link zapisuje kod w cookie (30 dni). Przy rejestracji kod zostaje przypięty do konta (`referred_by_user_id`, `referred_at`).
-3. Polecona osoba **płaci za próbę** (lekcję próbną albo podcast). Darmowe jest tylko demo.
-4. **Nic nigdy nie jest odliczane** od cen ani pakietów.
-5. Nagroda: jeśli polecona osoba w ciągu **30 dni od `referred_at`** kupi pakiet lekcji (od 499 zł) **albo** podcasty o łącznej wartości ≥ `REFERRAL_PODCAST_THRESHOLD` (domyślnie 249 zł, w konfiguracji), ambasador dostaje e-mailem **unikalny, jednorazowy kod** na darmową lekcję 50'+30', ważny 3 miesiące.
+3. Polecona osoba **płaci za próbę**: podcast (49 zł) albo „Podcast + lekcja” (149 zł). Darmowe jest tylko demo.
+4. Zakup „Podcast + lekcja” (149 zł) wlicza się do pakietu przez 30 dni, przez produkt **Kontynuacja** (400 zł). Innych odliczeń nie ma.
+5. Nagroda: jeśli polecona osoba w ciągu **30 dni od `referred_at`** kupi **pakiet albo Kontynuację** (rozpoznawane po typie produktu, nie po kwocie) **albo** podcasty o łącznej wartości ≥ `REFERRAL_PODCAST_THRESHOLD` (domyślnie 249 zł, w konfiguracji), ambasador dostaje e-mailem **unikalny, jednorazowy kod** na darmową lekcję 50'+30', ważny 3 miesiące.
 6. Liczba nagród dla jednego ambasadora jest nieograniczona; jedna polecona osoba daje najwyżej jedną nagrodę.
 7. Admin widzi listę: ambasador → polecony → płatność → wydany kod → status.
 8. Zwrot pieniędzy w ciągu 30 dni (`charge.refunded`) unieważnia niewykorzystany kod.
@@ -126,7 +130,7 @@ Julia otwiera kupiony podcast → player (rozdz. 6) → ćwiczenia pod playerem 
 **Test:** podpisany URL wygasa; trzecie urządzenie wylogowuje pierwsze; odpowiedzi nie są widoczne w źródle strony przed wysłaniem.
 
 ### Flow 4: polecenia
-Według rozdz. 7. Julia udostępnia link → Magda się rejestruje → kupuje próbę → w ciągu 30 dni kupuje pakiet 499 → Julia dostaje e-mail z kodem → kod realizuje się raz i dodaje 1 lekcję do salda Julii.
+Według rozdz. 7. Julia udostępnia link → Magda się rejestruje → kupuje „Podcast + lekcja” (149 zł) → w ciągu 30 dni dokupuje Kontynuację (400 zł) → Julia dostaje e-mail z kodem → kod realizuje się raz i dodaje 1 lekcję do salda Julii.
 **Test:** zakup po 31 dniach nie daje nagrody; drugi zakup Magdy nie daje drugiej nagrody; ponowne użycie kodu jest odrzucone; zwrot unieważnia niewykorzystany kod.
 
 ### Flow 5: oferta indywidualna
@@ -140,5 +144,4 @@ Kalendarz rezerwacji lekcji (na razie saldo + umawianie się mailowo), wielu lek
 
 ## 10. Kwestie otwarte (pytać właściciela, nie zgadywać)
 - Próg nagrody za podcasty: 249 zł czy 245 zł (5 × 49)?
-- Cena i forma lekcji próbnej dla poleconych.
 - Treść regulaminu i polityki prywatności (właściciel dostarcza; system tylko wersjonuje i zapisuje akceptację).

@@ -33,6 +33,9 @@
     // Ceny w Stripe (sandbox): scripts/stripe-setup.mjs. Przy przejściu na live – nowe price_id.
     "STRIPE_PRICE_PODCAST": "price_1Ugx1yLp9AAd2dwisqWtlofj",
     "STRIPE_PRICE_PODCAST_LESSON": "price_1Ugx1zLp9AAd2dwiEgVE9BuV",
-    "STRIPE_PRICE_LESSON_PACKAGE": "price_1Ugx20Lp9AAd2dwipZDZEoPf"
+    "STRIPE_PRICE_LESSON_PACKAGE": "price_1Ugxa0Lp9AAd2dwikHH9IIBJ",
+    "STRIPE_PRICE_PACKAGE_CONTINUATION": "price_1Ugxa1Lp9AAd2dwiyH6eR3uX",
+    // Odbiorca powiadomień systemowych (np. zakup do ręcznej weryfikacji).
+    "ADMIN_EMAIL": "admin@jagadam.online"
   }
 }

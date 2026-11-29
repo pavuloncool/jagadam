@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { getCatalog } from "@/lib/catalog";
+import { formatDate } from "@/lib/format";
+import { getContinuationBase } from "@/lib/purchases";
 import { PRODUCTS, isProductKey } from "@/lib/products";
 import { getPodcast, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
@@ -25,6 +27,9 @@ export default async function PurchasePage({
     cfg.needsPodcast && podcastId ? getPodcast(podcastId) : Promise.resolve(null),
   ]);
   if (cfg.needsPodcast && (!podcast || podcast.isDemo)) redirect("/podcasty");
+  // Kontynuacja: tylko dla zalogowanego z zakupem „Podcast + lekcja” z ostatnich 30 dni.
+  const base = cfg.needsBase && session ? await getContinuationBase(session.user.id) : null;
+  if (cfg.needsBase && session && !base) redirect("/podcasty?error=purchase.errNoContinuation");
   const item = catalog[product];
   const self = `/zakup/${product}${podcastId ? `?podcast=${encodeURIComponent(podcastId)}` : ""}`;
 
@@ -35,6 +40,16 @@ export default async function PurchasePage({
         <h2>{item.name}</h2>
         {podcast && <p>{t("purchase.podcast", { title: pick(podcast.title) ?? "" })}</p>}
         <p>{item.description}</p>
+        {base && (
+          <p className="muted">
+            {t("purchase.continuationCalc", {
+              base: catalog.podcast_lesson.price,
+              price: item.price,
+              total: catalog.lesson_package.price,
+              date: formatDate(base.expiresAt),
+            })}
+          </p>
+        )}
         <p>
           <strong>{t("purchase.price", { price: item.price })}</strong>
         </p>

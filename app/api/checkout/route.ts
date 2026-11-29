@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { PRODUCTS, isProductKey, priceId } from "@/lib/products";
+import { getContinuationBase } from "@/lib/purchases";
 import { getPodcast, getT } from "@/lib/sanity";
 import { getOrCreateCustomer, stripe } from "@/lib/stripe";
 
@@ -32,6 +33,9 @@ export async function POST(request: Request) {
       if (owned) return back(request, "/konto");
     }
   }
+  // Kontynuacja tylko w 30 dni po zakupie „Podcast + lekcja” i raz na taki zakup.
+  const base = cfg.needsBase ? await getContinuationBase(session.user.id) : null;
+  if (cfg.needsBase && !base) return back(request, "/podcasty?error=purchase.errNoContinuation");
 
   const t = await getT();
   const customer = await getOrCreateCustomer(session.user);
@@ -40,6 +44,7 @@ export async function POST(request: Request) {
     user_id: session.user.id,
     product,
     podcast_id: cfg.needsPodcast ? podcastId : null,
+    base_purchase_id: base ? String(base.id) : null,
     digital_consent_at: String(Math.floor(Date.now() / 1000)),
   };
 

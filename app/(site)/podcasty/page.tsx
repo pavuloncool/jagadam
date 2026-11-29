@@ -1,56 +1,105 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { getCatalog } from "@/lib/catalog";
+import { formatDate } from "@/lib/format";
+import { getContinuationBase, picksLeft } from "@/lib/purchases";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 
-export default async function CatalogPage() {
+export default async function CatalogPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
+  const { ok, error } = await searchParams;
   const [t, catalog, podcasts, session] = await Promise.all([getT(), getCatalog(), getAllPodcasts(), getSession()]);
   const paid = podcasts.filter((p) => !p.isDemo);
+
   const owned = new Set<string>();
+  let picks = 0;
+  let base: Awaited<ReturnType<typeof getContinuationBase>> = null;
   if (session) {
-    const { results } = await env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?")
-      .bind(session.user.id)
-      .all<{ podcast_id: string }>();
-    results.forEach((r) => owned.add(r.podcast_id));
+    const [ents, p, b] = await Promise.all([
+      env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?")
+        .bind(session.user.id)
+        .all<{ podcast_id: string }>(),
+      picksLeft(session.user.id),
+      getContinuationBase(session.user.id),
+    ]);
+    ents.results.forEach((r) => owned.add(r.podcast_id));
+    picks = p;
+    base = b;
   }
   const pkg = catalog.lesson_package;
+  const cont = catalog.package_continuation;
 
   return (
     <main>
       <h1>{t("catalog.title")}</h1>
       <p>{t("catalog.intro")}</p>
 
-      <article className="card">
-        <h2>{pkg.name}</h2>
-        <p>{pkg.description}</p>
-        <Link className="button" href="/zakup/lesson_package">
-          {t("catalog.packageCta", { price: pkg.price })}
-        </Link>
-      </article>
+      {ok && <p className="notice">{t(ok)}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {t(error)}
+        </p>
+      )}
+
+      {base ? (
+        <article className="card">
+          <h2>{cont.name}</h2>
+          <p>{cont.description}</p>
+          <p className="muted">{t("catalog.continuationUntil", { date: formatDate(base.expiresAt) })}</p>
+          <Link className="button" href="/zakup/package_continuation">
+            {t("catalog.continuationCta", { price: cont.price })}
+          </Link>
+        </article>
+      ) : (
+        <article className="card">
+          <h2>{pkg.name}</h2>
+          <p>{pkg.description}</p>
+          <Link className="button" href="/zakup/lesson_package">
+            {t("catalog.packageCta", { price: pkg.price })}
+          </Link>
+        </article>
+      )}
+
+      {picks > 0 && <p className="notice">{t("catalog.picksLeft", { n: picks })}</p>}
 
       {paid.length === 0 && <p className="muted">{t("catalog.empty")}</p>}
-      {paid.map((p) => (
-        <article key={p._id} className="card">
-          <h3>
-            {pick(p.title)} {p.level && <small className="muted">· {p.level}</small>}
-          </h3>
-          {p.topic && <p className="muted">{pick(p.topic)}</p>}
-          {p.description && <p>{pick(p.description)}</p>}
-          <div className="row">
-            {owned.has(p._id) ? (
-              <Link href="/konto">{t("catalog.owned")}</Link>
-            ) : (
-              <Link className="button" href={`/zakup/podcast?podcast=${encodeURIComponent(p._id)}`}>
-                {t("catalog.buy", { price: catalog.podcast.price })}
+      {paid.map((p) => {
+        const has = owned.has(p._id);
+        const q = `?podcast=${encodeURIComponent(p._id)}`;
+        return (
+          <article key={p._id} className="card">
+            <h3>
+              {pick(p.title)} {p.level && <small className="muted">· {p.level}</small>}
+            </h3>
+            {p.topic && <p className="muted">{pick(p.topic)}</p>}
+            {p.description && <p>{pick(p.description)}</p>}
+            <div className="row">
+              {has ? (
+                <Link href="/konto">{t("catalog.owned")}</Link>
+              ) : (
+                <>
+                  {picks > 0 && (
+                    <form method="post" action="/api/package/pick">
+                      <input type="hidden" name="podcastId" value={p._id} />
+                      <button type="submit">{t("catalog.pick", { n: picks })}</button>
+                    </form>
+                  )}
+                  <Link className="button" href={`/zakup/podcast${q}`}>
+                    {t("catalog.buy", { price: catalog.podcast.price })}
+                  </Link>
+                </>
+              )}
+              <Link className="button" href={`/zakup/podcast_lesson${q}`}>
+                {t("catalog.buyWithLesson", { price: catalog.podcast_lesson.price })}
               </Link>
-            )}
-            <Link className="button" href={`/zakup/podcast_lesson?podcast=${encodeURIComponent(p._id)}`}>
-              {t("catalog.buyWithLesson", { price: catalog.podcast_lesson.price })}
-            </Link>
-          </div>
-        </article>
-      ))}
+            </div>
+          </article>
+        );
+      })}
     </main>
   );
 }

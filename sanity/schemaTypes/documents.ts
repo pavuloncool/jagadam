@@ -140,6 +140,7 @@ export const product = defineType({
           { title: "Podcast z biblioteki", value: "podcast" },
           { title: "Podcast + lekcja", value: "podcast_lesson" },
           { title: "Pakiet 4 lekcji", value: "lesson_package" },
+          { title: "Kontynuacja pakietu", value: "package_continuation" },
         ],
       },
       validation: (r) => r.required(),

@@ -1,11 +1,11 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { sendTemplateEmail } from "@/lib/email";
-import { PRODUCTS, isProductKey } from "@/lib/products";
-import { getAllPodcasts, getProduct, pick } from "@/lib/sanity";
+import { CONTINUATION_DAYS, PRODUCTS, isProductKey, type ProductKey } from "@/lib/products";
+import { getPodcast, getProduct, pick } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 
 /**
- * Nadawanie i cofanie dostępu. Wywoływane WYŁĄCZNIE z webhooka Stripe.
+ * Nadawanie i cofanie dostępu. Wywoływane WYŁĄCZNIE z webhooka Stripe (poza wyborem podcastu z pakietu).
  * Idempotencja: event.id w stripe_events + unikalny stripe_session_id w purchases;
  * wszystko w jednym batchu D1 (transakcja), więc albo cały zakup, albo nic.
  */
@@ -21,7 +21,7 @@ type CheckoutSession = {
 
 type Charge = { id: string; payment_intent: string | null; refunded: boolean; amount: number; amount_refunded: number };
 
-export type HandleResult = "processed" | "duplicate" | "ignored";
+export type HandleResult = "processed" | "duplicate" | "ignored" | "needs_review";
 
 const recordEvent = (id: string, type: string) =>
   env.DB.prepare("INSERT INTO stripe_events (event_id, type) VALUES (?, ?)").bind(id, type);
@@ -35,6 +35,29 @@ async function recordOnly(eventId: string, type: string): Promise<HandleResult> 
   await env.DB.prepare("INSERT OR IGNORE INTO stripe_events (event_id, type) VALUES (?, ?)").bind(eventId, type).run();
   return "ignored";
 }
+
+// --- Kontynuacja pakietu -------------------------------------------------------------
+
+export type ContinuationBase = { id: number; expiresAt: number };
+
+/**
+ * Zakup „Podcast + lekcja”, na podstawie którego można dokupić Kontynuację:
+ * najstarszy opłacony, z ostatnich 30 dni, bez opłaconej Kontynuacji.
+ */
+export async function getContinuationBase(userId: string): Promise<ContinuationBase | null> {
+  const row = await env.DB.prepare(
+    `SELECT p.id, p.created_at FROM purchases p
+     WHERE p.user_id = ? AND p.product_type = 'podcast_lesson' AND p.status = 'paid'
+       AND p.created_at > unixepoch() - ?
+       AND NOT EXISTS (SELECT 1 FROM purchases c WHERE c.base_purchase_id = p.id AND c.status = 'paid')
+     ORDER BY p.created_at ASC LIMIT 1`,
+  )
+    .bind(userId, CONTINUATION_DAYS * 86400)
+    .first<{ id: number; created_at: number }>();
+  return row ? { id: row.id, expiresAt: row.created_at + CONTINUATION_DAYS * 86400 } : null;
+}
+
+// --- Realizacja zakupu ---------------------------------------------------------------
 
 export async function fulfillCheckout(eventId: string, type: string, s: CheckoutSession): Promise<HandleResult> {
   if (await seen(eventId)) return "duplicate";
@@ -51,39 +74,36 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     return recordOnly(eventId, type);
   }
   const cfg = PRODUCTS[product];
-
-  let podcastIds: string[] = [];
-  if (cfg.allPodcasts) podcastIds = (await getAllPodcasts()).filter((p) => !p.isDemo).map((p) => p._id);
-  else if (cfg.needsPodcast && s.metadata.podcast_id) podcastIds = [s.metadata.podcast_id];
-
+  const podcastId = cfg.needsPodcast ? (s.metadata.podcast_id ?? null) : null;
+  const baseId = cfg.needsBase ? Number(s.metadata.base_purchase_id) || null : null;
   const consentAt = Number(s.metadata.digital_consent_at) || null;
   const purchaseId = `(SELECT id FROM purchases WHERE stripe_session_id = ?)`;
 
-  const stmts = [
-    recordEvent(eventId, type),
+  const insertPurchase = (status: "paid" | "needs_review", lessons: number) =>
     env.DB.prepare(
       `INSERT INTO purchases (user_id, stripe_session_id, stripe_payment_intent, product_type, amount_pln, status,
-                              podcast_id, lessons_granted, digital_consent_at)
-       VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?)`,
-    ).bind(
-      userId,
-      s.id,
-      s.payment_intent,
-      product,
-      s.amount_total ?? 0,
-      cfg.needsPodcast ? (s.metadata.podcast_id ?? null) : null,
-      cfg.lessons,
-      consentAt,
-    ),
+                              podcast_id, lessons_granted, digital_consent_at, base_purchase_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(userId, s.id, s.payment_intent, product, s.amount_total ?? 0, status, podcastId, lessons, consentAt, baseId);
+
+  const stmts = [recordEvent(eventId, type), insertPurchase("paid", cfg.lessons)];
+  if (podcastId) {
     // Prezent lub demo zamienia się w zakup (odebranie prezentu nie zabierze opłaconego dostępu).
-    ...podcastIds.map((pid) =>
+    stmts.push(
       env.DB.prepare(
         `INSERT INTO entitlements (user_id, podcast_id, source, purchase_id) VALUES (?, ?, 'purchase', ${purchaseId})
          ON CONFLICT(user_id, podcast_id) DO UPDATE SET source = 'purchase', purchase_id = excluded.purchase_id
          WHERE entitlements.source != 'purchase'`,
-      ).bind(userId, pid, s.id),
-    ),
-  ];
+      ).bind(userId, podcastId, s.id),
+    );
+  }
+  if (cfg.picks > 0) {
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO podcast_picks (purchase_id, user_id, picks_total) VALUES (${purchaseId}, ?, ?)`,
+      ).bind(s.id, userId, cfg.picks),
+    );
+  }
   if (cfg.lessons > 0) {
     stmts.push(
       env.DB.prepare(
@@ -100,6 +120,13 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     if (await seen(eventId)) return "duplicate";
     const raced = await env.DB.prepare("SELECT 1 FROM purchases WHERE stripe_session_id = ?").bind(s.id).first();
     if (raced) return recordOnly(eventId, type);
+    // Druga opłacona Kontynuacja na ten sam zakup (np. dwie równoległe sesje Checkout):
+    // zapisujemy płatność do ręcznej decyzji, niczego nie nadajemy.
+    if (baseId && String(e).includes("UNIQUE")) {
+      await env.DB.batch([recordEvent(eventId, type), insertPurchase("needs_review", 0)]);
+      waitUntil(notifyAdmin(userId, product, s).catch((err) => console.error("[stripe] admin e-mail", err)));
+      return "needs_review";
+    }
     throw e;
   }
 
@@ -107,27 +134,53 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
   return "processed";
 }
 
-async function sendConfirmation(userId: string, product: string, amount: number) {
-  const user = await env.DB.prepare("SELECT name, email FROM users WHERE id = ?")
+async function getUser(userId: string) {
+  return env.DB.prepare("SELECT name, email FROM users WHERE id = ?")
     .bind(userId)
     .first<{ name: string; email: string }>();
+}
+
+async function productName(product: string) {
+  return pick((await getProduct(product))?.name) ?? product;
+}
+
+async function sendConfirmation(userId: string, product: string, amount: number) {
+  const user = await getUser(userId);
   if (!user) return;
-  const p = await getProduct(product);
   await sendTemplateEmail("purchase.confirmation", user.email, {
     name: user.name,
-    product: pick(p?.name) ?? product,
+    product: await productName(product),
     amount: formatPLN(amount),
     url: `${env.BETTER_AUTH_URL}/konto`,
   });
 }
 
-/** Pełny zwrot (charge.refunded) cofa dostęp z tego zakupu i odejmuje nadane lekcje. */
+async function notifyAdmin(userId: string, product: ProductKey, s: CheckoutSession) {
+  const user = await getUser(userId);
+  await sendTemplateEmail("admin.needsReview", env.ADMIN_EMAIL, {
+    name: user?.name ?? userId,
+    email: user?.email ?? "",
+    product: await productName(product),
+    amount: formatPLN(s.amount_total ?? 0),
+    session: s.id,
+    url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${userId}`,
+  });
+}
+
+// --- Zwroty --------------------------------------------------------------------------
+
+/**
+ * Pełny zwrot (charge.refunded): cofa dostęp z tego zakupu (w tym podcasty wybrane z pakietu
+ * lub Kontynuacji), usuwa niewykorzystane wybory i odejmuje nadane lekcje.
+ * Status „refunded” zwalnia zakup bazowy, więc po zwrocie Kontynuacji można ją kupić ponownie.
+ */
 export async function refundCharge(eventId: string, type: string, charge: Charge): Promise<HandleResult> {
   if (await seen(eventId)) return "duplicate";
   if (!charge.refunded || !charge.payment_intent) return recordOnly(eventId, type); // zwrot częściowy: bez zmian
 
   const purchase = await env.DB.prepare(
-    "SELECT id, user_id, lessons_granted FROM purchases WHERE stripe_payment_intent = ? AND status = 'paid'",
+    `SELECT id, user_id, lessons_granted FROM purchases
+     WHERE stripe_payment_intent = ? AND status IN ('paid', 'needs_review')`,
   )
     .bind(charge.payment_intent)
     .first<{ id: number; user_id: string; lessons_granted: number }>();
@@ -137,6 +190,7 @@ export async function refundCharge(eventId: string, type: string, charge: Charge
     recordEvent(eventId, type),
     env.DB.prepare("UPDATE purchases SET status = 'refunded', refunded_at = unixepoch() WHERE id = ?").bind(purchase.id),
     env.DB.prepare("DELETE FROM entitlements WHERE purchase_id = ? AND source = 'purchase'").bind(purchase.id),
+    env.DB.prepare("DELETE FROM podcast_picks WHERE purchase_id = ?").bind(purchase.id),
   ];
   if (purchase.lessons_granted > 0) {
     // Lekcji już odbytych nie da się „oddać”: saldo nie spada poniżej wykorzystanych.
@@ -154,4 +208,56 @@ export async function refundCharge(eventId: string, type: string, charge: Charge
     throw e;
   }
   return "processed";
+}
+
+// --- Wybór podcastu z pakietu / Kontynuacji -----------------------------------------
+
+export async function picksLeft(userId: string) {
+  const row = await env.DB.prepare(
+    `SELECT COALESCE(SUM(k.picks_total - k.picks_used), 0) AS n FROM podcast_picks k
+     JOIN purchases p ON p.id = k.purchase_id
+     WHERE k.user_id = ? AND p.status = 'paid'`,
+  )
+    .bind(userId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+export type PickResult = "done" | "none" | "owned" | "invalid";
+
+/**
+ * Zużywa jeden wybór (z najstarszego opłaconego zakupu z wolnymi wyborami) i nadaje dostęp.
+ * Jeden batch: wpis do entitlements powstaje tylko, jeśli udało się zużyć wybór,
+ * więc podwójne kliknięcie nie zużyje dwóch wyborów ani nie nada dostępu za darmo.
+ */
+export async function pickPodcast(userId: string, podcastId: string): Promise<PickResult> {
+  const podcast = await getPodcast(podcastId, { fresh: true });
+  if (!podcast || podcast.isDemo) return "invalid";
+  const owned = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
+    .bind(userId, podcastId)
+    .first();
+  if (owned) return "owned";
+
+  const source = await env.DB.prepare(
+    `SELECT k.purchase_id FROM podcast_picks k JOIN purchases p ON p.id = k.purchase_id
+     WHERE k.user_id = ? AND p.status = 'paid' AND k.picks_used < k.picks_total
+     ORDER BY p.created_at ASC LIMIT 1`,
+  )
+    .bind(userId)
+    .first<{ purchase_id: number }>();
+  if (!source) return "none";
+
+  const [update] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE podcast_picks SET picks_used = picks_used + 1
+       WHERE purchase_id = ? AND picks_used < picks_total
+         AND NOT EXISTS (SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?)`,
+    ).bind(source.purchase_id, userId, podcastId),
+    // changes() = wynik poprzedniego UPDATE w tej samej transakcji.
+    env.DB.prepare(
+      `INSERT INTO entitlements (user_id, podcast_id, source, purchase_id)
+       SELECT ?, ?, 'purchase', ? WHERE changes() = 1`,
+    ).bind(userId, podcastId, source.purchase_id),
+  ]);
+  return update.meta.changes === 1 ? "done" : "none";
 }
