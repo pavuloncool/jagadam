@@ -20,16 +20,23 @@ function textToHtml(text: string) {
     .join("\n");
 }
 
-export async function sendEmail(msg: { to: string; subject: string; text: string }) {
+export async function sendEmail(msg: { to: string; subject: string; text: string; replyTo?: string }) {
   if (!env.RESEND_API_KEY) {
     // Lokalnie bez klucza: wypisujemy wiadomość do logu zamiast wysyłać.
-    console.log(`[email:dev] do: ${msg.to}\ntemat: ${msg.subject}\n\n${msg.text}`);
+    console.log(`[email:dev] do: ${msg.to}${msg.replyTo ? ` (odpowiedź do: ${msg.replyTo})` : ""}\ntemat: ${msg.subject}\n\n${msg.text}`);
     return;
   }
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [msg.to], subject: msg.subject, text: msg.text, html: textToHtml(msg.text) }),
+    body: JSON.stringify({
+      from: FROM,
+      to: [msg.to],
+      subject: msg.subject,
+      text: msg.text,
+      html: textToHtml(msg.text),
+      ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
+    }),
   });
   if (!res.ok) {
     // Bez treści wiadomości w logu (zawiera link z tokenem).
@@ -44,7 +51,8 @@ export async function sendTemplateEmail(
   to: string,
   vars: Record<string, string | number>,
   locale?: Locale,
+  replyTo?: string,
 ) {
   const tpl = await getEmailTemplate(key, locale);
-  await sendEmail({ to, subject: interpolate(tpl.subject, vars), text: interpolate(tpl.body, vars) });
+  await sendEmail({ to, subject: interpolate(tpl.subject, vars), text: interpolate(tpl.body, vars), replyTo });
 }

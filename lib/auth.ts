@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { captcha } from "better-auth/plugins";
 import { sendTemplateEmail } from "@/lib/email";
+import { REFERRAL_COOKIE, ensureReferralCode, findAmbassadorByCode, normalizeCode, readCookie } from "@/lib/referrals";
 import { getCurrentLegal, getDemoPodcasts } from "@/lib/sanity";
 
 /**
@@ -84,6 +85,9 @@ function createAuth() {
           before: async (user, ctx) => {
             const body = (ctx?.body ?? {}) as SignupExtras;
             const legal = await checkLegalAcceptance(body);
+            // Kod z linku polecającego (cookie 30 dni) przypinamy do konta tylko przy rejestracji.
+            const cookie = ctx?.request?.headers.get("cookie") ?? ctx?.headers?.get("cookie");
+            const ambassadorId = await findAmbassadorByCode(normalizeCode(readCookie(cookie, REFERRAL_COOKIE)));
             return {
               data: {
                 ...user,
@@ -91,10 +95,12 @@ function createAuth() {
                 privacyVersionAccepted: legal.privacy,
                 legalAcceptedAt: new Date(),
                 marketingConsent: body.marketing === true,
+                ...(ambassadorId ? { referredByUserId: ambassadorId, referredAt: new Date() } : {}),
               },
             };
           },
           after: async (user) => {
+            await ensureReferralCode(user.id).catch((e) => console.error("[auth] referral code", e));
             // Każde nowe konto dostaje dostęp do podcastów demo.
             const demos = await getDemoPodcasts();
             if (demos.length === 0) return;

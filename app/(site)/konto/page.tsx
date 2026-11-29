@@ -7,9 +7,14 @@ import { getPodcasts, getT } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
 
-export default async function AccountPage() {
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
   const session = await getSession();
   if (!session) redirect("/logowanie");
+  const { ok, error } = await searchParams;
 
   const [ents, balance, hasCustomer, picks, base] = await Promise.all([
     env.DB.prepare("SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at")
@@ -34,11 +39,29 @@ export default async function AccountPage() {
     <main>
       <h1>{t("account.title")}</h1>
       <p>{t("account.hello", { name: session.user.name })}</p>
+      <p>
+        <Link href="/konto/polec">{t("account.refer")}</Link>
+      </p>
 
       {total > 0 && (
-        <section>
+        <section id="lekcje">
           <h2>{t("account.lessonsTitle")}</h2>
           <p>{t("account.lessons", { left, total })}</p>
+          {ok && <p className="notice">{t(ok)}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {t(error)}
+            </p>
+          )}
+          {left > 0 && (
+            <form method="post" action="/api/lessons/request" className="form">
+              <label>
+                {t("account.request.label")}
+                <textarea name="message" rows={3} maxLength={1000} />
+              </label>
+              <button type="submit">{t("account.request.submit")}</button>
+            </form>
+          )}
           <p className="muted">{t("account.lessonsHint")}</p>
         </section>
       )}

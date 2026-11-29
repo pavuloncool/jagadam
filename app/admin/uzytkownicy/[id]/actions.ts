@@ -41,23 +41,27 @@ export async function giftLessons(userId: string, form: FormData) {
     .bind(userId)
     .first<{ lessons_total: number; lessons_used: number }>();
   if ((row?.lessons_total ?? 0) + n < (row?.lessons_used ?? 0)) redirect(back(userId, { error: "admin.gift.errBelowUsed" }));
-  await env.DB.prepare(
-    `INSERT INTO lesson_balance (user_id, lessons_total) VALUES (?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET lessons_total = lessons_total + excluded.lessons_total, updated_at = unixepoch()`,
-  )
-    .bind(userId, n)
-    .run();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO lesson_balance (user_id, lessons_total) VALUES (?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET lessons_total = lessons_total + excluded.lessons_total, updated_at = unixepoch()`,
+    ).bind(userId, n),
+    env.DB.prepare("INSERT INTO lesson_ledger (user_id, kind, delta_total) VALUES (?, 'gift', ?)").bind(userId, n),
+  ]);
   redirect(back(userId, { ok: "admin.gift.lessonsDone" }));
 }
 
 /** Odnotowanie odbytej lekcji (zwiększa lessons_used). */
 export async function useLesson(userId: string) {
   await assertAdmin();
-  const res = await env.DB.prepare(
-    `UPDATE lesson_balance SET lessons_used = lessons_used + 1, updated_at = unixepoch()
-     WHERE user_id = ? AND lessons_used < lessons_total`,
-  )
-    .bind(userId)
-    .run();
+  const [res] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE lesson_balance SET lessons_used = lessons_used + 1, updated_at = unixepoch()
+       WHERE user_id = ? AND lessons_used < lessons_total`,
+    ).bind(userId),
+    env.DB.prepare(
+      "INSERT INTO lesson_ledger (user_id, kind, delta_used) SELECT ?, 'used', 1 WHERE changes() = 1",
+    ).bind(userId),
+  ]);
   redirect(back(userId, res.meta.changes ? { ok: "admin.lessons.used" } : { error: "admin.lessons.errNone" }));
 }

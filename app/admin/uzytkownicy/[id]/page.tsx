@@ -36,7 +36,7 @@ export default async function AdminUser({
     .first<User>();
   if (!user) notFound();
 
-  const [t, podcasts, ents, balance, purchases] = await Promise.all([
+  const [t, podcasts, ents, balance, purchases, ledger, requests] = await Promise.all([
     getT(),
     getAllPodcasts(),
     env.DB.prepare("SELECT podcast_id, source, created_at FROM entitlements WHERE user_id = ? ORDER BY created_at")
@@ -63,6 +63,30 @@ export default async function AdminUser({
         picks_total: number | null;
         picks_used: number | null;
       }>(),
+    env.DB.prepare(
+      `SELECT l.id, l.kind, l.delta_total, l.delta_used, l.created_at, l.purchase_id,
+              p.product_type, r.code, u.name AS referee
+       FROM lesson_ledger l
+       LEFT JOIN purchases p ON p.id = l.purchase_id
+       LEFT JOIN referral_rewards r ON r.id = l.reward_id
+       LEFT JOIN users u ON u.id = r.referee_id
+       WHERE l.user_id = ? ORDER BY l.created_at DESC, l.id DESC`,
+    )
+      .bind(id)
+      .all<{
+        id: number;
+        kind: string;
+        delta_total: number;
+        delta_used: number;
+        created_at: number;
+        purchase_id: number | null;
+        product_type: string | null;
+        code: string | null;
+        referee: string | null;
+      }>(),
+    env.DB.prepare("SELECT id, message, created_at FROM lesson_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 10")
+      .bind(id)
+      .all<{ id: number; message: string | null; created_at: number }>(),
   ]);
   const title = new Map(podcasts.map((p) => [p._id, pick(p.title) ?? p._id]));
   const owned = new Set(ents.results.map((e) => e.podcast_id));
@@ -88,6 +112,20 @@ export default async function AdminUser({
 
       {error && <p className="error" role="alert">{t(error)}</p>}
       {ok && <p className="notice">{t(ok)}</p>}
+
+      {requests.results.length > 0 && (
+        <section className="notice">
+          <h2>{t("admin.requests.title")}</h2>
+          <ul>
+            {requests.results.map((r) => (
+              <li key={r.id}>
+                {formatDate(r.created_at)}: {r.message ?? "—"}
+              </li>
+            ))}
+          </ul>
+          <p>{t("admin.lessons.balance", { left: total - used, total, used })}</p>
+        </section>
+      )}
 
       <section>
         <h2>{t("admin.purchases.title")}</h2>
@@ -140,6 +178,38 @@ export default async function AdminUser({
           </form>
         </div>
         <small className="muted">{t("admin.gift.lessonsHint")}</small>
+
+        <h3>{t("admin.ledger.title")}</h3>
+        {ledger.results.length === 0 && <p className="muted">{t("admin.ledger.empty")}</p>}
+        {ledger.results.length > 0 && (
+          <table>
+            <thead>
+              <tr>
+                <th>{t("admin.ledger.colDate")}</th>
+                <th>{t("admin.ledger.colEvent")}</th>
+                <th>{t("admin.ledger.colChange")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ledger.results.map((l) => (
+                <tr key={l.id}>
+                  <td>{formatDate(l.created_at)}</td>
+                  <td>
+                    {t(`admin.ledger.kind.${l.kind}`)}
+                    {l.product_type && ` · ${t(`admin.product.${l.product_type}`)} (#${l.purchase_id})`}
+                    {l.code && ` · ${l.code}${l.referee ? ` (${t("admin.ledger.referee", { name: l.referee })})` : ""}`}
+                  </td>
+                  <td>
+                    {l.delta_total !== 0 && t("admin.ledger.deltaTotal", { n: l.delta_total > 0 ? `+${l.delta_total}` : l.delta_total })}
+                    {l.delta_total !== 0 && l.delta_used !== 0 && " · "}
+                    {l.delta_used !== 0 && t("admin.ledger.deltaUsed", { n: l.delta_used })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
       </section>
 
       <section>

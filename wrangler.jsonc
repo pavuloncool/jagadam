@@ -35,6 +35,8 @@
     "STRIPE_PRICE_PODCAST_LESSON": "price_1Ugx1zLp9AAd2dwiEgVE9BuV",
     "STRIPE_PRICE_LESSON_PACKAGE": "price_1Ugxa0Lp9AAd2dwikHH9IIBJ",
     "STRIPE_PRICE_PACKAGE_CONTINUATION": "price_1Ugxa1Lp9AAd2dwiyH6eR3uX",
+    // Polecenia: nagroda za podcasty kupione przez poleconą osobę za łącznie ≥ tej kwoty (grosze; 245 zł = 5 × 49 zł).
+    "REFERRAL_PODCAST_THRESHOLD": "24500",
     // Odbiorca powiadomień systemowych (np. zakup do ręcznej weryfikacji).
     "ADMIN_EMAIL": "admin@jagadam.online"
   }

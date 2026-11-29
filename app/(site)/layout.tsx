@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/sanity";
+import { REFERRAL_COOKIE, REFERRAL_COOKIE_DAYS } from "@/lib/referrals";
 import LogoutButton from "./_components/LogoutButton";
+import ReferralCapture from "./_components/ReferralCapture";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +11,7 @@ export default async function SiteLayout({ children }: Readonly<{ children: Reac
   const [t, session] = await Promise.all([getT(), getSession()]);
   return (
     <>
+      <ReferralCapture cookie={REFERRAL_COOKIE} days={REFERRAL_COOKIE_DAYS} />
       <header>
         <nav>
           <Link href="/">{t("nav.brand")}</Link>

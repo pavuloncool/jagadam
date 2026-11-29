@@ -98,7 +98,7 @@ Ceny trzymamy w Stripe (Products/Prices); w kodzie tylko `price_id` w konfigurac
 2. Wejście przez link zapisuje kod w cookie (30 dni). Przy rejestracji kod zostaje przypięty do konta (`referred_by_user_id`, `referred_at`).
 3. Polecona osoba **płaci za próbę**: podcast (49 zł) albo „Podcast + lekcja” (149 zł). Darmowe jest tylko demo.
 4. Zakup „Podcast + lekcja” (149 zł) wlicza się do pakietu przez 30 dni, przez produkt **Kontynuacja** (400 zł). Innych odliczeń nie ma.
-5. Nagroda: jeśli polecona osoba w ciągu **30 dni od `referred_at`** kupi **pakiet albo Kontynuację** (rozpoznawane po typie produktu, nie po kwocie) **albo** podcasty o łącznej wartości ≥ `REFERRAL_PODCAST_THRESHOLD` (domyślnie 249 zł, w konfiguracji), ambasador dostaje e-mailem **unikalny, jednorazowy kod** na darmową lekcję 50'+30', ważny 3 miesiące.
+5. Nagroda: jeśli polecona osoba w ciągu **30 dni od `referred_at`** kupi **pakiet albo Kontynuację** (rozpoznawane po typie produktu, nie po kwocie) **albo** podcasty o łącznej wartości ≥ `REFERRAL_PODCAST_THRESHOLD` (245 zł = 5 × 49 zł, w konfiguracji), ambasador dostaje e-mailem **unikalny, jednorazowy kod** na darmową lekcję 50'+30', ważny 3 miesiące.
 6. Liczba nagród dla jednego ambasadora jest nieograniczona; jedna polecona osoba daje najwyżej jedną nagrodę.
 7. Admin widzi listę: ambasador → polecony → płatność → wydany kod → status.
 8. Zwrot pieniędzy w ciągu 30 dni (`charge.refunded`) unieważnia niewykorzystany kod.
@@ -150,5 +150,4 @@ Prospekt wypełnia formularz „Podcasty i lekcje specjalnie dla Ciebie” (cel,
 Kalendarz rezerwacji lekcji (na razie saldo + umawianie się mailowo), wielu lektorów i Stripe Connect (prowizja), język ukraiński, B2B i dofinansowania z BUR, faktury i KSeF, praca nad wyglądem.
 
 ## 10. Kwestie otwarte (pytać właściciela, nie zgadywać)
-- Próg nagrody za podcasty: 249 zł czy 245 zł (5 × 49)?
 - Treść regulaminu i polityki prywatności (właściciel dostarcza; system tylko wersjonuje i zapisuje akceptację).
