@@ -5,8 +5,5 @@ declare namespace Cloudflare {
     SANITY_API_WRITE_TOKEN?: string;
     STRIPE_SECRET_KEY?: string;
     STRIPE_WEBHOOK_SECRET?: string;
-    STRIPE_PRICE_PODCAST?: string;
-    STRIPE_PRICE_PODCAST_LESSON?: string;
-    STRIPE_PRICE_LESSON_PACKAGE?: string;
   }
 }

@@ -29,6 +29,10 @@
     "SANITY_DATASET": "production",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGXq-pAZEhxDpf6V",
     // Adres publiczny: linki w e-mailach i przekierowania. Po podpięciu domeny: https://jagadam.online
-    "BETTER_AUTH_URL": "https://jagadam.pavulon-cool.workers.dev"
+    "BETTER_AUTH_URL": "https://jagadam.pavulon-cool.workers.dev",
+    // Ceny w Stripe (sandbox): scripts/stripe-setup.mjs. Przy przejściu na live – nowe price_id.
+    "STRIPE_PRICE_PODCAST": "price_1Ugx1yLp9AAd2dwisqWtlofj",
+    "STRIPE_PRICE_PODCAST_LESSON": "price_1Ugx1zLp9AAd2dwiEgVE9BuV",
+    "STRIPE_PRICE_LESSON_PACKAGE": "price_1Ugx20Lp9AAd2dwipZDZEoPf"
   }
 }
