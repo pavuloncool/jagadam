@@ -73,6 +73,13 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     console.error("[stripe] sesja bez user_id/product", s.id);
     return recordOnly(eventId, type);
   }
+  // Sesja dla konta, którego tu nie ma (np. utworzona w środowisku lokalnym): potwierdzamy event,
+  // żeby Stripe nie ponawiał go w nieskończoność, i zostawiamy ślad w logu.
+  const userExists = await env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId).first();
+  if (!userExists) {
+    console.error("[stripe] sesja dla nieistniejącego konta", s.id, userId);
+    return recordOnly(eventId, type);
+  }
   const cfg = PRODUCTS[product];
   const podcastId = cfg.needsPodcast ? (s.metadata.podcast_id ?? null) : null;
   const baseId = cfg.needsBase ? Number(s.metadata.base_purchase_id) || null : null;
