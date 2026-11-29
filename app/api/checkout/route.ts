@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     client_reference_id: session.user.id,
     line_items: [{ price: priceId(product), quantity: 1 }],
     locale: "pl",
-    // Metody płatności (BLIK, Przelewy24, karty, Apple Pay, Google Pay) z ustawień konta Stripe.
+    // Metody płatności (BLIK, Przelewy24, karty, Apple Pay, Google Pay, Klarna) z ustawień konta Stripe.
     metadata,
     payment_intent_data: { metadata },
     custom_text: { submit: { message: t("purchase.checkoutNote") } },

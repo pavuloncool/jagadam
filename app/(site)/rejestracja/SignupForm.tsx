@@ -24,11 +24,14 @@ export default function SignupForm({
   termsVersion,
   privacyVersion,
   labels,
+  next = "/konto",
 }: {
   siteKey: string;
   termsVersion: string;
   privacyVersion: string;
   labels: SignupLabels;
+  /** Dokąd wrócić po potwierdzeniu e-maila (np. demo, z którego przyszła osoba). */
+  next?: string;
 }) {
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<AuthErrorKey | null>(null);
@@ -52,7 +55,7 @@ export default function SignupForm({
           name: String(f.get("name")).trim(),
           email,
           password: String(f.get("password")),
-          callbackURL: "/konto",
+          callbackURL: next,
           acceptTerms: termsVersion,
           acceptPrivacy: privacyVersion,
           marketing: f.get("marketing") === "on",

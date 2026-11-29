@@ -15,7 +15,7 @@ export default async function Home() {
           <h2>{t("home.demoHeading")}</h2>
           <p className="muted">{t("home.demoNote")}</p>
           {demos.map((p) => (
-            <PodcastCard key={p._id} podcast={p} t={t} />
+            <PodcastCard key={p._id} podcast={p} t={t} player />
           ))}
         </section>
       )}

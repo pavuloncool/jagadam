@@ -29,7 +29,7 @@ Budujemy **prototyp: pięć flowów, jeden po drugim**. Kolejny flow zaczynamy d
 | Auth | Better Auth (adapter D1) | Logowanie e-mail + hasło z potwierdzeniem adresu albo magic link. Limit 2 aktywnych sesji na konto. |
 | Treści | Sanity, projekt `3awqtn6e`, dataset `production` (publiczny) | CORS: `http://localhost:3000` i `https://jagadam.online`. Studio osadzone pod `/studio`. |
 | Audio | Cloudflare R2 (prywatny bucket) | Tylko streaming, bez przycisku pobierania. |
-| Płatności | Stripe, sandbox „Jagadam sandbox” | Checkout + Customer Portal. Metody: BLIK, Przelewy24, karty, Apple Pay, Google Pay. Waluta PLN. |
+| Płatności | Stripe, sandbox „Jagadam sandbox” | Checkout + Customer Portal. Metody (z ustawień konta Stripe, nie z kodu): BLIK, Przelewy24, karty, Apple Pay, Google Pay, **Klarna** (zostaje włączona). Waluta PLN. |
 | E-mail wychodzący | Resend, domena `mail.jagadam.online` (zweryfikowana, region eu-west-1) | Śledzenie otwarć i kliknięć wyłączone. Nadawca np. `Jagadam <hello@mail.jagadam.online>`. |
 | E-mail przychodzący | Cloudflare Email Routing | `admin@` i `kontakt@jagadam.online` → skrzynka właściciela. |
 | Player | wavesurfer.js + plugin Regions | |
@@ -122,8 +122,15 @@ Prospekt wchodzi na stronę główną → słucha podcastu demo bez konta → za
 **Test:** admin dodaje podcast z trzema ćwiczeniami; Julia go nie widzi, dopóki nie kupi lub nie dostanie prezentu.
 
 ### Flow 2: zakup
-Julia wybiera produkt → Stripe Checkout (PLN, BLIK/P24/karta; checkbox zgody na natychmiastowy dostęp do treści cyfrowej i utratę prawa odstąpienia) → webhook `checkout.session.completed` zapisuje `purchases` i nadaje `entitlements` lub zwiększa `lesson_balance` → e-mail z potwierdzeniem → Customer Portal dostępny z konta.
+Julia wybiera produkt → Stripe Checkout (PLN, BLIK/P24/karta/Klarna; checkbox zgody na natychmiastowy dostęp do treści cyfrowej i utratę prawa odstąpienia) → webhook `checkout.session.completed` zapisuje `purchases` i nadaje `entitlements` lub zwiększa `lesson_balance` → e-mail z potwierdzeniem → Customer Portal dostępny z konta.
 **Test:** podwójne wysłanie tego samego eventu nie dubluje dostępu; `charge.refunded` cofa dostęp lub saldo; ponowne wejście na stronę sukcesu niczego nie nadaje (nadaje tylko webhook).
+
+**Decyzje wdrożeniowe Flow 2 (zrealizowane):**
+- Ceny w Stripe po `lookup_key` (`scripts/stripe-setup.mjs`): `jagadam_podcast`, `jagadam_podcast_lesson` (149), `jagadam_lesson_package_549`, `jagadam_package_continuation` (400); `price_id` w `wrangler.jsonc`. Stara cena pakietu 499 zarchiwizowana.
+- Podcast w „Podcast + lekcja” wybiera się przy zakupie; podcasty z pakietu i Kontynuacji kursant wybiera **po zakupie** w katalogu (`/api/package/pick`, `podcast_picks`, atomowe `picks_used < picks_total`).
+- Kontynuacja: raz na każdy zakup „Podcast + lekcja”, w 30 dni od niego; przy kilku uprawniających zakupach bierzemy najstarszy (`getContinuationBase`). Pilnuje tego częściowy unikalny indeks na `purchases.base_purchase_id`. Gdy dwie równoległe sesje trafią na ten sam zakup bazowy, druga dostaje status `needs_review` (nic nie nadane, e-mail do admina, zwrot decyduje admin).
+- `purchases.lessons_granted` trzyma faktycznie nadane lekcje. Zwrot pakietu/Kontynuacji odejmuje je i usuwa `podcast_picks` oraz wybrane z nich dostępy; po zwrocie Kontynuacji zakup bazowy znów uprawnia do niej (w 30 dniach). Zwrot „Podcast + lekcja” z istniejącą Kontynuacją: tylko −1 lekcja i jego podcast; resztę koryguje admin.
+- Nadaje wyłącznie webhook; BLIK/P24 mogą przyjść jako `checkout.session.async_payment_succeeded`.
 
 ### Flow 3: słuchanie z ćwiczeniami
 Julia otwiera kupiony podcast → player (rozdz. 6) → ćwiczenia pod playerem → wysyła odpowiedzi → widzi wynik i wyjaśnienia → wraca później i player startuje od zapisanej pozycji.

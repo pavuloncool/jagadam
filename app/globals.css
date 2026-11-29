@@ -167,3 +167,31 @@ a.button {
   color: inherit;
   text-decoration: none;
 }
+
+.wave {
+  margin: 0.5rem 0;
+  cursor: pointer;
+}
+
+.row .spacer {
+  flex: 1;
+}
+
+label.check {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+button[aria-pressed="true"] {
+  font-weight: bold;
+}
+
+.preview.error-line {
+  border-left-color: var(--error);
+}
+
+.form textarea {
+  width: 100%;
+  box-sizing: border-box;
+}

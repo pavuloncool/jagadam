@@ -1,5 +1,4 @@
-import { env } from "cloudflare:workers";
-import { isAdmin } from "@/lib/admin";
+import { canAccessPodcast } from "@/lib/access";
 import { signAudioUrl } from "@/lib/audio";
 import { getAuth } from "@/lib/auth";
 import { getPodcast } from "@/lib/sanity";
@@ -21,12 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ podc
     // 401 także dla nieistniejącego podcastu, żeby nie zdradzać, co jest w katalogu.
     if (!session) return json({ error: "unauthorized" }, 401);
     if (!podcast) return json({ error: "not_found" }, 404);
-    if (!isAdmin(session.user)) {
-      const row = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
-        .bind(session.user.id, podcastId)
-        .first();
-      if (!row) return json({ error: "forbidden" }, 403);
-    }
+    if (!(await canAccessPodcast(session.user, podcast))) return json({ error: "forbidden" }, 403);
   }
 
   if (!podcast.audioKey) return json({ error: "no_audio" }, 404);

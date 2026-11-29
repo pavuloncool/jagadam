@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { safeNext } from "@/lib/safeNext";
 import { getStrings } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import { AUTH_ERROR_KEYS } from "../_components/authErrors";
@@ -15,11 +16,6 @@ const KEYS = [
   ...AUTH_ERROR_KEYS,
 ] as const;
 
-/** Tylko ścieżki lokalne: chroni przed przekierowaniem na obcą domenę (open redirect). */
-function safeNext(v?: string) {
-  return v && v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : "/konto";
-}
-
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = safeNext((await searchParams).next);
   if (await getSession()) redirect(next);
@@ -29,7 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <h1>{s["login.title"]}</h1>
       <LoginForm labels={s} next={next} />
       <p>
-        {s["login.noAccount"]} <Link href="/rejestracja">{s["nav.signup"]}</Link>
+        {s["login.noAccount"]} <Link href={next === "/konto" ? "/rejestracja" : `/rejestracja?next=${encodeURIComponent(next)}`}>{s["nav.signup"]}</Link>
       </p>
     </main>
   );

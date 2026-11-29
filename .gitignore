@@ -14,3 +14,4 @@ next-env.d.ts
 *.tsbuildinfo
 .sanity-dist/
 .sanity/
+.test-accounts

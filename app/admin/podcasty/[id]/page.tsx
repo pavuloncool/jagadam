@@ -4,6 +4,7 @@ import { listExercises } from "@/lib/exercises";
 import { getPodcast, getStrings, getT, pick } from "@/lib/sanity";
 import { studioUrl } from "@/sanity/env";
 import AudioPlayer from "../../../(site)/_components/AudioPlayer";
+import { PLAYER_LABEL_KEYS } from "@/lib/playerLabels";
 import { createExercise, deleteExercise, moveExercise, updateExercise } from "./actions";
 import AudioUpload from "./AudioUpload";
 import ExerciseForm from "./ExerciseForm";
@@ -65,7 +66,7 @@ export default async function AdminPodcast({
             </p>
             <AudioPlayer
               podcastId={podcast._id}
-              labels={{ loading: t("player.loading"), error: t("player.error"), chapters: t("player.chapters") }}
+              labels={await getStrings(PLAYER_LABEL_KEYS)}
             />
           </>
         ) : (

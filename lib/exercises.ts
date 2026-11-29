@@ -60,3 +60,43 @@ export function validateExercise(form: FormData): { error: string } | { data: Ex
   }
   return { data: { type, prompt, options: type === "choice" ? options : [], answer, explanation } };
 }
+
+// --- Dla ucznia ------------------------------------------------------------------------
+
+/** Ćwiczenie bez odpowiedzi i wyjaśnienia: tylko to może trafić do przeglądarki przed wysłaniem. */
+export type PublicExercise = Pick<Exercise, "id" | "type" | "prompt" | "options">;
+
+export const toPublic = ({ id, type, prompt, options }: Exercise): PublicExercise => ({ id, type, prompt, options });
+
+export type ExerciseResult = {
+  id: number;
+  /** null dla pytania otwartego: pokazujemy wzorcową odpowiedź, bez oceny. */
+  correct: boolean | null;
+  given: string;
+  answer: string;
+  explanation: string | null;
+};
+
+/** Porównanie odporne na wielkość liter, spacje, końcową interpunkcję i rodzaj apostrofu. */
+export function normalizeAnswer(s: string) {
+  return s
+    .normalize("NFKC")
+    .replace(/[‘’ʼ`]/g, "'")
+    .replace(/[“”]/g, '"')
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!?,;:]+$/, "")
+    .trim();
+}
+
+export function gradeExercise(ex: Exercise, given: string): ExerciseResult {
+  const g = normalizeAnswer(given);
+  let correct: boolean | null;
+  if (ex.type === "open") correct = null;
+  else if (ex.type === "gap") correct = ex.answer.split("|").some((a) => normalizeAnswer(a) === g && g !== "");
+  else correct = normalizeAnswer(ex.answer) === g && g !== "";
+  // Dla luki pokazujemy pierwszą dopuszczalną odpowiedź.
+  const answer = ex.type === "gap" ? ex.answer.split("|")[0].trim() : ex.answer;
+  return { id: ex.id, correct, given, answer, explanation: ex.explanation };
+}

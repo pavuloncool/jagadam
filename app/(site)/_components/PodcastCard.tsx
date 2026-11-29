@@ -1,23 +1,42 @@
-import { pick, type Podcast, type T } from "@/lib/sanity";
+import Link from "next/link";
+import { PLAYER_LABEL_KEYS } from "@/lib/playerLabels";
+import { getStrings, pick, type Podcast, type T } from "@/lib/sanity";
 import AudioPlayer from "./AudioPlayer";
 
-export default function PodcastCard({ podcast, t, badge }: { podcast: Podcast; t: T; badge?: string }) {
+/**
+ * Karta podcastu. Z `player` pokazuje player od razu (demo na stronie głównej);
+ * zawsze prowadzi do strony podcastu z ćwiczeniami.
+ */
+export default async function PodcastCard({
+  podcast,
+  t,
+  badge,
+  player = false,
+}: {
+  podcast: Podcast;
+  t: T;
+  badge?: string;
+  player?: boolean;
+}) {
+  const href = `/podcast/${encodeURIComponent(podcast._id)}`;
   return (
     <article className="card">
       <h3>
-        {pick(podcast.title)} {podcast.level && <small className="muted">· {podcast.level}</small>}
+        <Link href={href}>{pick(podcast.title)}</Link>{" "}
+        {podcast.level && <small className="muted">· {podcast.level}</small>}
         {badge && <small className="badge">{badge}</small>}
       </h3>
       {podcast.description && <p>{pick(podcast.description)}</p>}
-      <AudioPlayer
-        podcastId={podcast._id}
-        chapters={(podcast.chapters ?? []).map((c) => ({
-          key: c._key,
-          title: pick(c.title) ?? "",
-          startSec: c.startSec,
-        }))}
-        labels={{ loading: t("player.loading"), error: t("player.error"), chapters: t("player.chapters") }}
-      />
+      {player && (
+        <AudioPlayer
+          podcastId={podcast._id}
+          chapters={(podcast.chapters ?? []).map((c) => ({ key: c._key, title: pick(c.title) ?? "", startSec: c.startSec }))}
+          labels={await getStrings(PLAYER_LABEL_KEYS)}
+        />
+      )}
+      <p>
+        <Link href={href}>{t("podcast.open")}</Link>
+      </p>
     </article>
   );
 }

@@ -12,6 +12,9 @@ import { getCurrentLegal, getDemoPodcasts } from "@/lib/sanity";
  */
 export type SignupExtras = { acceptTerms?: string; acceptPrivacy?: string; marketing?: boolean };
 
+/** Limit jednoczesnych sesji na konto (CLAUDE.md, rozdz. 5). */
+const MAX_SESSIONS = 2;
+
 /** Kody błędów, które formularz zamienia na teksty z Sanity. */
 export const SIGNUP_ERRORS = { LEGAL_REQUIRED: "LEGAL_REQUIRED", LEGAL_OUTDATED: "LEGAL_OUTDATED" } as const;
 
@@ -108,9 +111,17 @@ function createAuth() {
       session: {
         create: {
           after: async (session) => {
-            await env.DB.prepare("UPDATE users SET lastLoginAt = ? WHERE id = ?")
-              .bind(new Date().toISOString(), session.userId)
-              .run();
+            await env.DB.batch([
+              env.DB.prepare("UPDATE users SET lastLoginAt = ? WHERE id = ?").bind(
+                new Date().toISOString(),
+                session.userId,
+              ),
+              // Najwyżej MAX_SESSIONS aktywnych sesji: nowe logowanie wylogowuje najstarsze urządzenie.
+              env.DB.prepare(
+                `DELETE FROM session WHERE userId = ?1 AND id NOT IN (
+                   SELECT id FROM session WHERE userId = ?1 ORDER BY createdAt DESC, id DESC LIMIT ?2)`,
+              ).bind(session.userId, MAX_SESSIONS),
+            ]);
           },
         },
       },

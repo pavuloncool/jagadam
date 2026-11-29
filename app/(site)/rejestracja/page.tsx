@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { safeNext } from "@/lib/safeNext";
 import { getCurrentLegal, getStrings } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import { AUTH_ERROR_KEYS } from "../_components/authErrors";
@@ -22,8 +23,9 @@ const KEYS = [
   ...AUTH_ERROR_KEYS,
 ] as const;
 
-export default async function SignupPage() {
-  if (await getSession()) redirect("/konto");
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const next = safeNext((await searchParams).next);
+  if (await getSession()) redirect(next);
   const [s, terms, privacy] = await Promise.all([
     getStrings(KEYS),
     getCurrentLegal("terms", { fresh: true }),
@@ -39,9 +41,10 @@ export default async function SignupPage() {
         termsVersion={terms.version}
         privacyVersion={privacy.version}
         labels={s}
+        next={next}
       />
       <p>
-        {s["signup.haveAccount"]} <Link href="/logowanie">{s["nav.login"]}</Link>
+        {s["signup.haveAccount"]} <Link href={next === "/konto" ? "/logowanie" : `/logowanie?next=${encodeURIComponent(next)}`}>{s["nav.login"]}</Link>
       </p>
     </main>
   );
