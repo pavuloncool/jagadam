@@ -1,16 +1,22 @@
 import "./globals.css";
-import { isPreview } from "@/lib/preview";
+import { draftMode } from "next/headers";
+import { VisualEditing } from "next-sanity/visual-editing";
 import { getT } from "@/lib/sanity";
-import PreviewEditing from "./_components/PreviewEditing";
+import DisableDraftMode from "./_components/DisableDraftMode";
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const preview = await isPreview();
+  const preview = (await draftMode()).isEnabled;
   const t = preview ? await getT() : undefined;
   return (
     <html lang="pl">
       <body>
         {children}
-        {t && <PreviewEditing exitLabel={t("preview.exit")} />}
+        {t && (
+          <>
+            <VisualEditing />
+            <DisableDraftMode label={t("preview.exit")} />
+          </>
+        )}
       </body>
     </html>
   );
