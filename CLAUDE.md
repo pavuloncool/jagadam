@@ -30,7 +30,7 @@ Budujemy **prototyp: pięć flowów, jeden po drugim**. Kolejny flow zaczynamy d
 | Treści | Sanity, projekt `3awqtn6e`, dataset `production` (publiczny) | CORS: `http://localhost:3000` i `https://jagadam.online`. Studio osadzone pod `/studio`. |
 | Audio | Cloudflare R2 (prywatny bucket) | Tylko streaming, bez przycisku pobierania. |
 | Płatności | Stripe, sandbox „Jagadam sandbox” | Checkout + Customer Portal. Metody (z ustawień konta Stripe, nie z kodu): BLIK, Przelewy24, karty, Apple Pay, Google Pay, **Klarna** (zostaje włączona). Waluta PLN. |
-| E-mail wychodzący | Resend, domena `mail.jagadam.online` (zweryfikowana, region eu-west-1) | Śledzenie otwarć i kliknięć wyłączone. Nadawca np. `Jagadam <hello@mail.jagadam.online>`. |
+| E-mail wychodzący | Resend, domena `mail.jagadam.online` (zweryfikowana, region eu-west-1) | Śledzenie otwarć i kliknięć wyłączone. Nadawca: `Jagadam <kontakt@jagadam.online>` (`EMAIL_FROM` w `wrangler.jsonc`; domeny `jagadam.online` i `mail.jagadam.online` zweryfikowane w Resend). |
 | E-mail przychodzący | Cloudflare Email Routing | `admin@` i `kontakt@jagadam.online` → skrzynka właściciela. Powiadomienia systemu: sprawy kursantów (zakup, prośba o termin, kod za polecenie) → `kontakt@` (`CONTACT_EMAIL`), techniczne (zakup do weryfikacji) → `admin@` (`ADMIN_EMAIL`). Odpowiedzi z Gmaila wychodzą jako ten sam adres (Gmail „Wyślij jako” przez SMTP Resend). |
 | Player | wavesurfer.js + plugin Regions | |
 

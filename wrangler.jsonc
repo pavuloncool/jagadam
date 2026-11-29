@@ -40,6 +40,8 @@
     // Sprawy techniczne (np. zakup do ręcznej weryfikacji).
     "ADMIN_EMAIL": "admin@jagadam.online",
     // Obsługa kursantów: nowy zakup, prośba o termin, wykorzystany kod za polecenie (reply-to = kursant).
-    "CONTACT_EMAIL": "kontakt@jagadam.online"
+    "CONTACT_EMAIL": "kontakt@jagadam.online",
+    // Nadawca wszystkich e-maili (Resend; domena jagadam.online zweryfikowana).
+    "EMAIL_FROM": "Jagadam <kontakt@jagadam.online>"
   }
 }

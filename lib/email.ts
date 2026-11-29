@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { getEmailTemplate, interpolate, type Locale } from "@/lib/sanity";
 
-const FROM = "Jagadam <hello@mail.jagadam.online>";
+/** Nadawca z konfiguracji (wrangler.jsonc, EMAIL_FROM); domena musi być zweryfikowana w Resend. */
+const from = () => env.EMAIL_FROM || "Jagadam <hello@mail.jagadam.online>";
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -23,14 +24,14 @@ function textToHtml(text: string) {
 export async function sendEmail(msg: { to: string; subject: string; text: string; replyTo?: string }) {
   if (!env.RESEND_API_KEY) {
     // Lokalnie bez klucza: wypisujemy wiadomość do logu zamiast wysyłać.
-    console.log(`[email:dev] do: ${msg.to}${msg.replyTo ? ` (odpowiedź do: ${msg.replyTo})` : ""}\ntemat: ${msg.subject}\n\n${msg.text}`);
+    console.log(`[email:dev] od: ${from()}, do: ${msg.to}${msg.replyTo ? ` (odpowiedź do: ${msg.replyTo})` : ""}\ntemat: ${msg.subject}\n\n${msg.text}`);
     return;
   }
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: FROM,
+      from: from(),
       to: [msg.to],
       subject: msg.subject,
       text: msg.text,
