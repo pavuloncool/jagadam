@@ -26,6 +26,7 @@
   "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "jagadam-audio" }],
   "vars": {
     "SANITY_PROJECT_ID": "3awqtn6e",
-    "SANITY_DATASET": "production"
+    "SANITY_DATASET": "production",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGXq-pAZEhxDpf6V"
   }
 }
