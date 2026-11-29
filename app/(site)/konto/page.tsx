@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatDate } from "@/lib/format";
+import { formatMeeting, getLessonState } from "@/lib/lessons";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getPendingOffer, listUserOffers } from "@/lib/offers";
 import { getContinuationBase, picksLeft } from "@/lib/purchases";
@@ -22,13 +23,11 @@ export default async function AccountPage({
   // Komunikaty prośby o termin pokazujemy przy lekcjach, resztę na górze strony.
   const isLessonMsg = (k?: string) => !!k?.startsWith("account.request.");
 
-  const [ents, balance, hasCustomer, picks, base, offers, pending] = await Promise.all([
+  const [ents, lessons, hasCustomer, picks, base, offers, pending] = await Promise.all([
     env.DB.prepare("SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at")
       .bind(session.user.id)
       .all<{ podcast_id: string; source: string }>(),
-    env.DB.prepare("SELECT lessons_total, lessons_used FROM lesson_balance WHERE user_id = ?")
-      .bind(session.user.id)
-      .first<{ lessons_total: number; lessons_used: number }>(),
+    getLessonState(session.user.id),
     env.DB.prepare("SELECT stripeCustomerId FROM users WHERE id = ?")
       .bind(session.user.id)
       .first<{ stripeCustomerId: string | null }>(),
@@ -40,8 +39,7 @@ export default async function AccountPage({
   const results = ents.results;
   const [t, podcasts] = await Promise.all([getT(), getPodcasts([...new Set([...results.map((r) => r.podcast_id), ...offers.flatMap((o) => o.ready)])])]);
   const byId = new Map(podcasts.map((p) => [p._id, p]));
-  const total = balance?.lessons_total ?? 0;
-  const left = total - (balance?.lessons_used ?? 0);
+  const { total, left } = lessons;
   const custom = new Set(offers.flatMap((o) => o.ready));
   const notice = (key: string | undefined, cls: "notice" | "error") =>
     key && (
@@ -99,7 +97,31 @@ export default async function AccountPage({
           <p>{t("account.lessons", { left, total })}</p>
           {isLessonMsg(ok) && notice(ok, "notice")}
           {isLessonMsg(error) && notice(error, "error")}
-          {left > 0 && (
+          {lessons.scheduled.length > 0 && (
+            <>
+              <h3>{t("account.lessons.scheduledTitle")}</h3>
+              <ul>
+                {lessons.scheduled.map((r) => (
+                  <li key={r.id}>
+                    {t("account.lessons.meeting1", { date: formatMeeting(r.meeting1_at ?? "") })}
+                    {" · "}
+                    {r.meeting2_at
+                      ? t("account.lessons.meeting2", { date: formatMeeting(r.meeting2_at) })
+                      : t("account.lessons.meeting2Missing")}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {lessons.pending.length > 0 && (
+            <p className="notice">
+              {t("account.lessons.pending", { date: formatDate(lessons.pending[lessons.pending.length - 1].created_at) })}
+            </p>
+          )}
+          {lessons.free > 0 && lessons.scheduled.length + lessons.pending.length > 0 && (
+            <p>{t("account.lessons.free", { n: lessons.free })}</p>
+          )}
+          {lessons.free > 0 && (
             <form method="post" action="/api/lessons/request" className="form">
               <label>
                 {t("account.request.label")}

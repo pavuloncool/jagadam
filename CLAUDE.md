@@ -162,12 +162,13 @@ Zgłoszone przez właściciela przy teście Flow 5. Kursant, który opłacił of
 - „Moje konto”: sekcja „Twoje zamówienia specjalnie dla Ciebie” (opłacone, niezwrócone oferty: lekcje, „gotowe X z Y” z listą gotowych podcastów na zamówienie); zawiadomienie o ofercie czekającej na płatność (`offers.status = 'sent'`, przypięta do konta albo wysłana na jego adres) z linkiem `/oferta/<token>`; odznaka „na zamówienie”. Link na dole: „Dokup podcasty lub lekcje” → `/podcasty#dokup`.
 - Liczenie podcastów na zamówienie jest jedno (`DELIVERED_COUNT_SQL`, `listUserOffers` w `lib/offers.ts`): konto, panel `/admin/zapytania/[id]` i przypisywanie podcastu.
 - Katalog: zalogowany z zakupami widzi najpierw „Twoje podcasty” (bez demo, także na zamówienie) **tylko z „Słuchaj”**, potem osobną sekcję „Dokup” (`#dokup`): pakiet albo Kontynuacja i wyłącznie nieposiadane podcasty. Niezalogowany i konto bez zakupów: katalog jak wcześniej.
+- Umawianie lekcji bez kalendarza (migracja 0009, `lib/lessons.ts`): `lesson_requests` ma status `new` → `scheduled` (daty spotkań 50' i 30', czas lokalny Warszawy, drugie można dopisać później) → `done` albo `cancelled`. Admin umawia przy prośbie albo bez niej (`/admin/uzytkownicy/[id]#lekcje`); nie da się umówić więcej lekcji, niż zostało w saldzie. „Odbyta” zużywa lekcję z salda tak jak wcześniej. Kursant widzi umówione terminy; formularz „Umów lekcję” tylko gdy ma lekcję bez terminu i bez czekającej prośby. Pulpit `/admin`: prośby czekające, umówione lekcje, lekcje bez terminu.
 - `?error=` / `?ok=` przechodzą przez `messageKey` (`lib/messages.ts`): tylko klucze z dozwolonych prefiksów; kody Better Auth (np. `INVALID_TOKEN`) → `auth.errVerifyLink`, reszta jest pomijana.
 
 ---
 
 ## 9. Poza zakresem prototypu
-Kalendarz rezerwacji lekcji (na razie saldo + umawianie się mailowo), wielu lektorów i Stripe Connect (prowizja), język ukraiński, B2B i dofinansowania z BUR, faktury i KSeF, praca nad wyglądem.
+Kalendarz rezerwacji lekcji (na razie saldo, umawianie mailowe i terminy wpisywane przez admina), wielu lektorów i Stripe Connect (prowizja), język ukraiński, B2B i dofinansowania z BUR, faktury i KSeF, praca nad wyglądem.
 
 **Po prototypie: newsletter i zgoda marketingowa.**
 - Na listę trafiają wyłącznie osoby z wyraźną zgodą marketingową: dziś `users.marketingConsent = 1` (checkbox przy rejestracji). Konta bez zgody i leady z Flow 5 (ich zgoda dotyczy tylko przygotowania oferty) nie trafiają.
@@ -177,3 +178,7 @@ Kalendarz rezerwacji lekcji (na razie saldo + umawianie się mailowo), wielu lek
 
 ## 10. Kwestie otwarte (pytać właściciela, nie zgadywać)
 - Treść regulaminu i polityki prywatności (właściciel dostarcza; system tylko wersjonuje i zapisuje akceptację).
+- **Warunki anulowania lekcji: do opracowania w regulaminie, potem do przeniesienia na system.** Dziś „Anuluj termin” w panelu zawsze zwraca lekcję do puli. Docelowo:
+  - kursant anuluje **co najmniej 24 h** przed zaplanowaną lekcją → lekcja wraca do puli i umawiamy ją od nowa;
+  - kursant anuluje **na mniej niż 24 h** → lekcja przepada (zużyta z salda z właściwą adnotacją w historii salda), a kursant dostaje e-mail **10 minut po zaplanowanej godzinie rozpoczęcia** lekcji.
+  - Przed wdrożeniem ustalić z właścicielem: czy 24 h liczymy od spotkania 50' czy od każdego spotkania osobno (lekcja = 50' + 30'); czy kursant anuluje sam w „Moje konto”, czy przez e-mail, a w panelu admin wybiera rodzaj anulowania; czy ta sama zasada (przepadek + e-mail) dotyczy nieobecności bez anulowania; treść e-maila (Sanity).

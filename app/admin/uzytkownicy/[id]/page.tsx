@@ -4,7 +4,33 @@ import { notFound } from "next/navigation";
 import { formatDate } from "@/lib/format";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
-import { giftLessons, giftPodcast, revokeGift, useLesson } from "./actions";
+import { formatMeeting, getLessonState, type LessonRow } from "@/lib/lessons";
+import {
+  cancelLessonRequest,
+  completeLesson,
+  giftLessons,
+  giftPodcast,
+  revokeGift,
+  scheduleLesson,
+  useLesson,
+} from "./actions";
+
+/** Formularz terminu: dwa spotkania jednej lekcji (50' + 30'), czas lokalny. */
+function ScheduleForm({ userId, row, t }: { userId: string; row: LessonRow | null; t: (k: string) => string }) {
+  return (
+    <form action={scheduleLesson.bind(null, userId, row?.id ?? null)} className="row">
+      <label>
+        {t("admin.schedule.meeting1")}
+        <input type="datetime-local" name="meeting1" required defaultValue={row?.meeting1_at ?? undefined} />
+      </label>
+      <label>
+        {t("admin.schedule.meeting2")}
+        <input type="datetime-local" name="meeting2" defaultValue={row?.meeting2_at ?? undefined} />
+      </label>
+      <button type="submit">{t(row?.status === "scheduled" ? "admin.schedule.update" : "admin.schedule.submit")}</button>
+    </form>
+  );
+}
 
 type User = {
   id: string;
@@ -36,7 +62,7 @@ export default async function AdminUser({
     .first<User>();
   if (!user) notFound();
 
-  const [t, podcasts, ents, balance, purchases, ledger, requests] = await Promise.all([
+  const [t, podcasts, ents, balance, purchases, ledger, lessons] = await Promise.all([
     getT(),
     getAllPodcasts(),
     env.DB.prepare("SELECT podcast_id, source, created_at FROM entitlements WHERE user_id = ? ORDER BY created_at")
@@ -84,9 +110,7 @@ export default async function AdminUser({
         code: string | null;
         referee: string | null;
       }>(),
-    env.DB.prepare("SELECT id, message, created_at FROM lesson_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 10")
-      .bind(id)
-      .all<{ id: number; message: string | null; created_at: number }>(),
+    getLessonState(id),
   ]);
   const title = new Map(podcasts.map((p) => [p._id, pick(p.title) ?? p._id]));
   const owned = new Set(ents.results.map((e) => e.podcast_id));
@@ -113,19 +137,53 @@ export default async function AdminUser({
       {error && <p className="error" role="alert">{t(error)}</p>}
       {ok && <p className="notice">{t(ok)}</p>}
 
-      {requests.results.length > 0 && (
-        <section className="notice">
-          <h2>{t("admin.requests.title")}</h2>
-          <ul>
-            {requests.results.map((r) => (
-              <li key={r.id}>
-                {formatDate(r.created_at)}: {r.message ?? "—"}
-              </li>
-            ))}
-          </ul>
-          <p>{t("admin.lessons.balance", { left: total - used, total, used })}</p>
-        </section>
-      )}
+      <section id="lekcje" className={lessons.pending.length > 0 ? "notice" : undefined}>
+        <h2>{t("admin.schedule.title")}</h2>
+        <p>
+          {t("admin.lessons.balance", { left: total - used, total, used })} ·{" "}
+          {t("admin.schedule.summary", { scheduled: lessons.scheduled.length, pending: lessons.pending.length })}
+        </p>
+        {lessons.scheduled.length > total - used && (
+          <p className="error" role="alert">
+            {t("admin.schedule.overbooked", { scheduled: lessons.scheduled.length, left: total - used })}
+          </p>
+        )}
+        {lessons.pending.map((r) => (
+          <article key={r.id} className="card">
+            <p>
+              <strong>{t("admin.schedule.request", { date: formatDate(r.created_at) })}</strong> {r.message ?? "—"}
+            </p>
+            <ScheduleForm userId={id} row={r} t={t} />
+            <form action={cancelLessonRequest.bind(null, id, r.id)}>
+              <button type="submit" className="link">{t("admin.schedule.cancelRequest")}</button>
+            </form>
+          </article>
+        ))}
+        {lessons.scheduled.map((r) => (
+          <article key={r.id} className="card">
+            <p>
+              <strong>{t("admin.schedule.scheduled")}</strong> {formatMeeting(r.meeting1_at ?? "")} (50 min) ·{" "}
+              {r.meeting2_at ? `${formatMeeting(r.meeting2_at)} (30 min)` : t("admin.schedule.meeting2Missing")}
+            </p>
+            {r.message && <p className="muted">{r.message}</p>}
+            <ScheduleForm userId={id} row={r} t={t} />
+            <div className="row">
+              <form action={completeLesson.bind(null, id, r.id)}>
+                <button type="submit">{t("admin.schedule.complete")}</button>
+              </form>
+              <form action={cancelLessonRequest.bind(null, id, r.id)}>
+                <button type="submit" className="link">{t("admin.schedule.cancelScheduled")}</button>
+              </form>
+            </div>
+          </article>
+        ))}
+        {total - used - lessons.scheduled.length > 0 && (
+          <>
+            <h3>{t("admin.schedule.newTitle")}</h3>
+            <ScheduleForm userId={id} row={null} t={t} />
+          </>
+        )}
+      </section>
 
       <section>
         <h2>{t("admin.purchases.title")}</h2>
@@ -172,7 +230,7 @@ export default async function AdminUser({
             <button type="submit">{t("admin.gift.lessonsSubmit")}</button>
           </form>
           <form action={useLesson.bind(null, id)}>
-            <button type="submit" disabled={total - used <= 0}>
+            <button type="submit" disabled={total - used - lessons.scheduled.length <= 0}>
               {t("admin.lessons.useSubmit")}
             </button>
           </form>

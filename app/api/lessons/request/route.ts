@@ -1,7 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { sendTemplateEmail } from "@/lib/email";
-import { lessonsLeft } from "@/lib/purchases";
+import { getLessonState } from "@/lib/lessons";
 
 /** Najwyżej jedna prośba o termin na tyle minut (ochrona skrzynki admina przed powtórnym kliknięciem). */
 const REQUEST_COOLDOWN_MIN = 10;
@@ -14,8 +14,10 @@ export async function POST(request: Request) {
   const back = (param: string) => Response.redirect(new URL(`/konto?${param}#lekcje`, request.url), 303);
 
   const userId = session.user.id;
-  const left = await lessonsLeft(userId);
+  const { left, free } = await getLessonState(userId);
   if (left <= 0) return back("error=account.request.errNone");
+  // Każda lekcja ma już termin albo czekającą prośbę: kolejna prośba tylko by mnożyła maile.
+  if (free <= 0) return back("error=account.request.errPending");
 
   const message = String((await request.formData()).get("message") ?? "").trim().slice(0, MAX_MESSAGE);
   const res = await env.DB.prepare(
@@ -34,9 +36,9 @@ export async function POST(request: Request) {
       {
         name: session.user.name,
         email: session.user.email,
-        left,
+        left: free,
         message: message || "—",
-        url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${userId}`,
+        url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${userId}#lekcje`,
       },
       undefined,
       session.user.email,

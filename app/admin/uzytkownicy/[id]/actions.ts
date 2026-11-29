@@ -3,6 +3,7 @@
 import { env } from "cloudflare:workers";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
+import { CAN_SCHEDULE_SQL, isMeetingTime } from "@/lib/lessons";
 import { getPodcast } from "@/lib/sanity";
 
 const back = (userId: string, params: Record<string, string>) =>
@@ -37,10 +38,17 @@ export async function giftLessons(userId: string, form: FormData) {
   await assertAdmin();
   const n = Number(form.get("lessons"));
   if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 50) redirect(back(userId, { error: "admin.gift.errLessons" }));
-  const row = await env.DB.prepare("SELECT lessons_total, lessons_used FROM lesson_balance WHERE user_id = ?")
-    .bind(userId)
-    .first<{ lessons_total: number; lessons_used: number }>();
-  if ((row?.lessons_total ?? 0) + n < (row?.lessons_used ?? 0)) redirect(back(userId, { error: "admin.gift.errBelowUsed" }));
+  const row = await env.DB.prepare(
+    `SELECT lessons_total, lessons_used,
+            (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status = 'scheduled') AS scheduled
+     FROM lesson_balance WHERE user_id = ?`,
+  )
+    .bind(userId, userId)
+    .first<{ lessons_total: number; lessons_used: number; scheduled: number }>();
+  // Saldo nie może spaść poniżej lekcji wykorzystanych + umówionych (umówione najpierw anuluj).
+  if ((row?.lessons_total ?? 0) + n < (row?.lessons_used ?? 0) + (row?.scheduled ?? 0)) {
+    redirect(back(userId, { error: "admin.gift.errBelowUsed" }));
+  }
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO lesson_balance (user_id, lessons_total) VALUES (?, ?)
@@ -51,17 +59,83 @@ export async function giftLessons(userId: string, form: FormData) {
   redirect(back(userId, { ok: "admin.gift.lessonsDone" }));
 }
 
-/** Odnotowanie odbytej lekcji (zwiększa lessons_used). */
+/**
+ * Odnotowanie odbytej lekcji bez wpisanego terminu (zwiększa lessons_used).
+ * Lekcje z terminem zamyka `completeLesson`, więc tu nie ruszamy tych, które są umówione.
+ */
 export async function useLesson(userId: string) {
   await assertAdmin();
   const [res] = await env.DB.batch([
     env.DB.prepare(
       `UPDATE lesson_balance SET lessons_used = lessons_used + 1, updated_at = unixepoch()
-       WHERE user_id = ? AND lessons_used < lessons_total`,
-    ).bind(userId),
+       WHERE user_id = ? AND lessons_used < lessons_total
+         - (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status = 'scheduled')`,
+    ).bind(userId, userId),
     env.DB.prepare(
       "INSERT INTO lesson_ledger (user_id, kind, delta_used) SELECT ?, 'used', 1 WHERE changes() = 1",
     ).bind(userId),
   ]);
   redirect(back(userId, res.meta.changes ? { ok: "admin.lessons.used" } : { error: "admin.lessons.errNone" }));
+}
+
+/**
+ * Termin lekcji: z prośby kursanta (requestId) albo nowy wpis (requestId = null).
+ * Pierwsze spotkanie (50') wymagane, drugie (30') można dopisać później tym samym formularzem.
+ * Nie da się umówić więcej lekcji, niż zostało w saldzie.
+ */
+export async function scheduleLesson(userId: string, requestId: number | null, form: FormData) {
+  await assertAdmin();
+  const m1 = form.get("meeting1");
+  const m2raw = form.get("meeting2");
+  const m2 = m2raw ? m2raw : null;
+  if (!isMeetingTime(m1) || (m2 !== null && !isMeetingTime(m2)) || (m2 !== null && m2 <= m1)) {
+    redirect(back(userId, { error: "admin.schedule.errDate" }));
+  }
+  const res =
+    requestId === null
+      ? await env.DB.prepare(
+          `INSERT INTO lesson_requests (user_id, status, meeting1_at, meeting2_at, updated_at)
+           SELECT ?, 'scheduled', ?, ?, unixepoch() WHERE ${CAN_SCHEDULE_SQL}`,
+        )
+          .bind(userId, m1, m2, userId, userId)
+          .run()
+      : await env.DB.prepare(
+          `UPDATE lesson_requests SET status = 'scheduled', meeting1_at = ?, meeting2_at = ?, updated_at = unixepoch()
+           WHERE id = ? AND user_id = ? AND (status = 'scheduled' OR (status = 'new' AND ${CAN_SCHEDULE_SQL}))`,
+        )
+          .bind(m1, m2, requestId, userId, userId, userId)
+          .run();
+  redirect(back(userId, res.meta.changes ? { ok: "admin.schedule.done" } : { error: "admin.schedule.errNoLessons" }));
+}
+
+/** Lekcja z terminem odbyta: zużywa lekcję z salda (jak „Odnotuj odbytą lekcję”) i zamyka wpis. */
+export async function completeLesson(userId: string, requestId: number) {
+  await assertAdmin();
+  const [res] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE lesson_balance SET lessons_used = lessons_used + 1, updated_at = unixepoch()
+       WHERE user_id = ? AND lessons_used < lessons_total
+         AND EXISTS (SELECT 1 FROM lesson_requests WHERE id = ? AND user_id = ? AND status = 'scheduled')`,
+    ).bind(userId, requestId, userId),
+    env.DB.prepare(
+      "INSERT INTO lesson_ledger (user_id, kind, delta_used) SELECT ?, 'used', 1 WHERE changes() = 1",
+    ).bind(userId),
+    env.DB.prepare(
+      `UPDATE lesson_requests SET status = 'done', updated_at = unixepoch()
+       WHERE id = ? AND user_id = ? AND status = 'scheduled' AND changes() = 1`,
+    ).bind(requestId, userId),
+  ]);
+  redirect(back(userId, res.meta.changes ? { ok: "admin.lessons.used" } : { error: "admin.lessons.errNone" }));
+}
+
+/** Anulowanie prośby albo terminu (saldo bez zmian: lekcja wraca do umówienia). */
+export async function cancelLessonRequest(userId: string, requestId: number) {
+  await assertAdmin();
+  await env.DB.prepare(
+    `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch()
+     WHERE id = ? AND user_id = ? AND status IN ('new', 'scheduled')`,
+  )
+    .bind(requestId, userId)
+    .run();
+  redirect(back(userId, { ok: "admin.schedule.cancelled" }));
 }

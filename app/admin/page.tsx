@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
+import { formatMeeting } from "@/lib/lessons";
 import { getT } from "@/lib/sanity";
 
 export default async function AdminHome() {
@@ -12,16 +13,24 @@ export default async function AdminHome() {
             (SELECT COUNT(*) FROM leads WHERE status = 'new') AS new_leads`,
   ).first<{ users: number; exercises: number; purchases: number; new_leads: number }>();
   // Kto ma lekcje do umówienia i kto ostatnio o termin prosił.
-  const [toBook, requests] = await Promise.all([
+  // Lekcje bez terminu (saldo minus umówione), prośby czekające na termin i najbliższe umówione.
+  const [toBook, requests, scheduled] = await Promise.all([
     env.DB.prepare(
-      `SELECT u.id, u.name, u.email, b.lessons_total - b.lessons_used AS left_n
-       FROM lesson_balance b JOIN users u ON u.id = b.user_id
-       WHERE b.lessons_total > b.lessons_used ORDER BY b.updated_at DESC`,
+      `SELECT * FROM (
+         SELECT u.id, u.name, u.email, b.updated_at,
+                b.lessons_total - b.lessons_used
+                  - (SELECT COUNT(*) FROM lesson_requests r WHERE r.user_id = b.user_id AND r.status = 'scheduled') AS left_n
+         FROM lesson_balance b JOIN users u ON u.id = b.user_id)
+       WHERE left_n > 0 ORDER BY updated_at DESC`,
     ).all<{ id: string; name: string; email: string; left_n: number }>(),
     env.DB.prepare(
       `SELECT r.id, r.created_at, r.message, u.id AS user_id, u.name FROM lesson_requests r JOIN users u ON u.id = r.user_id
-       WHERE r.created_at > unixepoch() - 14 * 86400 ORDER BY r.created_at DESC LIMIT 20`,
+       WHERE r.status = 'new' ORDER BY r.created_at DESC LIMIT 50`,
     ).all<{ id: number; created_at: number; message: string | null; user_id: string; name: string }>(),
+    env.DB.prepare(
+      `SELECT r.id, r.meeting1_at, r.meeting2_at, u.id AS user_id, u.name FROM lesson_requests r JOIN users u ON u.id = r.user_id
+       WHERE r.status = 'scheduled' ORDER BY r.meeting1_at LIMIT 50`,
+    ).all<{ id: number; meeting1_at: string; meeting2_at: string | null; user_id: string; name: string }>(),
   ]);
 
   return (
@@ -33,7 +42,21 @@ export default async function AdminHome() {
           <ul>
             {requests.results.map((r) => (
               <li key={r.id}>
-                {formatDate(r.created_at)} · <Link href={`/admin/uzytkownicy/${r.user_id}`}>{r.name}</Link>: {r.message ?? "—"}
+                {formatDate(r.created_at)} · <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link>: {r.message ?? "—"}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {scheduled.results.length > 0 && (
+        <section>
+          <h2>{t("admin.home.scheduledTitle")}</h2>
+          <ul>
+            {scheduled.results.map((r) => (
+              <li key={r.id}>
+                {formatMeeting(r.meeting1_at)} (50 min)
+                {r.meeting2_at ? ` · ${formatMeeting(r.meeting2_at)} (30 min)` : ` · ${t("admin.schedule.meeting2Missing")}`} ·{" "}
+                <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link>
               </li>
             ))}
           </ul>

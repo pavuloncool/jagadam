@@ -1,0 +1,58 @@
+import { env } from "cloudflare:workers";
+
+/**
+ * Umawianie lekcji bez kalendarza. Jedna lekcja = dwa spotkania (50' + 30').
+ * Wiersz `lesson_requests`: prośba kursanta albo termin wpisany przez admina.
+ * Saldo zużywa dopiero „odbyta” (jak wcześniej); umówione lekcje tylko blokują kolejne prośby.
+ */
+export type LessonRow = {
+  id: number;
+  user_id: string;
+  message: string | null;
+  status: "new" | "scheduled" | "done" | "cancelled";
+  meeting1_at: string | null;
+  meeting2_at: string | null;
+  created_at: number;
+};
+
+/** Czas lokalny z pola datetime-local: „2026-12-03T18:00”. */
+export function isMeetingTime(v: unknown): v is string {
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}:00Z`));
+}
+
+/** „3 grudnia 2026, 18:00” (czas zapisany jako lokalny, więc formatujemy bez przesunięcia strefy). */
+export function formatMeeting(v: string) {
+  return new Intl.DateTimeFormat("pl-PL", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }).format(new Date(`${v}:00Z`));
+}
+
+/** Saldo i otwarte wpisy kursanta. `free` = lekcje bez terminu i bez czekającej prośby. */
+export async function getLessonState(userId: string) {
+  const [balance, open] = await Promise.all([
+    env.DB.prepare("SELECT lessons_total, lessons_used FROM lesson_balance WHERE user_id = ?")
+      .bind(userId)
+      .first<{ lessons_total: number; lessons_used: number }>(),
+    env.DB.prepare(
+      `SELECT * FROM lesson_requests WHERE user_id = ? AND status IN ('new', 'scheduled')
+       ORDER BY status = 'new', meeting1_at, created_at`,
+    )
+      .bind(userId)
+      .all<LessonRow>(),
+  ]);
+  const total = balance?.lessons_total ?? 0;
+  const used = balance?.lessons_used ?? 0;
+  const left = total - used;
+  const scheduled = open.results.filter((r) => r.status === "scheduled");
+  const pending = open.results.filter((r) => r.status === "new");
+  return { total, used, left, scheduled, pending, free: Math.max(0, left - scheduled.length - pending.length) };
+}
+
+/** Warunek SQL: kursant `?` ma jeszcze lekcję bez terminu (umówione < pozostałe). Dwa parametry: user_id, user_id. */
+export const CAN_SCHEDULE_SQL = `(SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status = 'scheduled')
+  < (SELECT lessons_total - lessons_used FROM lesson_balance WHERE user_id = ?)`;
