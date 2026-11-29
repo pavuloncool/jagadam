@@ -153,9 +153,9 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
   }
 
   waitUntil(sendConfirmation(userId, product, s.amount_total ?? 0).catch((e) => console.error("[stripe] e-mail", e)));
-  if (cfg.lessons > 0) {
-    waitUntil(notifyLessonsPurchased(userId, product, cfg.lessons).catch((e) => console.error("[stripe] admin e-mail", e)));
-  }
+  waitUntil(
+    notifyNewPurchase(userId, product, s.amount_total ?? 0, cfg.lessons).catch((e) => console.error("[stripe] admin e-mail", e)),
+  );
   if (rewardIdx !== null && results[rewardIdx].meta.changes === 1) {
     waitUntil(sendRewardEmail(userId).catch((e) => console.error("[referral] e-mail", e)));
   }
@@ -234,17 +234,21 @@ async function sendConfirmation(userId: string, product: string, amount: number)
   });
 }
 
-/** Admin dostaje znać, że kursant ma nowe lekcje do umówienia. */
-async function notifyLessonsPurchased(userId: string, product: ProductKey, lessons: number) {
+/**
+ * Każdy zakup: informacja dla admina („Nowy zakup: …”). Sygnał do działania („Nowe lekcje do umówienia”)
+ * przychodzi osobno, gdy kursant poprosi o termin.
+ */
+async function notifyNewPurchase(userId: string, product: ProductKey, amount: number, lessons: number) {
   const user = await getUser(userId);
   if (!user) return;
   await sendTemplateEmail(
-    "admin.lessonsPurchased",
+    "admin.newPurchase",
     env.ADMIN_EMAIL,
     {
       name: user.name,
       email: user.email,
       product: await productName(product),
+      amount: formatPLN(amount),
       lessons,
       left: await lessonsLeft(userId),
       url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${userId}`,
