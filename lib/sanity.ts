@@ -10,6 +10,11 @@ type Localized<T = string> = Partial<Record<Locale, T>>;
 export const sanity = createClient({ projectId, dataset, apiVersion, useCdn: true, perspective: "published" });
 /** Klient bez CDN: tam, gdzie liczy się aktualność (np. wersje regulaminu przy rejestracji). */
 const sanityFresh = sanity.withConfig({ useCdn: false });
+/**
+ * Bez pamięci fetch frameworka (vinext/Next data cache): inaczej odpowiedzi Sanity potrafią
+ * zostać w niej na stałe. Świeżość zapewnia CDN Sanity i nasza krótka pamięć tekstów.
+ */
+const NO_STORE = { cache: "no-store" } as const;
 
 export function pick<T>(value: Localized<T> | undefined, locale: Locale = DEFAULT_LOCALE): T | undefined {
   return value?.[locale] ?? value?.pl;
@@ -27,7 +32,7 @@ let stringsCache: { at: number; rows: Map<string, Localized> } | undefined;
 
 async function loadStrings() {
   if (stringsCache && Date.now() - stringsCache.at < STRINGS_TTL_MS) return stringsCache.rows;
-  const rows = await sanity.fetch<{ key: string; value?: Localized }[]>(`*[_type == "uiString"]{key, value}`);
+  const rows = await sanity.fetch<{ key: string; value?: Localized }[]>(`*[_type == "uiString"]{key, value}`, {}, NO_STORE);
   stringsCache = { at: Date.now(), rows: new Map(rows.map((r) => [r.key, r.value ?? {}])) };
   return stringsCache.rows;
 }
@@ -68,7 +73,7 @@ function today() {
 /** Aktualnie obowiązująca wersja dokumentu (najnowsza z datą wejścia w życie ≤ dziś). */
 export async function getCurrentLegal(kind: LegalKind, { fresh = false } = {}) {
   const client = fresh ? sanityFresh : sanity;
-  return client.fetch<LegalDoc | null>(LEGAL_QUERY, { kind, today: today() });
+  return client.fetch<LegalDoc | null>(LEGAL_QUERY, { kind, today: today() }, NO_STORE);
 }
 
 // --- Podcasty ------------------------------------------------------------------------
@@ -87,17 +92,34 @@ export type Podcast = {
 
 const PODCAST_FIELDS = `_id, title, slug, level, topic, description, chapters[]{_key, title, startSec}, audioKey, isDemo`;
 
-export function getPodcast(id: string) {
-  return sanity.fetch<Podcast | null>(`*[_type == "podcast" && _id == $id][0]{${PODCAST_FIELDS}}`, { id });
+export function getPodcast(id: string, { fresh = false } = {}) {
+  return (fresh ? sanityFresh : sanity).fetch<Podcast | null>(
+    `*[_type == "podcast" && _id == $id][0]{${PODCAST_FIELDS}}`,
+    { id },
+    NO_STORE,
+  );
+}
+
+/** Wszystkie opublikowane podcasty (panel admina; bez CDN, żeby nowe były widoczne od razu). */
+export function getAllPodcasts() {
+  return sanityFresh.fetch<Podcast[]>(`*[_type == "podcast"] | order(_createdAt desc){${PODCAST_FIELDS}}`, {}, NO_STORE);
+}
+
+/** Czy inny podcast używa tego samego pliku audio. */
+export async function isAudioKeyShared(audioKey: string, exceptId: string) {
+  return sanityFresh.fetch<boolean>(`count(*[_type == "podcast" && audioKey == $audioKey && _id != $exceptId]) > 0`, {
+    audioKey,
+    exceptId,
+  }, NO_STORE);
 }
 
 export function getPodcasts(ids: string[]) {
   if (ids.length === 0) return Promise.resolve([] as Podcast[]);
-  return sanity.fetch<Podcast[]>(`*[_type == "podcast" && _id in $ids]{${PODCAST_FIELDS}}`, { ids });
+  return sanity.fetch<Podcast[]>(`*[_type == "podcast" && _id in $ids]{${PODCAST_FIELDS}}`, { ids }, NO_STORE);
 }
 
 export function getDemoPodcasts() {
-  return sanity.fetch<Podcast[]>(`*[_type == "podcast" && isDemo == true] | order(_createdAt asc){${PODCAST_FIELDS}}`);
+  return sanity.fetch<Podcast[]>(`*[_type == "podcast" && isDemo == true] | order(_createdAt asc){${PODCAST_FIELDS}}`, {}, NO_STORE);
 }
 
 // --- Szablony e-maili ----------------------------------------------------------------
@@ -106,6 +128,7 @@ export async function getEmailTemplate(key: string, locale: Locale = DEFAULT_LOC
   const tpl = await sanityFresh.fetch<{ subject?: Localized; body?: Localized } | null>(
     `*[_type == "emailTemplate" && key == $key][0]{subject, body}`,
     { key },
+    NO_STORE,
   );
   if (!tpl) throw new Error(`Brak szablonu e-maila w Sanity: ${key}`);
   return { subject: pick(tpl.subject, locale) ?? key, body: pick(tpl.body, locale) ?? "" };

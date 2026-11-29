@@ -120,3 +120,41 @@ button.link {
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
 }
+
+main.wide {
+  max-width: 64rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.exercises {
+  padding-left: 1.25rem;
+}
+
+.preview {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--line);
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+}

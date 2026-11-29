@@ -1,0 +1,28 @@
+import Link from "next/link";
+import { requireAdminPage } from "@/lib/admin";
+import { getT } from "@/lib/sanity";
+
+export const dynamic = "force-dynamic";
+export const metadata = { robots: { index: false } };
+
+export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  await requireAdminPage();
+  const t = await getT();
+  return (
+    <>
+      <header>
+        <nav>
+          <Link href="/admin">{t("admin.nav.home")}</Link>
+          <Link href="/admin/podcasty">{t("admin.nav.podcasts")}</Link>
+          <Link href="/admin/uzytkownicy">{t("admin.nav.users")}</Link>
+          <a href="/studio" target="_blank" rel="noreferrer">
+            {t("admin.nav.studio")}
+          </a>
+          <span className="spacer" />
+          <Link href="/">{t("admin.nav.site")}</Link>
+        </nav>
+      </header>
+      <main className="wide">{children}</main>
+    </>
+  );
+}

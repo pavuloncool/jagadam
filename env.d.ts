@@ -2,5 +2,6 @@
 declare namespace Cloudflare {
   interface Env {
     RESEND_API_KEY?: string;
+    SANITY_API_WRITE_TOKEN?: string;
   }
 }

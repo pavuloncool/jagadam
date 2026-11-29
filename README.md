@@ -15,6 +15,7 @@ npm run dev                      # http://localhost:3000
 - `/rejestracja`, `/logowanie`, `/konto` – Flow 1
 - `/regulamin`, `/polityka-prywatnosci` – aktualna wersja `legalDoc` z Sanity
 - `/studio` – Sanity Studio
+- `/admin` – panel admina (rola `admin`): podcasty, upload audio do R2, ćwiczenia (D1), użytkownicy, saldo lekcji, prezenty
 - `/api/auth/*` – Better Auth (Turnstile na rejestracji, potwierdzenie e-maila przez Resend)
 - `/api/audio/[podcastId]` – sprawdza dostęp i zwraca podpisany URL (10 min) do `/api/audio/stream`
 
@@ -35,4 +36,6 @@ npm run build && npm run deploy
 - Dokumenty Sanity z kropką w `_id` są w publicznym datasecie niewidoczne dla anonimowych zapytań. Używaj ID z myślnikami.
 - Studio renderuje się tylko w przeglądarce (jego zależności nie działają w SSR na workerd).
 - Audio: R2 nie ma presigned URL przez binding, więc podpisujemy własne linki (HMAC z kluczem wyprowadzonym z `BETTER_AUTH_SECRET`) i strumieniujemy z R2 z obsługą Range. Nie są potrzebne klucze S3 do R2.
-- Upload audio (do czasu panelu admina): `npx wrangler r2 object put jagadam-audio/podcasts/<plik> --file <plik> --content-type audio/mp4 --remote`.
+- Upload audio: panel admina (`/admin/podcasty/<id>`), limit 95 MB na plik. Wymaga sekretu `SANITY_API_WRITE_TOKEN` (token Editor) do zapisania `audioKey` w Sanity.
+- Zapytania do Sanity mają `cache: "no-store"`, bo pamięć fetch vinext potrafi trzymać odpowiedzi bez końca; teksty interfejsu są cache'owane w pamięci Workera przez 60 s.
+- Nadanie roli admin: `npx wrangler d1 execute jagadam-db --remote --command "UPDATE users SET role='admin' WHERE email='…'"`.
