@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOfferByToken, isOfferToken, offerItems, offerPodcastIds, OFFER_PRODUCT } from "@/lib/offers";
 import { getPodcasts, getProduct, getT, pick } from "@/lib/sanity";
+import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getSession } from "@/lib/session";
 import { formatPLN } from "@/lib/stripe";
 
@@ -18,9 +19,7 @@ export default async function OfferPage({
 }) {
   const { token } = await params;
   const { error: rawError } = await searchParams;
-  // Pokazujemy tylko znane komunikaty. Better Auth po nieudanym potwierdzeniu e-maila
-  // wraca tu z własnym kodem (np. INVALID_TOKEN, TOKEN_EXPIRED).
-  const error = rawError?.startsWith("purchase.") ? rawError : rawError ? "offer.errVerify" : undefined;
+  const error = messageKey(rawError, ["purchase."], VERIFY_LINK_ERROR);
   if (!isOfferToken(token)) notFound();
   const offer = await getOfferByToken(token);
   if (!offer) notFound();

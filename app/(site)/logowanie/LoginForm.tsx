@@ -5,7 +5,7 @@ import { authErrorKey, type AuthErrorKey } from "../_components/authErrors";
 
 export type LoginLabels = Record<"login.email" | "login.password" | "login.submit" | AuthErrorKey, string>;
 
-export default function LoginForm({ labels, next }: { labels: LoginLabels; next: string }) {
+export default function LoginForm({ labels, next, adminNext }: { labels: LoginLabels; next: string; adminNext: string }) {
   const [error, setError] = useState<AuthErrorKey | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -25,7 +25,8 @@ export default function LoginForm({ labels, next }: { labels: LoginLabels; next:
         }),
       });
       if (res.ok) {
-        window.location.href = next;
+        const data = (await res.json().catch(() => null)) as { user?: { role?: string } } | null;
+        window.location.href = data?.user?.role === "admin" ? adminNext : next;
         return;
       }
       setError(await authErrorKey(res));

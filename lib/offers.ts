@@ -100,3 +100,45 @@ export function offerItems(
   for (const id of offerPodcastIds(o)) items.push(t("offer.item.podcast", { title: titles.get(id) ?? id }));
   return items;
 }
+
+/**
+ * Podcasty na zamówienie przypisane do opłaconej oferty: dostępy z `purchase_id` oferty
+ * spoza podcastów z biblioteki (`podcast_ids`). Jedna reguła dla panelu i „Moje konto”.
+ * Wymaga aliasu `o` dla tabeli offers.
+ */
+const CUSTOM_ENT_WHERE = `e.purchase_id = o.purchase_id AND e.source = 'purchase'
+  AND e.podcast_id NOT IN (SELECT value FROM json_each(o.podcast_ids))`;
+export const DELIVERED_COUNT_SQL = `(SELECT COUNT(*) FROM entitlements e WHERE ${CUSTOM_ENT_WHERE})`;
+
+export type UserOffer = Offer & { ready: string[] };
+
+/** Opłacone (i niezwrócone) oferty konta, od najnowszej, z listą gotowych podcastów na zamówienie. */
+export async function listUserOffers(userId: string): Promise<UserOffer[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT o.*, (SELECT json_group_array(e.podcast_id) FROM entitlements e WHERE ${CUSTOM_ENT_WHERE}) AS ready_json
+     FROM offers o JOIN purchases p ON p.id = o.purchase_id
+     WHERE o.user_id = ? AND o.status = 'paid' AND p.status = 'paid'
+     ORDER BY o.paid_at DESC, o.id DESC`,
+  )
+    .bind(userId)
+    .all<Offer & { ready_json: string }>();
+  return results.map(({ ready_json, ...o }) => {
+    let ready: string[] = [];
+    try {
+      const v = JSON.parse(ready_json);
+      if (Array.isArray(v)) ready = v.filter((x): x is string => typeof x === "string");
+    } catch {}
+    return { ...o, ready };
+  });
+}
+
+/** Najnowsza oferta czekająca na płatność: przypięta do konta albo wysłana na jego adres (i nieprzypięta do innego). */
+export function getPendingOffer(userId: string, email: string) {
+  return env.DB.prepare(
+    `SELECT token, created_at FROM offers
+     WHERE status = 'sent' AND (user_id = ? OR (user_id IS NULL AND lower(email) = lower(?)))
+     ORDER BY created_at DESC, id DESC LIMIT 1`,
+  )
+    .bind(userId, email)
+    .first<{ token: string; created_at: number }>();
+}

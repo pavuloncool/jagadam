@@ -17,13 +17,17 @@ const KEYS = [
 ] as const;
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const next = safeNext((await searchParams).next);
-  if (await getSession()) redirect(next);
+  const raw = (await searchParams).next;
+  const next = safeNext(raw);
+  // Admin bez wskazanego celu ląduje w panelu, nie na koncie kursanta.
+  const adminNext = raw ? next : "/admin";
+  const session = await getSession();
+  if (session) redirect(session.user.role === "admin" ? adminNext : next);
   const s = await getStrings(KEYS);
   return (
     <main>
       <h1>{s["login.title"]}</h1>
-      <LoginForm labels={s} next={next} />
+      <LoginForm labels={s} next={next} adminNext={adminNext} />
       <p>
         {s["login.noAccount"]} <Link href={next === "/konto" ? "/rejestracja" : `/rejestracja?next=${encodeURIComponent(next)}`}>{s["nav.signup"]}</Link>
       </p>

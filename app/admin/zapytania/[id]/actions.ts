@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
 import { sendTemplateEmail } from "@/lib/email";
 import {
+  DELIVERED_COUNT_SQL,
   getOffer,
   LEAD_MAX_COUNT,
   newOfferToken,
@@ -153,12 +154,8 @@ export async function assignOfferPodcast(leadId: number, offerId: number, form: 
   const podcast = podcastId ? await getPodcast(podcastId, { fresh: true }) : null;
   if (!podcast || podcast.isDemo) redirect(back(leadId, { error: "admin.gift.errPodcast" }));
 
-  const preset = offerPodcastIds(offer);
-  const delivered = await env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM entitlements WHERE purchase_id = ? AND source = 'purchase'
-     AND podcast_id NOT IN (SELECT value FROM json_each(?))`,
-  )
-    .bind(offer.purchase_id, JSON.stringify(preset))
+  const delivered = await env.DB.prepare(`SELECT ${DELIVERED_COUNT_SQL} AS n FROM offers o WHERE o.id = ?`)
+    .bind(offer.id)
     .first<{ n: number }>();
   if ((delivered?.n ?? 0) >= offer.custom_podcasts) redirect(back(leadId, { error: "admin.offer.errAllDelivered" }));
 

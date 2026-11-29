@@ -158,6 +158,12 @@ Zgłoszone przez właściciela przy teście Flow 5. Kursant, który opłacił of
 - Przy okazji: surowe kody błędów Better Auth (np. `INVALID_TOKEN`) na „Moje konto” zamieniamy na teksty z Sanity, tak jak na stronie oferty.
 **Test:** Prospekt po opłaceniu oferty indywidualnej widzi na koncie, co kupił i co jest w przygotowaniu, i nigdzie nie jest prowadzony do płatności za to samo.
 
+**Decyzje wdrożeniowe Etapu 6 (zrealizowane):**
+- „Moje konto”: sekcja „Twoje zamówienia specjalnie dla Ciebie” (opłacone, niezwrócone oferty: lekcje, „gotowe X z Y” z listą gotowych podcastów na zamówienie); zawiadomienie o ofercie czekającej na płatność (`offers.status = 'sent'`, przypięta do konta albo wysłana na jego adres) z linkiem `/oferta/<token>`; odznaka „na zamówienie”. Link na dole: „Dokup podcasty lub lekcje” → `/podcasty#dokup`.
+- Liczenie podcastów na zamówienie jest jedno (`DELIVERED_COUNT_SQL`, `listUserOffers` w `lib/offers.ts`): konto, panel `/admin/zapytania/[id]` i przypisywanie podcastu.
+- Katalog: zalogowany z zakupami widzi najpierw „Twoje podcasty” (bez demo, także na zamówienie) **tylko z „Słuchaj”**, potem osobną sekcję „Dokup” (`#dokup`): pakiet albo Kontynuacja i wyłącznie nieposiadane podcasty. Niezalogowany i konto bez zakupów: katalog jak wcześniej.
+- `?error=` / `?ok=` przechodzą przez `messageKey` (`lib/messages.ts`): tylko klucze z dozwolonych prefiksów; kody Better Auth (np. `INVALID_TOKEN`) → `auth.errVerifyLink`, reszta jest pomijana.
+
 ---
 
 ## 9. Poza zakresem prototypu

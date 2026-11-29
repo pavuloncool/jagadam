@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatDate } from "@/lib/format";
-import { offerItems, offerPodcastIds, offerUrl, suggestedMinimum, type Lead, type Offer } from "@/lib/offers";
+import { DELIVERED_COUNT_SQL, offerItems, offerPodcastIds, offerUrl, suggestedMinimum, type Lead, type Offer } from "@/lib/offers";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 import { assignOfferPodcast, cancelOffer, createOffer, resendOffer, setLeadClosed } from "./actions";
@@ -27,8 +27,7 @@ export default async function AdminLead({
     getAllPodcasts(),
     env.DB.prepare(
       `SELECT o.*, p.status AS p_status, u.name AS u_name,
-              (SELECT COUNT(*) FROM entitlements e WHERE e.purchase_id = o.purchase_id AND e.source = 'purchase'
-                 AND e.podcast_id NOT IN (SELECT value FROM json_each(o.podcast_ids))) AS delivered
+              ${DELIVERED_COUNT_SQL} AS delivered
        FROM offers o LEFT JOIN purchases p ON p.id = o.purchase_id LEFT JOIN users u ON u.id = o.user_id
        WHERE o.lead_id = ? ORDER BY o.created_at DESC, o.id DESC`,
     )
