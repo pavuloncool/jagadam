@@ -6,7 +6,7 @@ import { PRODUCTS, isProductKey } from "@/lib/products";
 import { getPodcastNumber } from "@/lib/podcastNumber";
 import { env } from "cloudflare:workers";
 import { getSellablePodcast, packageAvailability } from "@/lib/sale";
-import { VALIDITY_MONTHS } from "@/lib/validity";
+import { windowWeeks } from "@/lib/validity";
 import CreditOption from "../../_components/CreditOption";
 import PackageUnavailable from "../../_components/PackageUnavailable";
 import { getT, pick } from "@/lib/sanity";
@@ -41,8 +41,8 @@ export default async function PurchasePage({
   }
   const avail = session ? await packageAvailability(session.user.id, cfg.picks) : ({ ok: true } as const);
   const item = catalog[product];
-  const validUntil = new Date();
-  validUntil.setMonth(validUntil.getMonth() + VALIDITY_MONTHS);
+  const weeks = windowWeeks(product);
+  const windowEnd = Math.floor(Date.now() / 1000) + weeks * 7 * 86400;
   const self = `/zakup/${product}${podcastId ? `?podcast=${encodeURIComponent(podcastId)}` : ""}`;
 
   return (
@@ -57,11 +57,7 @@ export default async function PurchasePage({
           </>
         )}
         <p>{item.description}</p>
-        {(cfg.lessons > 0 || cfg.picks > 0) && (
-          <p className="muted">
-            {t("purchase.validity", { months: VALIDITY_MONTHS, date: formatDate(Math.floor(validUntil.getTime() / 1000)) })}
-          </p>
-        )}
+        {cfg.lessons > 0 && <p className="muted">{t("purchase.window", { weeks, date: formatDate(windowEnd) })}</p>}
         <p>
           <strong>{t("purchase.price", { price: item.price })}</strong>
         </p>
@@ -81,7 +77,7 @@ export default async function PurchasePage({
           {podcastId && <input type="hidden" name="podcastId" value={podcastId} />}
           <label className="check">
             <input type="checkbox" name="consent" required />
-            <span>{t("purchase.consent")}</span>
+            <span>{t(cfg.lessons > 0 ? "purchase.consent.lessons" : "purchase.consent.podcast")}</span>
           </label>
           <CreditOption userId={session.user.id} t={t} />
           <button type="submit">{t("purchase.submit")}</button>

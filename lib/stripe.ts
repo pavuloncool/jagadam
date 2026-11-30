@@ -69,10 +69,15 @@ export async function getPrice(priceId: string) {
   return v;
 }
 
+/** „49 zł” dla pełnych złotych, „303,88 zł” z groszami (zwroty, rabat koszyka). */
 export function formatPLN(grosze: number) {
-  return new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 0 }).format(
-    grosze / 100,
-  );
+  const whole = grosze % 100 === 0;
+  return new Intl.NumberFormat("pl-PL", {
+    style: "currency",
+    currency: "PLN",
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(grosze / 100);
 }
 
 // --- Klient Stripe przypięty do konta ------------------------------------------------

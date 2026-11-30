@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
 import { CAN_SCHEDULE_SQL, isMeetingTime } from "@/lib/lessons";
 import { isLevel } from "@/lib/level";
-import { refundUnused } from "@/lib/purchases";
+import { refundPurchase, type RefundResult } from "@/lib/refunds";
 import { getPodcast } from "@/lib/sanity";
-import { allocateGrants, expiresSql, shrinkGrants } from "@/lib/validity";
+import { allocateGrants, expiresWeeksSql, GIFT_WINDOW_WEEKS, shrinkGrants } from "@/lib/validity";
 
 const back = (userId: string, params: Record<string, string>) =>
   `/admin/uzytkownicy/${userId}?${new URLSearchParams(params)}`;
@@ -57,7 +57,7 @@ export async function giftLessons(userId: string, form: FormData) {
     n > 0
       ? [
           env.DB.prepare(
-            `INSERT INTO lesson_grants (user_id, source, qty, expires_at) VALUES (?, 'gift', ?, ${expiresSql()})`,
+            `INSERT INTO lesson_grants (user_id, source, qty, expires_at) VALUES (?, 'gift', ?, ${expiresWeeksSql(GIFT_WINDOW_WEEKS)})`,
           ).bind(userId, n),
         ]
       : shrinkGrants(env.DB, await allocateGrants(env.DB, userId), -n);
@@ -164,12 +164,27 @@ export async function verifyLevel(userId: string, form: FormData) {
   redirect(back(userId, { ok: "admin.level.saved" }));
 }
 
-/** Zwrot za niewykorzystaną część zakupu (zwrot częściowy w Stripe + zabranie niewykorzystanych). */
-export async function refundUnusedAction(userId: string, purchaseId: number, form: FormData) {
+const refundBack = (userId: string, r: RefundResult) =>
+  back(
+    userId,
+    r === "done"
+      ? { ok: "admin.refund.done" }
+      : { error: r === "stripe" ? "admin.refund.errStripe" : r === "invalid" ? "admin.refund.errAmount" : "admin.refund.errNone" },
+  );
+
+/** „Odstąpienie (14 dni)”: kwota proporcjonalna za nieodbyte lekcje (wyliczenie w lib/refunds.ts). */
+export async function withdrawalAction(userId: string, purchaseId: number, form: FormData) {
   await assertAdmin();
   if (form.get("confirm") !== "on") redirect(back(userId, { error: "admin.refund.errConfirm" }));
-  const r = await refundUnused(userId, purchaseId);
-  redirect(
-    back(userId, r === "done" ? { ok: "admin.refund.done" } : { error: r === "stripe" ? "admin.refund.errStripe" : "admin.refund.errNone" }),
-  );
+  redirect(refundBack(userId, await refundPurchase(userId, purchaseId, { kind: "withdrawal" })));
+}
+
+/** „Zwrot z mojej winy”: kwota od admina (zł, do grosza), lekcje zabrać albo zostawić jako rekompensatę. */
+export async function faultRefundAction(userId: string, purchaseId: number, form: FormData) {
+  await assertAdmin();
+  if (form.get("confirm") !== "on") redirect(back(userId, { error: "admin.refund.errConfirm" }));
+  const raw = String(form.get("amount") ?? "").replace(",", ".").trim();
+  const amount = /^\d+(\.\d{1,2})?$/.test(raw) ? Math.round(Number(raw) * 100) : NaN;
+  const takeLessons = form.get("lessons") === "take";
+  redirect(refundBack(userId, await refundPurchase(userId, purchaseId, { kind: "fault", amount, takeLessons })));
 }

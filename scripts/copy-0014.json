@@ -1,0 +1,41 @@
+{
+  "_note": "Etap 7, korekty (1.12.2026): dwa tryby zwrotu, zgody przy zakupie zależnie od produktu, okno na lekcje. Do sprawdzenia przez prawnika: treści zgód.",
+  "copy": {
+    "copyCommon": {
+      "purchase.consent.podcast": "Żądam dostarczenia treści cyfrowych (podcastu z ćwiczeniami) przed upływem 14 dni od zawarcia umowy i przyjmuję do wiadomości, że z chwilą dostarczenia tracę prawo odstąpienia od umowy w zakresie tych treści.",
+      "purchase.consent.lessons": "Żądam dostarczenia treści cyfrowych (podcastów z ćwiczeniami) przed upływem 14 dni od zawarcia umowy i przyjmuję do wiadomości, że z chwilą dostarczenia tracę prawo odstąpienia od umowy w zakresie tych treści. Żądam też rozpoczęcia świadczenia usługi (lekcji z lektorem) przed upływem terminu na odstąpienie od umowy. Przyjmuję do wiadomości, że prawo odstąpienia od umowy w zakresie lekcji wygasa po pełnym wykonaniu usługi, a jeśli odstąpię od umowy wcześniej, zapłacę za lekcje wykonane do chwili odstąpienia."
+    },
+    "copyPurchase": {
+      "purchase.window": "Lekcje z tego zakupu odbywają się w ciągu {weeks} tygodni od zakupu (do {date})."
+    },
+    "copyAdmin": {
+      "admin.refund.title": "Zwrot (do zwrotu zostało {left})",
+      "admin.refund.calc": "Wyliczenie: {paid} × ({lessons} nieodbytych lekcji × {lessonValue}) ÷ {catalogValue} wartości katalogowej = {amount}",
+      "admin.refund.withdrawal": "Odstąpienie (14 dni, do {date}): zwróć {amount} i zabierz nieodbyte lekcje",
+      "admin.refund.noWithdrawal": "Odstąpienie niedostępne: termin minął {date} albo nie ma nieodbytych lekcji.",
+      "admin.refund.faultAmount": "Zwrot z mojej winy: kwota w zł (najwyżej {max})",
+      "admin.refund.takeLessons": "zabierz nieodbyte lekcje ({n})",
+      "admin.refund.keepLessons": "zostaw nieodbyte lekcje ({n}) jako rekompensatę",
+      "admin.refund.fault": "Zwróć z mojej winy",
+      "admin.refund.errAmount": "Kwota zwrotu musi być od 0,01 zł do kwoty, która została do zwrotu.",
+      "admin.refund.done": "Zwrot zlecony w Stripe i zapisany; kursant dostał e-mail.",
+      "admin.refund.errNone": "Tego zakupu nie można zwrócić tym trybem (spór, brak płatności w Stripe, termin albo nic do zwrotu).",
+      "admin.product.package_continuation": "Kontynuacja (wycofana)"
+    }
+  },
+  "email": {
+    "emailTemplate-refund-withdrawal": {
+      "key": "refund.withdrawal",
+      "subject": "Zwrot za nieodbyte lekcje: {amount}",
+      "body": "Cześć {name},\n\nprzyjąłem odstąpienie od umowy w zakresie nieodbytych lekcji z zakupu: {product} z {date}.\n\nWyliczenie (proporcjonalnie do ceny z umowy):\nzapłacone {paid} × ({lessons} nieodbytych lekcji × {lessonValue} wartości lekcji) ÷ {catalogValue} wartości katalogowej zakupu = {amount}\n\nPodcasty zostały dostarczone przy zakupie, więc zostają na Twoim koncie. Kwota {amount} wróci na Twoją metodę płatności w ciągu kilku dni roboczych.\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-refund-fault": {
+      "key": "refund.fault",
+      "subject": "Zwrot pieniędzy: {amount}",
+      "body": "Cześć {name},\n\nprzepraszam za kłopot z zakupem: {product} z {date}. Zwracam Ci {amount}; pieniądze wrócą na Twoją metodę płatności w ciągu kilku dni roboczych.\n\nLekcje zabrane z salda: {lessons}.\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-purchase-confirmation": {
+      "body": "Cześć {name},\n\ndziękujemy za zakup: {product} ({amount}).\n{podcasts}\nDostęp jest już na Twoim koncie:\n{url}\n\nJeśli zakup obejmuje lekcje, odpisz na tego maila albo napisz na kontakt@jagadam.online, żeby umówić termin.\n\nTwoja zgoda złożona przy zakupie ({consentAt}):\n„{consent}”\n\nPaweł Kuligowski\nJagadam"
+    }
+  }
+}

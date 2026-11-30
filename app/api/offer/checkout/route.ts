@@ -40,6 +40,7 @@ export async function POST(request: Request) {
     product: OFFER_PRODUCT,
     offer_id: String(offer.id),
     digital_consent_at: String(Math.floor(Date.now() / 1000)),
+    consent: offer.lessons > 0 ? "lessons" : "podcast",
     ...credit?.metadata,
   };
 

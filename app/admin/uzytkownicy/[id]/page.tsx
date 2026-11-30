@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatDate } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
-import { getAllPodcasts, getT, pick } from "@/lib/sanity";
+import { getAllPodcasts, getT, pick, type T } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 import { formatMeeting, getLessonState, type LessonRow } from "@/lib/lessons";
 import {
@@ -11,14 +11,15 @@ import {
   completeLesson,
   giftLessons,
   giftPodcast,
-  refundUnusedAction,
+  faultRefundAction,
+  withdrawalAction,
   revokeGift,
   scheduleLesson,
   useLesson,
   verifyLevel,
 } from "./actions";
 import { LEVELS } from "@/lib/level";
-import { quoteUnusedRefund } from "@/lib/purchases";
+import { quoteRefund, type RefundQuote } from "@/lib/refunds";
 import { allocateGrants } from "@/lib/validity";
 
 /** Formularz terminu lekcji (jedno spotkanie 50'), czas lokalny. */
@@ -31,6 +32,72 @@ function ScheduleForm({ userId, row, t }: { userId: string; row: LessonRow | nul
       </label>
       <button type="submit">{t(row?.status === "scheduled" ? "admin.schedule.update" : "admin.schedule.submit")}</button>
     </form>
+  );
+}
+
+/**
+ * Zwroty przy zakupie: „Odstąpienie (14 dni)” z wyliczeniem i „Zwrot z mojej winy” z kwotą od admina.
+ * Wyliczenie widoczne w panelu, żeby kwota była sprawdzalna (to samo idzie w e-mailu do kursanta).
+ */
+function RefundForms({ userId, q, t }: { userId: string; q: RefundQuote; t: T }) {
+  const zl = (g: number) => (g / 100).toFixed(2);
+  return (
+    <details>
+      <summary>{t("admin.refund.title", { left: formatPLN(q.left) })}</summary>
+      {q.catalogValue !== null && (
+        <p className="muted">
+          {t("admin.refund.calc", {
+            paid: formatPLN(q.paid),
+            lessons: q.undone,
+            lessonValue: formatPLN(q.lessonValue),
+            catalogValue: formatPLN(q.catalogValue),
+            amount: formatPLN(q.proportional ?? 0),
+          })}
+        </p>
+      )}
+      {q.canWithdraw ? (
+        <form action={withdrawalAction.bind(null, userId, q.purchaseId)} className="row">
+          <label className="check">
+            <input type="checkbox" name="confirm" required />
+            <span>{t("admin.refund.confirm")}</span>
+          </label>
+          <button type="submit">
+            {t("admin.refund.withdrawal", { amount: formatPLN(q.proportional ?? 0), date: formatDate(q.withdrawalUntil) })}
+          </button>
+        </form>
+      ) : (
+        <p className="muted">{t("admin.refund.noWithdrawal", { date: formatDate(q.withdrawalUntil) })}</p>
+      )}
+      <form action={faultRefundAction.bind(null, userId, q.purchaseId)} className="form">
+        <label>
+          {t("admin.refund.faultAmount", { max: formatPLN(q.left) })}
+          <input
+            name="amount"
+            inputMode="decimal"
+            required
+            pattern={"\\d+([.,]\\d{1,2})?"}
+            defaultValue={zl(q.proportional ?? q.left)}
+          />
+        </label>
+        {q.undone > 0 && (
+          <>
+            <label className="check">
+              <input type="radio" name="lessons" value="take" defaultChecked />
+              <span>{t("admin.refund.takeLessons", { n: q.undone })}</span>
+            </label>
+            <label className="check">
+              <input type="radio" name="lessons" value="keep" />
+              <span>{t("admin.refund.keepLessons", { n: q.undone })}</span>
+            </label>
+          </>
+        )}
+        <label className="check">
+          <input type="checkbox" name="confirm" required />
+          <span>{t("admin.refund.confirm")}</span>
+        </label>
+        <button type="submit">{t("admin.refund.fault")}</button>
+      </form>
+    </details>
   );
 }
 
@@ -120,7 +187,7 @@ export default async function AdminUser({
   ]);
   // Wycena „Zwrot za niewykorzystane” dla zakupów, przy których to możliwe.
   const quotes = new Map(
-    (await Promise.all(purchases.results.map((p) => quoteUnusedRefund(id, p.id)))).flatMap((q) => (q ? [[q.purchaseId, q]] : [])),
+    (await Promise.all(purchases.results.map((p) => quoteRefund(id, p.id)))).flatMap((q) => (q ? [[q.purchaseId, q]] : [])),
   );
   const title = new Map(podcasts.map((p) => [p._id, pick(p.title) ?? p._id]));
   const numbers = await getPodcastNumbers(ents.results.map((e) => e.podcast_id));
@@ -251,21 +318,7 @@ export default async function AdminUser({
                     {p.dispute_status && (
                       <strong className="error"> · {t(`admin.dispute.${p.dispute_status === "open" || p.dispute_status === "won" || p.dispute_status === "lost" ? p.dispute_status : "other"}`)}</strong>
                     )}
-                    {quotes.has(p.id) && (
-                      <form action={refundUnusedAction.bind(null, id, p.id)} className="row">
-                        <label className="check">
-                          <input type="checkbox" name="confirm" required />
-                          <span>{t("admin.refund.confirm")}</span>
-                        </label>
-                        <button type="submit" className="link">
-                          {t("admin.refund.unused", {
-                            amount: formatPLN(quotes.get(p.id)!.amount),
-                            lessons: quotes.get(p.id)!.lessons,
-                            picks: quotes.get(p.id)!.picks,
-                          })}
-                        </button>
-                      </form>
-                    )}
+                    {quotes.has(p.id) && <RefundForms userId={id} q={quotes.get(p.id)!} t={t} />}
                   </td>
                   <td>{formatDate(p.created_at)}</td>
                 </tr>

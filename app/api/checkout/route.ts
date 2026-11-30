@@ -49,6 +49,8 @@ export async function POST(request: Request) {
     product,
     podcast_id: cfg.needsPodcast ? podcastId : null,
     digital_consent_at: String(Math.floor(Date.now() / 1000)),
+    // Która zgoda (treści cyfrowe / + usługa lekcji): jej treść idzie w e-mailu z potwierdzeniem.
+    consent: cfg.lessons > 0 ? "lessons" : "podcast",
     ...credit?.metadata,
   };
 

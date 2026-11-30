@@ -2,13 +2,14 @@ import { env, waitUntil } from "cloudflare:workers";
 import { sendTemplateEmail } from "@/lib/email";
 import { getOffer, OFFER_PRODUCT, offerPodcastIds } from "@/lib/offers";
 import { PRODUCTS, isProductKey } from "@/lib/products";
+import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 import { redeemCreditStmt } from "@/lib/referrals";
 import { DEFAULT_LOCALE, getPodcasts, getProduct, getT, pick } from "@/lib/sanity";
 import { formatDate } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { getSellablePodcast } from "@/lib/sale";
 import { formatPLN, getPrice, stripe } from "@/lib/stripe";
-import { allocateGrants, expiresSql, shrinkGrants, VALIDITY_MONTHS } from "@/lib/validity";
+import { allocateGrants, expiresSql, expiresWeeksSql, shrinkGrants, VALIDITY_MONTHS, windowWeeks } from "@/lib/validity";
 import { priceId } from "@/lib/products";
 
 /**
@@ -53,8 +54,10 @@ type Grant = {
   picks: number;
   offerId: number | null;
   offerInactive?: boolean;
-  /** Ważność lekcji i wyborów z tego zakupu (miesiące). */
+  /** Ważność wyborów podcastów (miesiące). */
   validityMonths: number;
+  /** SQL: koniec okna na lekcje z tego zakupu (transza lesson_grants). */
+  lessonsExpireSql: string;
 };
 
 /** Co nadaje sesja: produkt z cennika (PRODUCTS) albo oferta indywidualna (offers). */
@@ -69,6 +72,7 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
       picks: 0,
       offerId: offer.id,
       validityMonths: offer.validity_months || VALIDITY_MONTHS,
+      lessonsExpireSql: expiresSql(offer.validity_months || VALIDITY_MONTHS),
       offerInactive: offer.status === "cancelled" || offer.status === "refunded",
     };
   }
@@ -82,6 +86,7 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
     picks: cfg.picks,
     offerId: null,
     validityMonths: VALIDITY_MONTHS,
+    lessonsExpireSql: expiresWeeksSql(windowWeeks(product)),
   };
 }
 
@@ -115,15 +120,16 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
   const { podcastIds, lessons, picks, offerId } = grant;
   const creditId = Number(s.metadata.referral_credit_id) || null;
   const consentAt = Number(s.metadata.digital_consent_at) || null;
+  const consentKind = s.metadata.consent === "lessons" || s.metadata.consent === "podcast" ? s.metadata.consent : null;
   const purchaseId = `(SELECT id FROM purchases WHERE stripe_session_id = ?)`;
 
   const insertPurchase = (status: "paid" | "needs_review", lessonsGranted: number) =>
     env.DB.prepare(
       `INSERT INTO purchases (user_id, stripe_session_id, stripe_payment_intent, product_type, amount_pln, status,
-                              podcast_id, lessons_granted, digital_consent_at, offer_id, referral_credit_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              podcast_id, lessons_granted, digital_consent_at, consent_kind, offer_id, referral_credit_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(userId, s.id, s.payment_intent, product, s.amount_total ?? 0, status,
-      grant.podcastIdCol, lessonsGranted, consentAt, offerId, creditId);
+      grant.podcastIdCol, lessonsGranted, consentAt, consentKind, offerId, creditId);
 
   const review = async () => {
     await env.DB.batch([recordEvent(eventId, type), insertPurchase("needs_review", 0)]);
@@ -163,7 +169,7 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
       ).bind(userId, lessons, s.id),
       env.DB.prepare(
         `INSERT INTO lesson_grants (user_id, source, qty, expires_at, purchase_id)
-         VALUES (?, 'purchase', ?, ${expiresSql(grant.validityMonths)}, ${purchaseId})`,
+         VALUES (?, 'purchase', ?, ${grant.lessonsExpireSql}, ${purchaseId})`,
       ).bind(userId, lessons, s.id),
     );
   }
@@ -196,7 +202,10 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     throw e;
   }
 
-  waitUntil(sendConfirmation(userId, product, s.amount_total ?? 0, podcastIds).catch((e) => console.error("[stripe] e-mail", e)));
+  waitUntil(
+    sendConfirmation(userId, product, s.amount_total ?? 0, podcastIds, consentKind ?? (lessons > 0 ? "lessons" : "podcast"), consentAt)
+      .catch((e) => console.error("[stripe] e-mail", e)),
+  );
   waitUntil(
     notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons).catch((e) => console.error("[stripe] admin e-mail", e)),
   );
@@ -219,13 +228,13 @@ async function saveCardFingerprint(sessionId: string, paymentIntent: string) {
   await env.DB.prepare("UPDATE purchases SET card_fingerprint = ? WHERE stripe_session_id = ?").bind(fp, sessionId).run();
 }
 
-async function getUser(userId: string) {
+export async function getUser(userId: string) {
   return env.DB.prepare("SELECT name, email FROM users WHERE id = ?")
     .bind(userId)
     .first<{ name: string; email: string }>();
 }
 
-async function productName(product: string) {
+export async function productName(product: string) {
   return pick((await getProduct(product))?.name) ?? product;
 }
 
@@ -241,10 +250,24 @@ async function podcastLines(podcastIds: string[]) {
   return `\n${podcastIds.map((id) => `- ${title.get(id) ?? id} (${t("podcast.id", { id: numbers.get(id) ?? id })})`).join("\n")}\n`;
 }
 
-async function sendConfirmation(userId: string, product: string, amount: number, podcastIds: string[]) {
+/**
+ * Potwierdzenie zakupu na trwałym nośniku: z treścią udzielonej zgody (art. 21 ust. 2, art. 38 ust. 1 pkt 1 i 13
+ * u.p.k.). Bez niej wyjątek od prawa odstąpienia dla treści cyfrowych nie działa.
+ */
+async function sendConfirmation(
+  userId: string,
+  product: string,
+  amount: number,
+  podcastIds: string[],
+  consentKind: "podcast" | "lessons",
+  consentAt: number | null,
+) {
   const user = await getUser(userId);
   if (!user) return;
+  const t = await getT(DEFAULT_LOCALE, { preview: false });
   await sendTemplateEmail("purchase.confirmation", user.email, {
+    consent: t(`purchase.consent.${consentKind}`),
+    consentAt: consentAt ? formatDate(consentAt) : "",
     name: user.name,
     product: await productName(product),
     amount: formatPLN(amount),
@@ -299,9 +322,9 @@ async function notifyAdmin(userId: string, product: string, s: CheckoutSession) 
 
 // --- Zwroty i spory ------------------------------------------------------------------
 
-type PurchaseRow = { id: number; user_id: string; lessons_granted: number; product_type: string; created_at: number };
+export type PurchaseRow = { id: number; user_id: string; lessons_granted: number; product_type: string; created_at: number };
 
-const findPurchase = (paymentIntent: string) =>
+export const findPurchase = (paymentIntent: string) =>
   env.DB.prepare(
     `SELECT id, user_id, lessons_granted, product_type, created_at FROM purchases
      WHERE stripe_payment_intent = ? AND status IN ('paid', 'needs_review')`,
@@ -313,7 +336,7 @@ const findPurchase = (paymentIntent: string) =>
  * Cofnięcie całego zakupu (pełny zwrot albo przegrany spór): dostęp z tego zakupu (w tym podcasty
  * wybrane z pakietu), niewykorzystane wybory i nadane lekcje.
  */
-async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedStatement[]) {
+export async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedStatement[]) {
   const stmts = [
     ...extra,
     env.DB.prepare("UPDATE purchases SET status = 'refunded', refunded_at = unixepoch() WHERE id = ?").bind(purchase.id),
@@ -346,7 +369,7 @@ async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedStatement[
 }
 
 /** Odjęcie n lekcji zakupu: transze, wpis w historii (przed zmianą salda) i saldo. */
-function lessonRemoval(purchase: PurchaseRow, n: number, grants: Awaited<ReturnType<typeof allocateGrants>>) {
+export function lessonRemoval(purchase: PurchaseRow, n: number, grants: Awaited<ReturnType<typeof allocateGrants>>) {
   return [
     ...shrinkGrants(env.DB, grants, n, purchase.id),
     env.DB.prepare(
@@ -357,26 +380,29 @@ function lessonRemoval(purchase: PurchaseRow, n: number, grants: Awaited<ReturnT
       `UPDATE lesson_balance SET lessons_total = lessons_total - ?, updated_at = unixepoch()
        WHERE user_id = ? AND lessons_total - ? >= lessons_used`,
     ).bind(n, purchase.user_id, n),
+    // Zabrane lekcje tego zakupu, które miały termin albo czekały na akceptację: rezerwacje anulujemy.
+    env.DB.prepare(
+      `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch()
+       WHERE id IN (SELECT id FROM lesson_requests WHERE purchase_id = ? AND ${OPEN_LESSON_SQL}
+                    ORDER BY meeting1_at DESC, id DESC LIMIT ?)`,
+    ).bind(purchase.id, n),
+    cancelExcessBookings(purchase.user_id, purchase.id),
   ];
 }
 
 /**
- * charge.refunded. Pełny zwrot cofa cały zakup. Zwrot częściowy robi admin przyciskiem
- * „Zwrot za niewykorzystane” (refundUnused), który sam zabiera niewykorzystane; tu tylko zapis eventu.
+ * Po zmniejszeniu salda: umówione/czekające lekcje ponad to, co zostało, anulujemy
+ * (najpierw z tego zakupu, potem najpóźniejsze terminy). Umówiona, a nieodbyta lekcja = niewykonana.
  */
-export async function refundCharge(eventId: string, type: string, charge: Charge): Promise<HandleResult> {
-  if (await seen(eventId)) return "duplicate";
-  if (!charge.refunded || !charge.payment_intent) return recordOnly(eventId, type);
-  const purchase = await findPurchase(charge.payment_intent);
-  if (!purchase) return recordOnly(eventId, type);
-  try {
-    await revokePurchase(purchase, [recordEvent(eventId, type)]);
-  } catch (e) {
-    if (await seen(eventId)) return "duplicate";
-    throw e;
-  }
-  return "processed";
-}
+export const cancelExcessBookings = (userId: string, purchaseId: number | null) =>
+  env.DB.prepare(
+    `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch()
+     WHERE id IN (
+       SELECT id FROM lesson_requests WHERE user_id = ?1 AND ${OPEN_LESSON_SQL}
+       ORDER BY purchase_id IS ?2 DESC, meeting1_at IS NULL DESC, meeting1_at DESC, id DESC
+       LIMIT MAX(0, (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ?1 AND ${OPEN_LESSON_SQL})
+                    - COALESCE((SELECT lessons_total - lessons_used FROM lesson_balance WHERE user_id = ?1), 0)))`,
+  ).bind(userId, purchaseId);
 
 type Dispute = { id: string; payment_intent: string | null; status: string; reason: string; amount: number };
 
@@ -422,104 +448,6 @@ async function notifyDispute(purchase: PurchaseRow, d: Dispute) {
     reason: d.reason,
     url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${purchase.user_id}`,
   });
-}
-
-// --- Zwrot za niewykorzystane (panel admina) -----------------------------------------
-
-/** Produkty, przy których liczymy zwrot za niewykorzystane (oferty indywidualne: ręcznie w Stripe). */
-const UNUSED_REFUND_PRODUCTS = ["podcast_lesson", "lesson_package", "lesson_package8"];
-
-export type UnusedQuote = {
-  purchaseId: number;
-  amount: number;
-  lessons: number;
-  picks: number;
-  podcastValue: number;
-  lessonValue: number;
-};
-
-/**
- * Wycena zwrotu za niewykorzystaną część zakupu (regulamin): zapłacone minus ceny katalogowe tego,
- * co wykorzystane (podcast 49 zł, lekcja = „Podcast + lekcja” − podcast), nie mniej niż 0.
- * Wykorzystane = odbyte, umówione, czekające na termin i przeterminowane. Jeden zwrot częściowy na zakup.
- */
-export async function quoteUnusedRefund(userId: string, purchaseId: number): Promise<UnusedQuote | null> {
-  const p = await env.DB.prepare(
-    `SELECT p.id, p.product_type, p.amount_pln, p.lessons_granted, p.refunded_amount, p.stripe_payment_intent,
-            k.picks_total, k.picks_used, k.expires_at AS picks_expires
-     FROM purchases p LEFT JOIN podcast_picks k ON k.purchase_id = p.id
-     WHERE p.id = ? AND p.user_id = ? AND p.status = 'paid' AND p.dispute_status IS NULL`,
-  )
-    .bind(purchaseId, userId)
-    .first<{
-      id: number;
-      product_type: string;
-      amount_pln: number;
-      lessons_granted: number;
-      refunded_amount: number;
-      stripe_payment_intent: string | null;
-      picks_total: number | null;
-      picks_used: number | null;
-      picks_expires: number | null;
-    }>();
-  if (!p || p.refunded_amount > 0 || !p.stripe_payment_intent || !UNUSED_REFUND_PRODUCTS.includes(p.product_type)) {
-    return null;
-  }
-  const now = Math.floor(Date.now() / 1000);
-  const grants = await allocateGrants(env.DB, userId);
-  const own = grants.find((g) => g.purchase_id === p.id);
-  const lessons = own && own.expires_at > now ? own.free : 0;
-  const picks = p.picks_total !== null && (p.picks_expires ?? 0) > now ? p.picks_total - (p.picks_used ?? 0) : 0;
-  if (lessons + picks === 0) return null;
-
-  const [podcast, withLesson] = await Promise.all([getPrice(priceId("podcast")), getPrice(priceId("podcast_lesson"))]);
-  const podcastValue = podcast.amount;
-  const lessonValue = withLesson.amount - podcast.amount;
-  const usedPodcasts = p.product_type === "podcast_lesson" ? 1 : (p.picks_total ?? 0) - picks;
-  const usedLessons = p.lessons_granted - lessons;
-  const amount = Math.min(p.amount_pln, Math.max(0, p.amount_pln - usedPodcasts * podcastValue - usedLessons * lessonValue));
-  if (amount <= 0) return null;
-  return { purchaseId: p.id, amount, lessons, picks, podcastValue, lessonValue };
-}
-
-export type UnusedRefundResult = "done" | "none" | "stripe";
-
-/**
- * Zwrot za niewykorzystane: zwrot częściowy w Stripe, potem zabranie niewykorzystanych lekcji i wyborów.
- * Najpierw Stripe (Idempotency-Key na zakup), żeby nie zabrać lekcji bez zwrotu pieniędzy.
- */
-export async function refundUnused(userId: string, purchaseId: number): Promise<UnusedRefundResult> {
-  const quote = await quoteUnusedRefund(userId, purchaseId);
-  if (!quote) return "none";
-  const purchase = await env.DB.prepare(
-    "SELECT id, user_id, lessons_granted, product_type, created_at, stripe_payment_intent FROM purchases WHERE id = ?",
-  )
-    .bind(purchaseId)
-    .first<PurchaseRow & { stripe_payment_intent: string }>();
-  if (!purchase) return "none";
-  try {
-    await stripe(
-      "POST",
-      "/refunds",
-      {
-        payment_intent: purchase.stripe_payment_intent,
-        amount: quote.amount,
-        reason: "requested_by_customer",
-        metadata: { purchase_id: String(purchaseId), kind: "unused" },
-      },
-      `refund-unused-${purchaseId}`,
-    );
-  } catch (e) {
-    console.error("[stripe] refund unused", purchaseId, e);
-    return "stripe";
-  }
-  const grants = await allocateGrants(env.DB, userId);
-  await env.DB.batch([
-    env.DB.prepare("UPDATE purchases SET refunded_amount = ? WHERE id = ? AND refunded_amount = 0").bind(quote.amount, purchaseId),
-    env.DB.prepare("UPDATE podcast_picks SET picks_total = picks_used WHERE purchase_id = ?").bind(purchaseId),
-    ...(quote.lessons > 0 ? lessonRemoval(purchase, quote.lessons, grants) : []),
-  ]);
-  return "done";
 }
 
 // --- Wybór podcastu z pakietu / Kontynuacji -----------------------------------------

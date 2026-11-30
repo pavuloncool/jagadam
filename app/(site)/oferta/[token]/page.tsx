@@ -82,7 +82,7 @@ export default async function OfferPage({
           )}
           <label className="check">
             <input type="checkbox" name="consent" required />
-            <span>{t("purchase.consent")}</span>
+            <span>{t(offer.lessons > 0 ? "purchase.consent.lessons" : "purchase.consent.podcast")}</span>
           </label>
           <CreditOption userId={session.user.id} t={t} />
           <button type="submit">{t("purchase.submit")}</button>

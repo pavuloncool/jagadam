@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { fulfillCheckout, handleDispute, refundCharge } from "@/lib/purchases";
+import { fulfillCheckout, handleDispute } from "@/lib/purchases";
+import { refundCharge } from "@/lib/refunds";
 import { verifyStripeSignature } from "@/lib/stripe";
 
 type StripeEvent = { id: string; type: string; data: { object: never } };
