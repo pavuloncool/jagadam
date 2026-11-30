@@ -94,7 +94,7 @@ export const COPY_DOCS: CopyDoc[] = [
       ]),
       g("consents", "Zgody", [
         f("signup.acceptTerms", "Checkbox: akceptacja regulaminu"),
-        f("signup.acceptPrivacy", "Checkbox: akceptacja polityki prywatności"),
+        f("signup.acceptPrivacy", "Checkbox: zapoznanie się z polityką prywatności (to nie zgoda; konto przetwarzamy na podstawie umowy)"),
         f("signup.read", "Link przy zgodzie: przeczytaj dokument (też w formularzu „Specjalnie dla Ciebie”)"),
         l("signup.marketing", "Checkbox: zgoda marketingowa (domyślnie niezaznaczony)"),
       ]),
