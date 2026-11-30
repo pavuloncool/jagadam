@@ -16,18 +16,19 @@ if (!KEY.startsWith("sk_test_") && !KEY.startsWith("rk_test_")) throw new Error(
 
 const PRODUCTS = [
   { lookup: "jagadam_podcast", env: "STRIPE_PRICE_PODCAST", name: "Podcast z biblioteki", amount: 4900 },
-  { lookup: "jagadam_podcast_lesson", env: "STRIPE_PRICE_PODCAST_LESSON", name: "Podcast + lekcja", amount: 14900 },
-  { lookup: "jagadam_lesson_package_549", env: "STRIPE_PRICE_LESSON_PACKAGE", name: "Pakiet 4 lekcji", amount: 54900 },
-  {
-    lookup: "jagadam_package_continuation",
-    env: "STRIPE_PRICE_PACKAGE_CONTINUATION",
-    name: "Kontynuacja pakietu (3 lekcje)",
-    amount: 40000,
-  },
+  { lookup: "jagadam_podcast_lesson_129", env: "STRIPE_PRICE_PODCAST_LESSON", name: "Podcast + lekcja 50'", amount: 12900 },
+  { lookup: "jagadam_lesson_package_490", env: "STRIPE_PRICE_LESSON_PACKAGE", name: "Pakiet 4 × (podcast + lekcja 50')", amount: 49000 },
+  { lookup: "jagadam_lesson_package8_940", env: "STRIPE_PRICE_LESSON_PACKAGE8", name: "Pakiet 8 × (podcast + lekcja 50')", amount: 94000 },
 ];
 
 // Ceny wycofane z oferty: archiwizowane (active=false), żeby nie dało się ich użyć.
-const ARCHIVED = ["jagadam_lesson_package"];
+// 1.12.2026: lekcja = jedno spotkanie 50', nowy cennik, bez Kontynuacji.
+const ARCHIVED = [
+  "jagadam_lesson_package",
+  "jagadam_podcast_lesson",
+  "jagadam_lesson_package_549",
+  "jagadam_package_continuation",
+];
 
 async function api(method, path, params) {
   const body = params ? new URLSearchParams(params).toString() : undefined;

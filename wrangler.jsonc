@@ -37,11 +37,12 @@
     "BETTER_AUTH_URL": "https://jagadam.pavulon-cool.workers.dev",
     // Ceny w Stripe (sandbox): scripts/stripe-setup.mjs. Przy przejściu na live – nowe price_id.
     "STRIPE_PRICE_PODCAST": "price_1Ugx1yLp9AAd2dwisqWtlofj",
-    "STRIPE_PRICE_PODCAST_LESSON": "price_1Ugx1zLp9AAd2dwiEgVE9BuV",
-    "STRIPE_PRICE_LESSON_PACKAGE": "price_1Ugxa0Lp9AAd2dwikHH9IIBJ",
-    "STRIPE_PRICE_PACKAGE_CONTINUATION": "price_1Ugxa1Lp9AAd2dwiyH6eR3uX",
-    // Polecenia: nagroda za podcasty kupione przez poleconą osobę za łącznie ≥ tej kwoty (grosze; 245 zł = 5 × 49 zł).
-    "REFERRAL_PODCAST_THRESHOLD": "24500",
+    "STRIPE_PRICE_PODCAST_LESSON": "price_1UhdrjLp9AAd2dwiZxhPefpa",
+    "STRIPE_PRICE_LESSON_PACKAGE": "price_1UhdrkLp9AAd2dwiQF3cNcHK",
+    "STRIPE_PRICE_LESSON_PACKAGE8": "price_1UhdrkLp9AAd2dwi3SXJIekT",
+    // Polecenia: polecony wyda w 30 dni co najmniej tyle (grosze, po zwrotach) → ambasador dostaje kod na REFERRAL_CREDIT.
+    "REFERRAL_SPEND_THRESHOLD": "30000",
+    "REFERRAL_CREDIT": "10000",
     // Sprawy techniczne (np. zakup do ręcznej weryfikacji).
     "ADMIN_EMAIL": "admin@jagadam.online",
     // Obsługa kursantów: nowy zakup, prośba o termin, wykorzystany kod za polecenie (reply-to = kursant).

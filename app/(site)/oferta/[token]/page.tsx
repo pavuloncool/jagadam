@@ -5,6 +5,7 @@ import { getPodcasts, getProduct, getT, pick } from "@/lib/sanity";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getSession } from "@/lib/session";
 import { formatPLN } from "@/lib/stripe";
+import CreditOption from "../../_components/CreditOption";
 
 /**
  * Oferta indywidualna z linku w e-mailu. Płatność wymaga konta: niezalogowany dostaje
@@ -83,6 +84,7 @@ export default async function OfferPage({
             <input type="checkbox" name="consent" required />
             <span>{t("purchase.consent")}</span>
           </label>
+          <CreditOption userId={session.user.id} t={t} />
           <button type="submit">{t("purchase.submit")}</button>
         </form>
       )}

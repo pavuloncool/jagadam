@@ -21,17 +21,13 @@ import { LEVELS } from "@/lib/level";
 import { quoteUnusedRefund } from "@/lib/purchases";
 import { allocateGrants } from "@/lib/validity";
 
-/** Formularz terminu: dwa spotkania jednej lekcji (50' + 30'), czas lokalny. */
+/** Formularz terminu lekcji (jedno spotkanie 50'), czas lokalny. */
 function ScheduleForm({ userId, row, t }: { userId: string; row: LessonRow | null; t: (k: string) => string }) {
   return (
     <form action={scheduleLesson.bind(null, userId, row?.id ?? null)} className="row">
       <label>
         {t("admin.schedule.meeting1")}
         <input type="datetime-local" name="meeting1" required defaultValue={row?.meeting1_at ?? undefined} />
-      </label>
-      <label>
-        {t("admin.schedule.meeting2")}
-        <input type="datetime-local" name="meeting2" defaultValue={row?.meeting2_at ?? undefined} />
       </label>
       <button type="submit">{t(row?.status === "scheduled" ? "admin.schedule.update" : "admin.schedule.submit")}</button>
     </form>
@@ -83,7 +79,7 @@ export default async function AdminUser({
       .bind(id)
       .first<{ lessons_total: number; lessons_used: number }>(),
     env.DB.prepare(
-      `SELECT p.id, p.product_type, p.amount_pln, p.status, p.created_at, p.base_purchase_id, p.lessons_granted,
+      `SELECT p.id, p.product_type, p.amount_pln, p.status, p.created_at, p.lessons_granted,
               p.refunded_amount, p.dispute_status, k.picks_total, k.picks_used, k.expires_at AS picks_expires
        FROM purchases p LEFT JOIN podcast_picks k ON k.purchase_id = p.id
        WHERE p.user_id = ? ORDER BY p.created_at DESC`,
@@ -95,7 +91,6 @@ export default async function AdminUser({
         amount_pln: number;
         status: string;
         created_at: number;
-        base_purchase_id: number | null;
         lessons_granted: number;
         picks_total: number | null;
         picks_used: number | null;
@@ -105,11 +100,9 @@ export default async function AdminUser({
       }>(),
     env.DB.prepare(
       `SELECT l.id, l.kind, l.delta_total, l.delta_used, l.created_at, l.purchase_id,
-              p.product_type, r.code, u.name AS referee
+              p.product_type
        FROM lesson_ledger l
        LEFT JOIN purchases p ON p.id = l.purchase_id
-       LEFT JOIN referral_rewards r ON r.id = l.reward_id
-       LEFT JOIN users u ON u.id = r.referee_id
        WHERE l.user_id = ? ORDER BY l.created_at DESC, l.id DESC`,
     )
       .bind(id)
@@ -121,8 +114,6 @@ export default async function AdminUser({
         created_at: number;
         purchase_id: number | null;
         product_type: string | null;
-        code: string | null;
-        referee: string | null;
       }>(),
     getLessonState(id),
     allocateGrants(env.DB, id),
@@ -207,8 +198,7 @@ export default async function AdminUser({
         {lessons.scheduled.map((r) => (
           <article key={r.id} className="card">
             <p>
-              <strong>{t("admin.schedule.scheduled")}</strong> {formatMeeting(r.meeting1_at ?? "")} (50 min) ·{" "}
-              {r.meeting2_at ? `${formatMeeting(r.meeting2_at)} (30 min)` : t("admin.schedule.meeting2Missing")}
+              <strong>{t("admin.schedule.scheduled")}</strong> {formatMeeting(r.meeting1_at ?? "")} (50 min)
             </p>
             {r.message && <p className="muted">{r.message}</p>}
             <ScheduleForm userId={id} row={r} t={t} />
@@ -256,7 +246,6 @@ export default async function AdminUser({
                     {p.lessons_granted > 0 && t("admin.purchases.lessons", { n: p.lessons_granted })}
                     {p.picks_total !== null &&
                       ` · ${t("admin.purchases.picks", { used: p.picks_used ?? 0, total: p.picks_total })}`}
-                    {p.base_purchase_id !== null && ` · ${t("admin.purchases.base", { id: p.base_purchase_id })}`}
                     {p.picks_expires !== null && ` · ${t("admin.purchases.picksUntil", { date: formatDate(p.picks_expires) })}`}
                     {p.refunded_amount > 0 && ` · ${t("admin.purchases.refunded", { amount: formatPLN(p.refunded_amount) })}`}
                     {p.dispute_status && (
@@ -337,7 +326,6 @@ export default async function AdminUser({
                   <td>
                     {t(`admin.ledger.kind.${l.kind}`)}
                     {l.product_type && ` · ${t(`admin.product.${l.product_type}`)} (#${l.purchase_id})`}
-                    {l.code && ` · ${l.code}${l.referee ? ` (${t("admin.ledger.referee", { name: l.referee })})` : ""}`}
                   </td>
                   <td>
                     {l.delta_total !== 0 && t("admin.ledger.deltaTotal", { n: l.delta_total > 0 ? `+${l.delta_total}` : l.delta_total })}

@@ -30,9 +30,9 @@ export default async function AdminHome() {
        WHERE r.status = 'new' ORDER BY r.created_at DESC LIMIT 50`,
     ).all<{ id: number; created_at: number; message: string | null; user_id: string; name: string }>(),
     env.DB.prepare(
-      `SELECT r.id, r.meeting1_at, r.meeting2_at, u.id AS user_id, u.name FROM lesson_requests r JOIN users u ON u.id = r.user_id
+      `SELECT r.id, r.meeting1_at, u.id AS user_id, u.name FROM lesson_requests r JOIN users u ON u.id = r.user_id
        WHERE r.status = 'scheduled' ORDER BY r.meeting1_at LIMIT 50`,
-    ).all<{ id: number; meeting1_at: string; meeting2_at: string | null; user_id: string; name: string }>(),
+    ).all<{ id: number; meeting1_at: string; user_id: string; name: string }>(),
     // Zapotrzebowanie na podcasty: kursanci i ich ważne, niewykorzystane wybory wg poziomu.
     env.DB.prepare(
       `SELECT u.level, COUNT(DISTINCT u.id) AS students,
@@ -69,8 +69,7 @@ export default async function AdminHome() {
           <ul>
             {scheduled.results.map((r) => (
               <li key={r.id}>
-                {formatMeeting(r.meeting1_at)} (50 min)
-                {r.meeting2_at ? ` · ${formatMeeting(r.meeting2_at)} (30 min)` : ` · ${t("admin.schedule.meeting2Missing")}`} ·{" "}
+                {formatMeeting(r.meeting1_at)} (50 min) ·{" "}
                 <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link>
               </li>
             ))}

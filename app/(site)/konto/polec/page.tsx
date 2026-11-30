@@ -3,27 +3,35 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatDate } from "@/lib/format";
-import { ensureReferralCode, rewardStatus } from "@/lib/referrals";
+import { creditStatus, ensureReferralCode } from "@/lib/referrals";
 import { getT } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
+import { formatPLN } from "@/lib/stripe";
 import ShareLink from "./ShareLink";
 
-/** Zakładka konta „Poleć”: link polecający, kody nagród i ich realizacja. */
-export default async function ReferPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+/** Zakładka konta „Poleć”: link polecający i kody 100 zł za polecenia (używane przy zakupie). */
+export default async function ReferPage() {
   const session = await getSession();
   if (!session) redirect("/logowanie?next=%2Fkonto%2Fpolec");
-  const { ok, error } = await searchParams;
 
-  const [t, code, rewards, h] = await Promise.all([
+  const [t, code, credits, h] = await Promise.all([
     getT(),
     ensureReferralCode(session.user.id),
     env.DB.prepare(
-      `SELECT r.code, r.expires_at, r.redeemed_at, r.revoked_at, u.name AS referee
-       FROM referral_rewards r JOIN users u ON u.id = r.referee_id
-       WHERE r.ambassador_id = ? ORDER BY r.created_at DESC`,
+      `SELECT c.id, c.code, c.amount, c.status, c.expires_at, c.redeemed_at, u.name AS referee
+       FROM referral_credits c JOIN users u ON u.id = c.referee_id
+       WHERE c.ambassador_id = ? AND c.status = 'issued' ORDER BY c.created_at DESC`,
     )
       .bind(session.user.id)
-      .all<{ code: string; expires_at: number; redeemed_at: number | null; revoked_at: number | null; referee: string }>(),
+      .all<{
+        id: number;
+        code: string;
+        amount: number;
+        status: string;
+        expires_at: number;
+        redeemed_at: number | null;
+        referee: string;
+      }>(),
     headers(),
   ]);
   // Link z bieżącego adresu (workers.dev, localhost, a po podpięciu domeny jagadam.online).
@@ -50,41 +58,23 @@ export default async function ReferPage({ searchParams }: { searchParams: Promis
       <p className="muted">{t("refer.rules")}</p>
 
       <h2>{t("refer.rewardsTitle")}</h2>
-      {ok && <p className="notice">{t(ok)}</p>}
-      {error && (
-        <p className="error" role="alert">
-          {t(error)}
-        </p>
-      )}
-      {rewards.results.length === 0 && <p className="muted">{t("refer.noRewards")}</p>}
-      {rewards.results.map((r) => {
-        const status = rewardStatus(r);
+      {credits.results.length === 0 && <p className="muted">{t("refer.noRewards")}</p>}
+      {credits.results.map((c) => {
+        const status = creditStatus(c);
         return (
-          <article key={r.code} className="card">
+          <article key={c.id} className="card">
             <p>
-              <strong>{r.code}</strong> · {t("refer.from", { name: r.referee })}
+              <strong>{c.code}</strong> · {formatPLN(c.amount)} · {t("refer.from", { name: c.referee })}
             </p>
             <p className="muted">
               {t(`refer.status.${status}`)}
-              {status === "active" && ` · ${t("refer.validUntil", { date: formatDate(r.expires_at) })}`}
+              {status === "active" && ` · ${t("refer.validUntil", { date: formatDate(c.expires_at) })}`}
+              {status === "redeemed" && c.redeemed_at && ` · ${formatDate(c.redeemed_at)}`}
             </p>
-            {status === "active" && (
-              <form method="post" action="/api/referral/redeem">
-                <input type="hidden" name="code" value={r.code} />
-                <button type="submit">{t("refer.redeem")}</button>
-              </form>
-            )}
           </article>
         );
       })}
-
-      <form method="post" action="/api/referral/redeem" className="form">
-        <label>
-          {t("refer.codeLabel")}
-          <input name="code" required autoComplete="off" />
-        </label>
-        <button type="submit">{t("refer.redeem")}</button>
-      </form>
+      <p className="muted">{t("refer.howToUse")}</p>
     </main>
   );
 }

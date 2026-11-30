@@ -1,6 +1,7 @@
 import handler from "vinext/server/fetch-handler";
 import { exportD1ToR2 } from "@/lib/backup";
 import { deleteInactiveAccounts } from "@/lib/retention";
+import { issueReferralCredits, purgeSignupIps } from "@/lib/referrals";
 import { expireLessons } from "@/lib/validity";
 
 /** Harmonogramy z `triggers.crons` w wrangler.jsonc. */
@@ -17,6 +18,9 @@ export default {
       ctx.waitUntil(deleteInactiveAccounts(env).then((r) => console.log("[cron] retention", r)));
       // Lekcje niewykorzystane i nieumówione do daty ważności przepadają (lib/validity.ts).
       ctx.waitUntil(expireLessons(env).then((r) => console.log("[cron] expired lessons", r)));
+      // Polecenia: kody 100 zł po 30 dniach od rejestracji poleconego; IP z rejestracji po 60 dniach.
+      ctx.waitUntil(issueReferralCredits().then((r) => console.log("[cron] referral credits", r)));
+      ctx.waitUntil(purgeSignupIps().then((n) => console.log("[cron] signup ip purged", n)));
     } else {
       console.warn("[cron] nieznany harmonogram", controller.cron);
     }

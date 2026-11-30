@@ -134,9 +134,9 @@ export const product = defineType({
       options: {
         list: [
           { title: "Podcast z biblioteki", value: "podcast" },
-          { title: "Podcast + lekcja", value: "podcast_lesson" },
-          { title: "Pakiet 4 lekcji", value: "lesson_package" },
-          { title: "Kontynuacja pakietu", value: "package_continuation" },
+          { title: "Podcast + lekcja 50'", value: "podcast_lesson" },
+          { title: "Pakiet 4 × (podcast + lekcja)", value: "lesson_package" },
+          { title: "Pakiet 8 × (podcast + lekcja)", value: "lesson_package8" },
           { title: "Podcasty i lekcje specjalnie dla Ciebie", value: "custom_offer" },
         ],
       },

@@ -81,6 +81,9 @@ function createAuth() {
         level: { type: "string", required: false, input: false },
         levelDeclaredAt: { type: "date", required: false, input: false },
         levelVerifiedAt: { type: "date", required: false, input: false },
+        // IP z rejestracji: tylko do oceny polecenia samego siebie; cron kasuje po 60 dniach (lib/referrals.ts).
+        signupIp: { type: "string", required: false, input: false, returned: false },
+        signupIpAt: { type: "date", required: false, input: false, returned: false },
       },
     },
     databaseHooks: {
@@ -96,6 +99,7 @@ function createAuth() {
             // Kod z linku polecającego (cookie 30 dni) przypinamy do konta tylko przy rejestracji.
             const cookie = ctx?.request?.headers.get("cookie") ?? ctx?.headers?.get("cookie");
             const ambassadorId = await findAmbassadorByCode(normalizeCode(readCookie(cookie, REFERRAL_COOKIE)));
+            const ip = (ctx?.request?.headers ?? ctx?.headers)?.get("cf-connecting-ip") ?? null;
             return {
               data: {
                 ...user,
@@ -106,6 +110,7 @@ function createAuth() {
                 level: body.level,
                 levelDeclaredAt: new Date(),
                 ...(ambassadorId ? { referredByUserId: ambassadorId, referredAt: new Date() } : {}),
+                ...(ip ? { signupIp: ip, signupIpAt: new Date() } : {}),
               },
             };
           },

@@ -1,10 +1,10 @@
 import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { PRODUCTS, isProductKey, priceId } from "@/lib/products";
-import { getContinuationBase } from "@/lib/purchases";
 import { getPodcastNumber } from "@/lib/podcastNumber";
 import { getSellablePodcast, packageAvailability } from "@/lib/sale";
 import { DEFAULT_LOCALE, getT, pick } from "@/lib/sanity";
+import { creditForCheckout } from "@/lib/referrals";
 import { getOrCreateCustomer, stripe } from "@/lib/stripe";
 
 const back = (request: Request, path: string) => Response.redirect(new URL(path, request.url), 303);
@@ -37,21 +37,19 @@ export async function POST(request: Request) {
       .first();
     if (owned) return back(request, "/konto");
   }
-  // Pakiet i Kontynuacja: tylko gdy na poziomie kursanta jest dość podcastów do wyboru (lib/sale.ts).
+  // Pakiety: tylko gdy na poziomie kursanta jest dość podcastów do wyboru (lib/sale.ts).
   if (cfg.picks > 0 && !(await packageAvailability(session.user.id, cfg.picks)).ok) return back(request, retry);
-  // Kontynuacja tylko w 30 dni po zakupie „Podcast + lekcja” i raz na taki zakup.
-  const base = cfg.needsBase ? await getContinuationBase(session.user.id) : null;
-  if (cfg.needsBase && !base) return back(request, "/podcasty?error=purchase.errNoContinuation");
 
   const t = await getT(DEFAULT_LOCALE, { preview: false });
+  const credit = await creditForCheckout(session.user.id, form.get("credit"));
   const customer = await getOrCreateCustomer(session.user);
   const origin = new URL(request.url).origin;
   const metadata = {
     user_id: session.user.id,
     product,
     podcast_id: cfg.needsPodcast ? podcastId : null,
-    base_purchase_id: base ? String(base.id) : null,
     digital_consent_at: String(Math.floor(Date.now() / 1000)),
+    ...credit?.metadata,
   };
 
   const checkout = await stripe<{ url: string }>("POST", "/checkout/sessions", {
@@ -60,6 +58,8 @@ export async function POST(request: Request) {
     client_reference_id: session.user.id,
     line_items: [{ price: priceId(product), quantity: 1 }],
     locale: "pl",
+    // Kod 100 zł za polecenie wybrany na stronie (sprawdzony po stronie serwera). Sesja przyjmuje jeden rabat.
+    ...(credit ? { discounts: credit.discounts } : {}),
     // Metody płatności (BLIK, Przelewy24, karty, Apple Pay, Google Pay, Klarna) z ustawień konta Stripe.
     metadata,
     // Opis płatności w Stripe z numerem podcastu (wyszukiwanie przy reklamacji).

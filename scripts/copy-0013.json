@@ -1,0 +1,78 @@
+{
+  "_note": "Etap 7–9, część 0 (1.12.2026): lekcja 50', bez Kontynuacji, polecenia 300 zł → 100 zł. Klucze jak w kodzie (copyFields.ts); wgrane przez Sanity MCP.",
+  "copy": {
+    "copyAccount": {
+      "account.lessons": "Zostało {left} z {total} lekcji (każda 50 min).",
+      "account.refer": "Poleć Jagadam znajomym i dostań 100 zł na kolejne zakupy"
+    },
+    "copyAdmin": {
+      "admin.gift.lessonsHint": "Jedna lekcja = jedno spotkanie 50 min. Liczba ujemna koryguje saldo w dół.",
+      "admin.offer.lessons": "Lekcje (50')",
+      "admin.product.lesson_package": "Pakiet 4 lekcji",
+      "admin.product.lesson_package8": "Pakiet 8 lekcji",
+      "admin.schedule.errDate": "Podaj poprawny termin.",
+      "admin.referrals.intro": "Ambasador → polecona osoba → ile zapłaciła w 30 dniach od rejestracji → kod 100 zł → status. Kod wydaje system po upływie 30 dni, jeśli polecona osoba zapłaciła co najmniej {threshold} (po zwrotach). Przed wydaniem sprawdź sygnały polecenia samego siebie; w razie wątpliwości wstrzymaj kod.",
+      "admin.referrals.colSpent": "Zapłacone w 30 dniach",
+      "admin.referrals.colSignals": "Sygnały",
+      "admin.referrals.signal.card": "ta sama karta",
+      "admin.referrals.signal.ip": "ten sam IP przy rejestracji",
+      "admin.referrals.signal.name": "podobne imię lub nazwisko",
+      "admin.referrals.windowUntil": "okno do {date}",
+      "admin.referrals.validUntil": "ważny do {date}",
+      "admin.referrals.hold": "Wstrzymaj kod",
+      "admin.referrals.release": "Zdejmij wstrzymanie",
+      "admin.referrals.held": "Wydanie kodu wstrzymane.",
+      "admin.referrals.released": "Wstrzymanie zdjęte: o kodzie zdecyduje system po 30 dniach od rejestracji.",
+      "admin.referrals.status.waiting": "okno 30 dni trwa do {date}",
+      "admin.referrals.status.held": "wstrzymany",
+      "admin.referrals.status.issuing": "w trakcie wydawania",
+      "admin.referrals.status.active": "kod wydany",
+      "admin.referrals.status.none": "bez kodu (poniżej progu)"
+    },
+    "copyLead": {
+      "lead.countsHint": "Orientacyjnie: od 99 zł za podcast, od 199 zł za podcast z lekcją (50 min). Ostateczną cenę podam w ofercie."
+    },
+    "copyOffer": {
+      "offer.item.lessons": "Lekcje 1:1 z lektorem (każda 50 min): {n}"
+    },
+    "copyRefer": {
+      "refer.intro": "Poleć znajomego. Gdy wyda u nas 300 zł, dostajesz 100 zł na kolejne zakupy. Wyślij ten link znajomej osobie: liczy się to, co zapłaci w ciągu 30 dni od założenia konta przez link.",
+      "refer.rules": "Kod na 100 zł wyślemy Ci e-mailem po 30 dniach od rejestracji poleconej osoby. Kod jest jednorazowy, działa tylko na Twoim koncie i jest ważny 3 miesiące. Jedna polecona osoba to jeden kod; liczba poleceń jest nieograniczona. Nagroda przysługuje tylko za polecenie innej osoby: polecenie samego siebie (np. drugie konto) unieważnia kod.",
+      "refer.rewardsTitle": "Twoje kody na 100 zł",
+      "refer.noRewards": "Nie masz jeszcze kodów.",
+      "refer.status.active": "do wykorzystania",
+      "refer.howToUse": "Kod wykorzystasz przy zakupie: przed płatnością zaznacz „Użyj kodu za polecenie”."
+    },
+    "copyCommon": {
+      "purchase.useCredit": "Użyj kodu za polecenie {code}: −{amount} (ważny do {date})"
+    }
+  },
+  "email": {
+    "emailTemplate-referral-credit": {
+      "key": "referral.credit",
+      "subject": "Masz 100 zł na zakupy w Jagadam – dziękuję za polecenie!",
+      "body": "Cześć {name},\n\ndzięki Twojemu poleceniu {referee} uczy się z Jagadam. Dziękuję!\n\nTwój kod na {amount}:\n\n{code}\n\nKod jest jednorazowy, działa tylko na Twoim koncie i jest ważny do {expires}. Przy zakupie zaznacz „Użyj kodu za polecenie”. Twoje kody widzisz też w zakładce „Poleć”:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-admin-needsReview": {
+      "body": "Zakup został opłacony, ale system niczego nie nadał (np. druga płatność za tę samą ofertę albo oferta anulowana przed płatnością).\n\nKto: {name} ({email})\nProdukt: {product}\nKwota: {amount}\nSesja Stripe: {session}\n\nDecyzja (zwrot w Stripe albo ręczne nadanie w panelu):\n{url}"
+    }
+  },
+  "product": {
+    "product-podcast_lesson": {
+      "name": "Podcast + lekcja",
+      "description": "Wybrany podcast z ćwiczeniami i lekcja 1:1 z lektorem (50 minut). Dobry początek: lekcja próbna za pełną cenę. Potem kupujesz lekcje na sztuki albo tańszy pakiet."
+    },
+    "product-lesson_package": {
+      "name": "Pakiet 4 lekcji",
+      "description": "4 × podcast + lekcja: 4 lekcje 1:1 z lektorem (każda 50 minut) i 4 podcasty z biblioteki, które wybierasz przy zakupie."
+    },
+    "product-lesson_package8": {
+      "key": "lesson_package8",
+      "name": "Pakiet 8 lekcji",
+      "description": "8 × podcast + lekcja: 8 lekcji 1:1 z lektorem (każda 50 minut) i 8 podcastów z biblioteki, które wybierasz przy zakupie. Najniższa cena za lekcję."
+    },
+    "product-custom_offer": {
+      "description": "Podcasty nagrane pod Twój cel i branżę, z ćwiczeniami, oraz lekcje 1:1 z lektorem (każda lekcja: 50 minut). Od 99 zł za podcast, od 199 zł za podcast z lekcją albo oferta indywidualna."
+    }
+  }
+}

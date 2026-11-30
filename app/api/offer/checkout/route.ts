@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { getOfferByToken, isOfferToken, OFFER_PRODUCT } from "@/lib/offers";
 import { getProduct, DEFAULT_LOCALE, getT, pick } from "@/lib/sanity";
+import { creditForCheckout } from "@/lib/referrals";
 import { getOrCreateCustomer, stripe } from "@/lib/stripe";
 
 const back = (request: Request, path: string) => Response.redirect(new URL(path, request.url), 303);
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
   if (!offer) return back(request, "/");
 
   const [t, product] = await Promise.all([getT(DEFAULT_LOCALE, { preview: false }), getProduct(OFFER_PRODUCT)]);
+  const credit = await creditForCheckout(session.user.id, form.get("credit"));
   const customer = await getOrCreateCustomer(session.user);
   const origin = new URL(request.url).origin;
   const metadata = {
@@ -38,6 +40,7 @@ export async function POST(request: Request) {
     product: OFFER_PRODUCT,
     offer_id: String(offer.id),
     digital_consent_at: String(Math.floor(Date.now() / 1000)),
+    ...credit?.metadata,
   };
 
   const checkout = await stripe<{ url: string }>("POST", "/checkout/sessions", {
@@ -55,6 +58,8 @@ export async function POST(request: Request) {
       },
     ],
     locale: "pl",
+    // Kod 100 zł za polecenie wybrany na stronie (sprawdzony po stronie serwera). Sesja przyjmuje jeden rabat.
+    ...(credit ? { discounts: credit.discounts } : {}),
     metadata,
     payment_intent_data: { metadata },
     custom_text: { submit: { message: t("purchase.checkoutNote") } },

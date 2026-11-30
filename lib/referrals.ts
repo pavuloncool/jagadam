@@ -1,22 +1,44 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { expiresSql } from "@/lib/validity";
 import { sendTemplateEmail } from "@/lib/email";
+import { formatDate } from "@/lib/format";
+import { formatPLN, getOrCreateCustomer, stripe } from "@/lib/stripe";
 
 /**
- * Polecenia (CLAUDE.md, rozdz. 7).
+ * Polecenia (CLAUDE.md, rozdz. 7): „Poleć znajomego. Gdy wyda u nas 300 zł, dostajesz 100 zł na kolejne zakupy.”
  * - Każde konto ma kod polecający (np. JULIA100); link to `<origin>/?kod=JULIA100`.
- * - Wejście z linku zapisuje kod w cookie na 30 dni; rejestracja przypina go do konta.
- * - Nagrodę (jednorazowy kod na lekcję, np. FREE-JULIA-7K2Q) nadaje webhook w tym samym batchu co zakup.
+ * - Wejście z linku zapisuje kod w cookie na 30 dni; rejestracja przypina go do konta (referredAt).
+ * - Po 30 dniach od referredAt cron sumuje, ile polecony faktycznie zapłacił w tym oknie (po zwrotach).
+ *   ≥ REFERRAL_SPEND_THRESHOLD → ambasador dostaje kod promocyjny Stripe na REFERRAL_CREDIT
+ *   (jednorazowy, tylko dla jego klienta Stripe, ważny 3 miesiące). Do tej pory mija termin odstąpienia
+ *   i rozliczają się zwroty, więc kodu nie trzeba cofać.
+ * - Admin może wstrzymać wydanie kodu (status held) przy podejrzeniu polecenia samego siebie.
  */
 
 export const REFERRAL_COOKIE = "jagadam_ref";
 export const REFERRAL_COOKIE_DAYS = 30;
-/** Okno od rejestracji poleconej osoby, w którym zakup daje nagrodę. */
+/** Okno od rejestracji poleconej osoby, w którym liczą się jej wydatki. */
 export const REFERRAL_WINDOW_DAYS = 30;
-/** Okno od zakupu, w którym zwrot unieważnia niewykorzystany kod. */
-export const REFERRAL_REFUND_DAYS = 30;
-/** Produkty, których zakup daje nagrodę niezależnie od kwoty (po typie, nie po kwocie). */
-export const REFERRAL_PRODUCTS = ["lesson_package", "package_continuation"] as const;
+/** Ważność kodu (miesiące). */
+export const CREDIT_VALID_MONTHS = 3;
+/** Jak długo trzymamy IP z rejestracji (tylko do sprawdzania polecenia samego siebie). */
+export const SIGNUP_IP_DAYS = 60;
+
+const grosze = (name: "REFERRAL_SPEND_THRESHOLD" | "REFERRAL_CREDIT") => {
+  const n = Number(env[name]);
+  if (!Number.isInteger(n) || n <= 0) throw new Error(`Brak ${name} w konfiguracji`);
+  return n;
+};
+export const spendThreshold = () => grosze("REFERRAL_SPEND_THRESHOLD");
+export const creditAmount = () => grosze("REFERRAL_CREDIT");
+
+/**
+ * SQL: suma zapłacona przez poleconego `?` w 30 dniach od referredAt (grosze, po zwrotach częściowych;
+ * zakupy w pełni zwrócone mają status refunded i się nie liczą). Wszystkie produkty, także oferty indywidualne.
+ */
+export const REFEREE_SPENT_SQL = `(SELECT COALESCE(SUM(p.amount_pln - p.refunded_amount), 0) FROM purchases p
+  JOIN users r ON r.id = p.user_id
+  WHERE p.user_id = ? AND p.status = 'paid'
+    AND p.created_at >= unixepoch(r.referredAt) AND p.created_at < unixepoch(r.referredAt) + ${REFERRAL_WINDOW_DAYS * 86400})`;
 
 // Bez znaków mylących się na oko (0/O, 1/I/L).
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -88,97 +110,218 @@ export function readCookie(header: string | null | undefined, name: string) {
   return null;
 }
 
-/** Kod nagrody, np. FREE-JULIA-7K2Q (część imienia z kodu polecającego ambasadora). */
-export function rewardCode(ambassadorReferralCode: string | null) {
+/** Kod nagrody, np. JULIA-7K2Q (część imienia z kodu polecającego ambasadora). */
+export function creditCode(ambassadorReferralCode: string | null) {
   const part = ambassadorReferralCode?.match(/^[A-Z]+/)?.[0] ?? "JAGADAM";
-  return `FREE-${part}-${randomChars(4)}`;
+  return `${part}-${randomChars(4)}`;
 }
 
-export function referralThreshold() {
-  const n = Number(env.REFERRAL_PODCAST_THRESHOLD);
-  if (!Number.isInteger(n) || n <= 0) throw new Error("Brak REFERRAL_PODCAST_THRESHOLD w konfiguracji");
-  return n;
-}
+// --- Wydawanie kodów (cron) ----------------------------------------------------------
 
-// --- Realizacja kodu nagrody --------------------------------------------------------
-
-export type RedeemResult = "done" | "unknown" | "used" | "expired" | "revoked";
+type Due = { referee_id: string; ambassador_id: string; amb_code: string | null; spent: number };
 
 /**
- * Ambasador realizuje kod: +1 lekcja. Jeden batch: saldo rośnie tylko, jeśli UPDATE oznaczył
- * kod jako wykorzystany (niewykorzystany, nieunieważniony, w terminie), więc podwójne
- * kliknięcie nie doda dwóch lekcji.
+ * Codziennie: polecone osoby, którym minęło 30 dni od referredAt, a nie mają decyzji (albo kod utknął
+ * w „issuing”). Mniej niż próg → „none”. Próg → kod w Stripe i e-mail do ambasadora.
+ * Wstrzymane przez admina (held) czekają na jego decyzję.
  */
-export async function redeemReward(userId: string, rawCode: string): Promise<RedeemResult> {
-  const code = normalizeCode(rawCode);
-  if (!code) return "unknown";
-  const [update] = await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE referral_rewards SET redeemed_at = unixepoch()
-       WHERE code = ? AND ambassador_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND expires_at > unixepoch()`,
-    ).bind(code, userId),
-    env.DB.prepare(
-      `INSERT INTO lesson_balance (user_id, lessons_total) SELECT ?, 1 WHERE changes() = 1
-       ON CONFLICT(user_id) DO UPDATE SET lessons_total = lessons_total + 1, updated_at = unixepoch()`,
-    ).bind(userId),
-    env.DB.prepare(
-      `INSERT INTO lesson_ledger (user_id, kind, delta_total, reward_id)
-       SELECT ?, 'referral', 1, id FROM referral_rewards WHERE code = ? AND changes() = 1`,
-    ).bind(userId, code),
-    // Lekcja z nagrody ważna jak lekcje z zakupu (lib/validity.ts), liczone od wykorzystania kodu.
-    env.DB.prepare(
-      `INSERT INTO lesson_grants (user_id, source, qty, expires_at, reward_id)
-       SELECT ?, 'referral', 1, ${expiresSql()}, id FROM referral_rewards WHERE code = ? AND changes() = 1`,
-    ).bind(userId, code),
-  ]);
-  if (update.meta.changes === 1) {
-    waitUntil(notifyRedeemed(userId, code).catch((e) => console.error("[referral] admin e-mail", e)));
-    return "done";
+export async function issueReferralCredits(now = Math.floor(Date.now() / 1000)) {
+  const { results } = await env.DB.prepare(
+    `SELECT u.id AS referee_id, u.referredByUserId AS ambassador_id, a.referralCode AS amb_code,
+            ${REFEREE_SPENT_SQL.replace("p.user_id = ?", "p.user_id = u.id")} AS spent
+     FROM users u JOIN users a ON a.id = u.referredByUserId
+     LEFT JOIN referral_credits c ON c.referee_id = u.id
+     WHERE u.referredAt IS NOT NULL AND unixepoch(u.referredAt) + ? <= ?
+       AND (c.id IS NULL OR c.status = 'issuing')
+     LIMIT 50`,
+  )
+    .bind(REFERRAL_WINDOW_DAYS * 86400, now)
+    .all<Due>();
+  const threshold = spendThreshold();
+  let issued = 0;
+  let none = 0;
+  for (const r of results) {
+    if (r.spent < threshold) {
+      await env.DB.prepare(
+        `INSERT INTO referral_credits (ambassador_id, referee_id, status, spent, decided_at)
+         VALUES (?, ?, 'none', ?, unixepoch()) ON CONFLICT(referee_id) DO NOTHING`,
+      )
+        .bind(r.ambassador_id, r.referee_id, r.spent)
+        .run();
+      none++;
+      continue;
+    }
+    try {
+      if (await issueCredit(r)) issued++;
+    } catch (e) {
+      console.error("[referral] kod nie wydany", r.referee_id, e);
+    }
   }
-
-  const row = await env.DB.prepare(
-    "SELECT redeemed_at, revoked_at, expires_at FROM referral_rewards WHERE code = ? AND ambassador_id = ?",
-  )
-    .bind(code, userId)
-    .first<{ redeemed_at: number | null; revoked_at: number | null; expires_at: number }>();
-  if (!row) return "unknown";
-  if (row.redeemed_at) return "used";
-  if (row.revoked_at) return "revoked";
-  return "expired";
+  return { checked: results.length, issued, none };
 }
 
-/** Admin dostaje znać, że ambasador wykorzystał kod i ma lekcję do umówienia. */
-async function notifyRedeemed(userId: string, code: string) {
-  const row = await env.DB.prepare(
-    `SELECT a.name, a.email, u.name AS referee, b.lessons_total - b.lessons_used AS left_n
-     FROM referral_rewards r JOIN users a ON a.id = r.ambassador_id JOIN users u ON u.id = r.referee_id
-     LEFT JOIN lesson_balance b ON b.user_id = a.id
-     WHERE r.code = ?`,
+/** Rezerwacja wiersza („issuing”), kupon i kod w Stripe (Idempotency-Key = id wiersza), potem „issued” i e-mail. */
+async function issueCredit(r: Due) {
+  await env.DB.prepare(
+    `INSERT INTO referral_credits (ambassador_id, referee_id, status, spent, amount, code)
+     VALUES (?, ?, 'issuing', ?, ?, ?) ON CONFLICT(referee_id) DO NOTHING`,
   )
-    .bind(code)
-    .first<{ name: string; email: string; referee: string; left_n: number | null }>();
-  if (!row) return;
-  await sendTemplateEmail(
-    "admin.rewardRedeemed",
-    env.CONTACT_EMAIL,
+    .bind(r.ambassador_id, r.referee_id, r.spent, creditAmount(), creditCode(r.amb_code))
+    .run();
+  const row = await env.DB.prepare(
+    "SELECT id, code, amount, status FROM referral_credits WHERE referee_id = ?",
+  )
+    .bind(r.referee_id)
+    .first<{ id: number; code: string; amount: number; status: string }>();
+  if (!row || row.status !== "issuing") return false;
+
+  const amb = await env.DB.prepare("SELECT id, name, email FROM users WHERE id = ?")
+    .bind(r.ambassador_id)
+    .first<{ id: string; name: string; email: string }>();
+  if (!amb) return false;
+  const customer = await getOrCreateCustomer(amb);
+  const expiresAt = Math.floor(addMonths(new Date(), CREDIT_VALID_MONTHS).getTime() / 1000);
+  const coupon = await stripe<{ id: string }>(
+    "POST",
+    "/coupons",
     {
-      name: row.name,
-      email: row.email,
-      code,
-      referee: row.referee,
-      left: row.left_n ?? 0,
-      url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${userId}`,
+      amount_off: row.amount,
+      currency: "pln",
+      duration: "once",
+      max_redemptions: 1,
+      name: `Polecenie ${row.code}`,
+      metadata: { app: "jagadam", referral_credit_id: String(row.id) },
     },
-    undefined,
-    row.email,
+    `referral-coupon-${row.id}`,
   );
+  const promo = await stripe<{ id: string; expires_at: number }>(
+    "POST",
+    "/promotion_codes",
+    {
+      // API Stripe od 2025-09 (clover): kupon w `promotion`, nie w `coupon`.
+      promotion: { type: "coupon", coupon: coupon.id },
+      code: row.code,
+      customer,
+      max_redemptions: 1,
+      expires_at: expiresAt,
+      metadata: { app: "jagadam", referral_credit_id: String(row.id) },
+    },
+    `referral-promo-${row.id}`,
+  );
+  const upd = await env.DB.prepare(
+    `UPDATE referral_credits SET status = 'issued', stripe_coupon_id = ?, stripe_promotion_code_id = ?, expires_at = ?,
+       decided_at = unixepoch() WHERE id = ? AND status = 'issuing'`,
+  )
+    .bind(coupon.id, promo.id, promo.expires_at ?? expiresAt, row.id)
+    .run();
+  if (upd.meta.changes === 1) {
+    waitUntil(sendCreditEmail(row.id).catch((e) => console.error("[referral] e-mail", e)));
+  }
+  return upd.meta.changes === 1;
 }
 
-export type RewardStatus = "active" | "redeemed" | "revoked" | "expired";
+function addMonths(d: Date, months: number) {
+  const x = new Date(d);
+  x.setMonth(x.getMonth() + months);
+  return x;
+}
 
-export function rewardStatus(r: { redeemed_at: number | null; revoked_at: number | null; expires_at: number }): RewardStatus {
-  if (r.redeemed_at) return "redeemed";
-  if (r.revoked_at) return "revoked";
-  if (r.expires_at <= Date.now() / 1000) return "expired";
-  return "active";
+async function sendCreditEmail(creditId: number) {
+  const row = await env.DB.prepare(
+    `SELECT c.code, c.amount, c.expires_at, a.name, a.email, u.name AS referee
+     FROM referral_credits c JOIN users a ON a.id = c.ambassador_id JOIN users u ON u.id = c.referee_id
+     WHERE c.id = ?`,
+  )
+    .bind(creditId)
+    .first<{ code: string; amount: number; expires_at: number; name: string; email: string; referee: string }>();
+  if (!row) return;
+  await sendTemplateEmail("referral.credit", row.email, {
+    name: row.name,
+    referee: row.referee,
+    code: row.code,
+    amount: formatPLN(row.amount),
+    expires: formatDate(row.expires_at),
+    url: `${env.BETTER_AUTH_URL}/konto/polec`,
+  });
+}
+
+// --- Użycie kodu przy zakupie ------------------------------------------------------------
+
+export type UsableCredit = { id: number; code: string; amount: number; expires_at: number; promotionCodeId: string };
+
+/** Ważne, niewykorzystane kody ambasadora (najpierw najwcześniej wygasające). */
+export async function usableCredits(userId: string): Promise<UsableCredit[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT id, code, amount, expires_at, stripe_promotion_code_id AS promotionCodeId FROM referral_credits
+     WHERE ambassador_id = ? AND status = 'issued' AND redeemed_at IS NULL AND expires_at > unixepoch()
+     ORDER BY expires_at`,
+  )
+    .bind(userId)
+    .all<UsableCredit>();
+  return results;
+}
+
+/**
+ * Kod wybrany na stronie zakupu (pole `credit` = id). Serwer sprawdza, że kod należy do kursanta,
+ * jest wydany, ważny i niewykorzystany. Zwraca parametry sesji Checkout (discounts + metadane) albo nic.
+ */
+export async function creditForCheckout(userId: string, raw: FormDataEntryValue | null) {
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const credit = (await usableCredits(userId)).find((c) => c.id === id);
+  if (!credit) return null;
+  return {
+    discounts: [{ promotion_code: credit.promotionCodeId }],
+    metadata: { referral_credit_id: String(credit.id) },
+  };
+}
+
+/** Zapis wykorzystania kodu (w batchu realizacji zakupu). Kod jednorazowy pilnuje też Stripe (max_redemptions). */
+export function redeemCreditStmt(creditId: number, userId: string, purchaseIdSql: string, sessionId: string) {
+  return env.DB.prepare(
+    `UPDATE referral_credits SET redeemed_at = unixepoch(), redeemed_purchase_id = ${purchaseIdSql}
+     WHERE id = ? AND ambassador_id = ? AND redeemed_at IS NULL`,
+  ).bind(sessionId, creditId, userId);
+}
+
+// --- Panel admina -------------------------------------------------------------------------
+
+/** Wstrzymanie wydania kodu (przed decyzją). Zwolnienie usuwa wstrzymanie: cron zdecyduje przy następnym przebiegu. */
+export async function holdCredit(refereeId: string) {
+  await env.DB.prepare(
+    `INSERT INTO referral_credits (ambassador_id, referee_id, status)
+     SELECT referredByUserId, id, 'held' FROM users WHERE id = ? AND referredByUserId IS NOT NULL
+     ON CONFLICT(referee_id) DO NOTHING`,
+  )
+    .bind(refereeId)
+    .run();
+}
+
+export async function releaseCredit(refereeId: string) {
+  await env.DB.prepare("DELETE FROM referral_credits WHERE referee_id = ? AND status = 'held'").bind(refereeId).run();
+}
+
+export type CreditStatus = "waiting" | "held" | "issuing" | "active" | "redeemed" | "expired" | "none";
+
+export function creditStatus(
+  c: { status: string | null; redeemed_at: number | null; expires_at: number | null },
+  now = Date.now() / 1000,
+): CreditStatus {
+  if (!c.status) return "waiting";
+  if (c.status === "issued") {
+    if (c.redeemed_at) return "redeemed";
+    return (c.expires_at ?? 0) > now ? "active" : "expired";
+  }
+  return c.status as CreditStatus;
+}
+
+/** Retencja: IP z rejestracji kasujemy po 60 dniach. */
+export async function purgeSignupIps() {
+  const res = await env.DB.prepare(
+    `UPDATE users SET signupIp = NULL, signupIpAt = NULL
+     WHERE signupIp IS NOT NULL AND unixepoch(signupIpAt) < unixepoch() - ?`,
+  )
+    .bind(SIGNUP_IP_DAYS * 86400)
+    .run();
+  return res.meta.changes;
 }

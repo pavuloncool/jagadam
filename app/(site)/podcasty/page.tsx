@@ -1,10 +1,9 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { getCatalog } from "@/lib/catalog";
-import { formatDate } from "@/lib/format";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
-import { getContinuationBase, picksLeft } from "@/lib/purchases";
-import { PRODUCTS } from "@/lib/products";
+import { picksLeft } from "@/lib/purchases";
+import { PACKAGES, PRODUCTS } from "@/lib/products";
 import { getOnSaleIds, isSellable, packageAvailability, type PackageAvailability } from "@/lib/sale";
 import PackageUnavailable from "../_components/PackageUnavailable";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
@@ -28,28 +27,23 @@ export default async function CatalogPage({
 
   const owned = new Set<string>();
   let picks = 0;
-  let base: Awaited<ReturnType<typeof getContinuationBase>> = null;
-  let avail: PackageAvailability = { ok: true };
+  const avail: Record<string, PackageAvailability> = {};
   if (session) {
-    const [ents, p, b] = await Promise.all([
+    const [ents, p] = await Promise.all([
       env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?")
         .bind(session.user.id)
         .all<{ podcast_id: string }>(),
       picksLeft(session.user.id),
-      getContinuationBase(session.user.id),
     ]);
     ents.results.forEach((r) => owned.add(r.podcast_id));
     picks = p;
-    base = b;
-    avail = await packageAvailability(session.user.id, (b ? PRODUCTS.package_continuation : PRODUCTS.lesson_package).picks);
+    for (const k of PACKAGES) avail[k] = await packageAvailability(session.user.id, PRODUCTS[k].picks);
   }
   // Posiadane podcasty (bez demo, także na zamówienie) tylko do słuchania; sprzedaż osobno w „Dokup”.
   const yours = podcasts.filter((p) => owned.has(p._id) && !p.isDemo);
   // W sprzedaży tylko podcasty wystawione przez admina (lib/sale.ts).
   const forSale = podcasts.filter((p) => isSellable(p, onSale) && !owned.has(p._id));
-  const hasStuff = yours.length > 0 || picks > 0 || !!base;
-  const pkg = catalog.lesson_package;
-  const cont = catalog.package_continuation;
+  const hasStuff = yours.length > 0 || picks > 0;
 
   return (
     <main>
@@ -90,32 +84,23 @@ export default async function CatalogPage({
           </>
         )}
 
-        {base ? (
-          <article className="card">
-            <h2>{cont.name}</h2>
-            <p>{cont.description}</p>
-            <p className="muted">{t("catalog.continuationUntil", { date: formatDate(base.expiresAt) })}</p>
-            {avail.ok ? (
-              <Link className="button" href="/zakup/package_continuation">
-                {t("catalog.continuationCta", { price: cont.price })}
-              </Link>
-            ) : (
-              <PackageUnavailable avail={avail} t={t} />
-            )}
-          </article>
-        ) : (
-          <article className="card">
-            <h2>{pkg.name}</h2>
-            <p>{pkg.description}</p>
-            {avail.ok ? (
-              <Link className="button" href="/zakup/lesson_package">
-                {t("catalog.packageCta", { price: pkg.price })}
-              </Link>
-            ) : (
-              <PackageUnavailable avail={avail} t={t} />
-            )}
-          </article>
-        )}
+        {PACKAGES.map((k) => {
+          const pkg = catalog[k];
+          const av = avail[k] ?? { ok: true };
+          return (
+            <article key={k} className="card">
+              <h2>{pkg.name}</h2>
+              <p>{pkg.description}</p>
+              {av.ok ? (
+                <Link className="button" href={`/zakup/${k}`}>
+                  {t("catalog.packageCta", { price: pkg.price })}
+                </Link>
+              ) : (
+                <PackageUnavailable avail={av} t={t} />
+              )}
+            </article>
+          );
+        })}
 
         {picks > 0 && <p className="notice">{t("catalog.picksLeft", { n: picks })}</p>}
 

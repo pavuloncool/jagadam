@@ -1,14 +1,8 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { sendTemplateEmail } from "@/lib/email";
 import { getOffer, OFFER_PRODUCT, offerPodcastIds } from "@/lib/offers";
-import { CONTINUATION_DAYS, PRODUCTS, isProductKey } from "@/lib/products";
-import {
-  REFERRAL_PRODUCTS,
-  REFERRAL_REFUND_DAYS,
-  REFERRAL_WINDOW_DAYS,
-  referralThreshold,
-  rewardCode,
-} from "@/lib/referrals";
+import { PRODUCTS, isProductKey } from "@/lib/products";
+import { redeemCreditStmt } from "@/lib/referrals";
 import { DEFAULT_LOCALE, getPodcasts, getProduct, getT, pick } from "@/lib/sanity";
 import { formatDate } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
@@ -49,27 +43,6 @@ async function recordOnly(eventId: string, type: string): Promise<HandleResult> 
   return "ignored";
 }
 
-// --- Kontynuacja pakietu -------------------------------------------------------------
-
-export type ContinuationBase = { id: number; expiresAt: number };
-
-/**
- * Zakup „Podcast + lekcja”, na podstawie którego można dokupić Kontynuację:
- * najstarszy opłacony, z ostatnich 30 dni, bez opłaconej Kontynuacji.
- */
-export async function getContinuationBase(userId: string): Promise<ContinuationBase | null> {
-  const row = await env.DB.prepare(
-    `SELECT p.id, p.created_at FROM purchases p
-     WHERE p.user_id = ? AND p.product_type = 'podcast_lesson' AND p.status = 'paid'
-       AND p.created_at > unixepoch() - ?
-       AND NOT EXISTS (SELECT 1 FROM purchases c WHERE c.base_purchase_id = p.id AND c.status = 'paid')
-     ORDER BY p.created_at ASC LIMIT 1`,
-  )
-    .bind(userId, CONTINUATION_DAYS * 86400)
-    .first<{ id: number; created_at: number }>();
-  return row ? { id: row.id, expiresAt: row.created_at + CONTINUATION_DAYS * 86400 } : null;
-}
-
 // --- Realizacja zakupu ---------------------------------------------------------------
 
 type Grant = {
@@ -78,7 +51,6 @@ type Grant = {
   podcastIdCol: string | null;
   lessons: number;
   picks: number;
-  baseId: number | null;
   offerId: number | null;
   offerInactive?: boolean;
   /** Ważność lekcji i wyborów z tego zakupu (miesiące). */
@@ -95,7 +67,6 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
       podcastIdCol: null,
       lessons: offer.lessons,
       picks: 0,
-      baseId: null,
       offerId: offer.id,
       validityMonths: offer.validity_months || VALIDITY_MONTHS,
       offerInactive: offer.status === "cancelled" || offer.status === "refunded",
@@ -109,7 +80,6 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
     podcastIdCol: podcastId,
     lessons: cfg.lessons,
     picks: cfg.picks,
-    baseId: cfg.needsBase ? Number(s.metadata.base_purchase_id) || null : null,
     offerId: null,
     validityMonths: VALIDITY_MONTHS,
   };
@@ -118,7 +88,8 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
 export async function fulfillCheckout(eventId: string, type: string, s: CheckoutSession): Promise<HandleResult> {
   if (await seen(eventId)) return "duplicate";
   // BLIK/P24 mogą być asynchroniczne: wtedy nadajemy dopiero przy async_payment_succeeded.
-  if (s.payment_status !== "paid") return recordOnly(eventId, type);
+  // no_payment_required: kod polecający pokrył całą kwotę (zakup za 0 zł) – nadajemy jak przy „paid”.
+  if (s.payment_status !== "paid" && s.payment_status !== "no_payment_required") return recordOnly(eventId, type);
 
   const exists = await env.DB.prepare("SELECT 1 FROM purchases WHERE stripe_session_id = ?").bind(s.id).first();
   if (exists) return recordOnly(eventId, type);
@@ -141,17 +112,18 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     console.error("[stripe] sesja z nieznaną ofertą", s.id);
     return recordOnly(eventId, type);
   }
-  const { podcastIds, lessons, picks, baseId, offerId } = grant;
+  const { podcastIds, lessons, picks, offerId } = grant;
+  const creditId = Number(s.metadata.referral_credit_id) || null;
   const consentAt = Number(s.metadata.digital_consent_at) || null;
   const purchaseId = `(SELECT id FROM purchases WHERE stripe_session_id = ?)`;
 
   const insertPurchase = (status: "paid" | "needs_review", lessonsGranted: number) =>
     env.DB.prepare(
       `INSERT INTO purchases (user_id, stripe_session_id, stripe_payment_intent, product_type, amount_pln, status,
-                              podcast_id, lessons_granted, digital_consent_at, base_purchase_id, offer_id)
+                              podcast_id, lessons_granted, digital_consent_at, offer_id, referral_credit_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(userId, s.id, s.payment_intent, product, s.amount_total ?? 0, status,
-      grant.podcastIdCol, lessonsGranted, consentAt, baseId, offerId);
+      grant.podcastIdCol, lessonsGranted, consentAt, offerId, creditId);
 
   const review = async () => {
     await env.DB.batch([recordEvent(eventId, type), insertPurchase("needs_review", 0)]);
@@ -206,21 +178,19 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     );
   }
 
-  // Nagroda za polecenie: ten sam batch co zakup, więc powstaje tylko razem z nim.
-  const rewardIdx = await addReferralReward(stmts, userId, product, s.id);
+  // Kod 100 zł za polecenie użyty przy tym zakupie: oznaczamy jako wykorzystany.
+  if (creditId) stmts.push(redeemCreditStmt(creditId, userId, purchaseId, s.id));
 
-  let results: D1Result[];
   try {
-    results = await env.DB.batch(stmts);
+    await env.DB.batch(stmts);
   } catch (e) {
     // Wyścig dwóch eventów tej samej sesji: drugi batch odbija się od UNIQUE i nic nie zmienia.
     if (await seen(eventId)) return "duplicate";
     const raced = await env.DB.prepare("SELECT 1 FROM purchases WHERE stripe_session_id = ?").bind(s.id).first();
     if (raced) return recordOnly(eventId, type);
-    // Druga opłacona Kontynuacja na ten sam zakup (np. dwie równoległe sesje Checkout):
+    // Druga płatność za jedną ofertę (np. dwie równoległe sesje Checkout):
     // zapisujemy płatność do ręcznej decyzji, niczego nie nadajemy.
-    // To samo dla drugiej płatności za jedną ofertę.
-    if ((baseId && String(e).includes("base_purchase_id")) || (offerId && String(e).includes("offer_id"))) {
+    if (offerId && String(e).includes("offer_id")) {
       return review();
     }
     throw e;
@@ -230,61 +200,23 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
   waitUntil(
     notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons).catch((e) => console.error("[stripe] admin e-mail", e)),
   );
-  if (rewardIdx !== null && results[rewardIdx].meta.changes === 1) {
-    waitUntil(sendRewardEmail(userId).catch((e) => console.error("[referral] e-mail", e)));
+  // Odcisk karty: sygnał do oceny polecenia samego siebie (panel /admin/polecenia).
+  if (s.payment_intent) {
+    waitUntil(saveCardFingerprint(s.id, s.payment_intent).catch((e) => console.error("[stripe] fingerprint", e)));
   }
   return "processed";
 }
 
-/**
- * Dokłada do batcha wpis nagrody dla ambasadora, jeśli polecona osoba w 30 dni od rejestracji
- * kupiła pakiet albo Kontynuację (po typie produktu) albo podcasty za łącznie ≥ progu.
- * Warunki sprawdza sam SQL w chwili zapisu (po wstawieniu bieżącego zakupu, więc liczy się też on).
- * UNIQUE(referee_id) + DO NOTHING: jedna polecona osoba daje najwyżej jedną nagrodę.
- * Zwraca indeks instrukcji w batchu albo null, gdy konto nie jest polecone.
- */
-async function addReferralReward(stmts: D1PreparedStatement[], userId: string, product: string, sessionId: string) {
-  const ref = await env.DB.prepare(
-    `SELECT a.referralCode AS code FROM users u JOIN users a ON a.id = u.referredByUserId
-     WHERE u.id = ? AND u.referredAt IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM referral_rewards r WHERE r.referee_id = u.id)`,
-  )
-    .bind(userId)
-    .first<{ code: string | null }>();
-  if (!ref) return null;
-  const byProduct = (REFERRAL_PRODUCTS as readonly string[]).includes(product) ? 1 : 0;
-  stmts.push(
-    env.DB.prepare(
-      `INSERT INTO referral_rewards (ambassador_id, referee_id, code, purchase_id, expires_at)
-       SELECT u.referredByUserId, u.id, ?, (SELECT id FROM purchases WHERE stripe_session_id = ?), unixepoch('now', '+3 months')
-       FROM users u
-       WHERE u.id = ? AND u.referredByUserId IS NOT NULL AND u.referredAt IS NOT NULL
-         AND unixepoch() <= unixepoch(u.referredAt) + ?
-         AND (? = 1 OR (SELECT COALESCE(SUM(p.amount_pln), 0) FROM purchases p
-                        WHERE p.user_id = u.id AND p.product_type = 'podcast' AND p.status = 'paid'
-                          AND p.created_at >= unixepoch(u.referredAt)) >= ?)
-       ON CONFLICT(referee_id) DO NOTHING`,
-    ).bind(rewardCode(ref.code), sessionId, userId, REFERRAL_WINDOW_DAYS * 86400, byProduct, referralThreshold()),
+/** payment_method.card.fingerprint z płatności (BLIK/P24 nie mają karty: pole zostaje puste). */
+async function saveCardFingerprint(sessionId: string, paymentIntent: string) {
+  const pi = await stripe<{ latest_charge: { payment_method_details?: { card?: { fingerprint?: string } } } | null }>(
+    "GET",
+    `/payment_intents/${paymentIntent}`,
+    { expand: ["latest_charge"] },
   );
-  return stmts.length - 1;
-}
-
-async function sendRewardEmail(refereeId: string) {
-  const row = await env.DB.prepare(
-    `SELECT r.code, r.expires_at, a.name, a.email, u.name AS referee
-     FROM referral_rewards r JOIN users a ON a.id = r.ambassador_id JOIN users u ON u.id = r.referee_id
-     WHERE r.referee_id = ?`,
-  )
-    .bind(refereeId)
-    .first<{ code: string; expires_at: number; name: string; email: string; referee: string }>();
-  if (!row) return;
-  await sendTemplateEmail("referral.reward", row.email, {
-    name: row.name,
-    referee: row.referee,
-    code: row.code,
-    expires: formatDate(row.expires_at),
-    url: `${env.BETTER_AUTH_URL}/konto/polec`,
-  });
+  const fp = pi.latest_charge?.payment_method_details?.card?.fingerprint;
+  if (!fp) return;
+  await env.DB.prepare("UPDATE purchases SET card_fingerprint = ? WHERE stripe_session_id = ?").bind(fp, sessionId).run();
 }
 
 async function getUser(userId: string) {
@@ -378,30 +310,8 @@ const findPurchase = (paymentIntent: string) =>
     .first<PurchaseRow>();
 
 /**
- * Zwrot w 30 dni od zakupu unieważnia niewykorzystany kod nagrody, który ten zakup dał
- * (przy progu za podcasty: także zwrot wcześniejszego podcastu, który się do progu liczył).
- */
-const revokeRewardStmt = (purchase: PurchaseRow) =>
-  env.DB.prepare(
-    `UPDATE referral_rewards SET revoked_at = unixepoch()
-     WHERE referee_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL
-       AND ? > unixepoch() - ?
-       AND (purchase_id = ?
-            OR (? = 'podcast' AND ? <= created_at
-                AND (SELECT product_type FROM purchases WHERE id = referral_rewards.purchase_id) = 'podcast'))`,
-  ).bind(
-    purchase.user_id,
-    purchase.created_at,
-    REFERRAL_REFUND_DAYS * 86400,
-    purchase.id,
-    purchase.product_type,
-    purchase.created_at,
-  );
-
-/**
  * Cofnięcie całego zakupu (pełny zwrot albo przegrany spór): dostęp z tego zakupu (w tym podcasty
- * wybrane z pakietu lub Kontynuacji), niewykorzystane wybory i nadane lekcje.
- * Status „refunded” zwalnia zakup bazowy, więc po zwrocie Kontynuacji można ją kupić ponownie.
+ * wybrane z pakietu), niewykorzystane wybory i nadane lekcje.
  */
 async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedStatement[]) {
   const stmts = [
@@ -414,7 +324,6 @@ async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedStatement[
       "UPDATE leads SET status = 'closed' WHERE id = (SELECT lead_id FROM offers WHERE purchase_id = ?)",
     ).bind(purchase.id),
     env.DB.prepare("UPDATE offers SET status = 'refunded' WHERE purchase_id = ?").bind(purchase.id),
-    revokeRewardStmt(purchase),
   ];
   if (purchase.lessons_granted > 0) {
     // Lekcji już odbytych nie da się „oddać”: saldo nie spada poniżej wykorzystanych.
@@ -518,7 +427,7 @@ async function notifyDispute(purchase: PurchaseRow, d: Dispute) {
 // --- Zwrot za niewykorzystane (panel admina) -----------------------------------------
 
 /** Produkty, przy których liczymy zwrot za niewykorzystane (oferty indywidualne: ręcznie w Stripe). */
-const UNUSED_REFUND_PRODUCTS = ["podcast_lesson", "lesson_package", "package_continuation"];
+const UNUSED_REFUND_PRODUCTS = ["podcast_lesson", "lesson_package", "lesson_package8"];
 
 export type UnusedQuote = {
   purchaseId: number;
@@ -608,7 +517,6 @@ export async function refundUnused(userId: string, purchaseId: number): Promise<
   await env.DB.batch([
     env.DB.prepare("UPDATE purchases SET refunded_amount = ? WHERE id = ? AND refunded_amount = 0").bind(quote.amount, purchaseId),
     env.DB.prepare("UPDATE podcast_picks SET picks_total = picks_used WHERE purchase_id = ?").bind(purchaseId),
-    revokeRewardStmt(purchase),
     ...(quote.lessons > 0 ? lessonRemoval(purchase, quote.lessons, grants) : []),
   ]);
   return "done";

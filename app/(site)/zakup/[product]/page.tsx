@@ -2,12 +2,12 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { getCatalog } from "@/lib/catalog";
 import { formatDate } from "@/lib/format";
-import { getContinuationBase } from "@/lib/purchases";
 import { PRODUCTS, isProductKey } from "@/lib/products";
 import { getPodcastNumber } from "@/lib/podcastNumber";
 import { env } from "cloudflare:workers";
 import { getSellablePodcast, packageAvailability } from "@/lib/sale";
 import { VALIDITY_MONTHS } from "@/lib/validity";
+import CreditOption from "../../_components/CreditOption";
 import PackageUnavailable from "../../_components/PackageUnavailable";
 import { getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
@@ -32,9 +32,6 @@ export default async function PurchasePage({
     cfg.needsPodcast && podcastId ? getSellablePodcast(podcastId) : Promise.resolve(null),
   ]);
   if (cfg.needsPodcast && !podcast) redirect("/podcasty?error=purchase.errNotForSale");
-  // Kontynuacja: tylko dla zalogowanego z zakupem „Podcast + lekcja” z ostatnich 30 dni.
-  const base = cfg.needsBase && session ? await getContinuationBase(session.user.id) : null;
-  if (cfg.needsBase && session && !base) redirect("/podcasty?error=purchase.errNoContinuation");
   // Podcast, który zalogowany kursant już ma: nie sprzedajemy go drugi raz (także z lekcją).
   if (session && podcast) {
     const owned = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
@@ -60,16 +57,6 @@ export default async function PurchasePage({
           </>
         )}
         <p>{item.description}</p>
-        {base && (
-          <p className="muted">
-            {t("purchase.continuationCalc", {
-              base: catalog.podcast_lesson.price,
-              price: item.price,
-              total: catalog.lesson_package.price,
-              date: formatDate(base.expiresAt),
-            })}
-          </p>
-        )}
         {(cfg.lessons > 0 || cfg.picks > 0) && (
           <p className="muted">
             {t("purchase.validity", { months: VALIDITY_MONTHS, date: formatDate(Math.floor(validUntil.getTime() / 1000)) })}
@@ -96,6 +83,7 @@ export default async function PurchasePage({
             <input type="checkbox" name="consent" required />
             <span>{t("purchase.consent")}</span>
           </label>
+          <CreditOption userId={session.user.id} t={t} />
           <button type="submit">{t("purchase.submit")}</button>
         </form>
       ) : (

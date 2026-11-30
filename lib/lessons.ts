@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { allocateGrants, freeByExpiry } from "@/lib/validity";
 
 /**
- * Umawianie lekcji bez kalendarza. Jedna lekcja = dwa spotkania (50' + 30').
+ * Umawianie lekcji. Jedna lekcja = jedno spotkanie 50 minut (meeting1_at; meeting2_at nieużywane od 1.12.2026).
  * Wiersz `lesson_requests`: prośba kursanta albo termin wpisany przez admina.
  * Saldo zużywa dopiero „odbyta” (jak wcześniej); umówione lekcje tylko blokują kolejne prośby.
  */
@@ -12,7 +12,6 @@ export type LessonRow = {
   message: string | null;
   status: "new" | "scheduled" | "done" | "cancelled";
   meeting1_at: string | null;
-  meeting2_at: string | null;
   created_at: number;
 };
 

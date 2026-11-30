@@ -36,7 +36,7 @@ export async function revokeGift(userId: string, podcastId: string) {
   redirect(back(userId, { ok: "admin.gift.revoked" }));
 }
 
-/** Dodanie lekcji (50'+30') do salda jako prezent. Liczba ujemna koryguje saldo w dół. */
+/** Dodanie lekcji (50') do salda jako prezent. Liczba ujemna koryguje saldo w dół. */
 export async function giftLessons(userId: string, form: FormData) {
   await assertAdmin();
   const n = Number(form.get("lessons"));
@@ -93,30 +93,27 @@ export async function useLesson(userId: string) {
 
 /**
  * Termin lekcji: z prośby kursanta (requestId) albo nowy wpis (requestId = null).
- * Pierwsze spotkanie (50') wymagane, drugie (30') można dopisać później tym samym formularzem.
  * Nie da się umówić więcej lekcji, niż zostało w saldzie.
  */
 export async function scheduleLesson(userId: string, requestId: number | null, form: FormData) {
   await assertAdmin();
   const m1 = form.get("meeting1");
-  const m2raw = form.get("meeting2");
-  const m2 = m2raw ? m2raw : null;
-  if (!isMeetingTime(m1) || (m2 !== null && !isMeetingTime(m2)) || (m2 !== null && m2 <= m1)) {
+  if (!isMeetingTime(m1)) {
     redirect(back(userId, { error: "admin.schedule.errDate" }));
   }
   const res =
     requestId === null
       ? await env.DB.prepare(
-          `INSERT INTO lesson_requests (user_id, status, meeting1_at, meeting2_at, updated_at)
-           SELECT ?, 'scheduled', ?, ?, unixepoch() WHERE ${CAN_SCHEDULE_SQL}`,
+          `INSERT INTO lesson_requests (user_id, status, meeting1_at, updated_at)
+           SELECT ?, 'scheduled', ?, unixepoch() WHERE ${CAN_SCHEDULE_SQL}`,
         )
-          .bind(userId, m1, m2, userId, userId)
+          .bind(userId, m1, userId, userId)
           .run()
       : await env.DB.prepare(
-          `UPDATE lesson_requests SET status = 'scheduled', meeting1_at = ?, meeting2_at = ?, updated_at = unixepoch()
+          `UPDATE lesson_requests SET status = 'scheduled', meeting1_at = ?, updated_at = unixepoch()
            WHERE id = ? AND user_id = ? AND (status = 'scheduled' OR (status = 'new' AND ${CAN_SCHEDULE_SQL}))`,
         )
-          .bind(m1, m2, requestId, userId, userId, userId)
+          .bind(m1, requestId, userId, userId, userId)
           .run();
   redirect(back(userId, res.meta.changes ? { ok: "admin.schedule.done" } : { error: "admin.schedule.errNoLessons" }));
 }

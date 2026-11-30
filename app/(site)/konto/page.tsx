@@ -6,7 +6,7 @@ import { formatMeeting, getLessonState } from "@/lib/lessons";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getPendingOffer, listUserOffers } from "@/lib/offers";
 import { getUserLevel, LEVELS } from "@/lib/level";
-import { getContinuationBase, picksByExpiry, picksLeft } from "@/lib/purchases";
+import { picksByExpiry, picksLeft } from "@/lib/purchases";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { getPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
@@ -26,7 +26,7 @@ export default async function AccountPage({
   const isLessonMsg = (k?: string) => !!k?.startsWith("account.request.");
   const isLevelMsg = (k?: string) => !!k?.startsWith("account.level.");
 
-  const [ents, lessons, hasCustomer, picks, base, offers, pending, level, picksExpiry] = await Promise.all([
+  const [ents, lessons, hasCustomer, picks, offers, pending, level, picksExpiry] = await Promise.all([
     env.DB.prepare("SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at")
       .bind(session.user.id)
       .all<{ podcast_id: string; source: string }>(),
@@ -35,7 +35,6 @@ export default async function AccountPage({
       .bind(session.user.id)
       .first<{ stripeCustomerId: string | null }>(),
     picksLeft(session.user.id),
-    getContinuationBase(session.user.id),
     listUserOffers(session.user.id),
     getPendingOffer(session.user.id, session.user.email),
     getUserLevel(session.user.id),
@@ -140,10 +139,6 @@ export default async function AccountPage({
                 {lessons.scheduled.map((r) => (
                   <li key={r.id}>
                     {t("account.lessons.meeting1", { date: formatMeeting(r.meeting1_at ?? "") })}
-                    {" · "}
-                    {r.meeting2_at
-                      ? t("account.lessons.meeting2", { date: formatMeeting(r.meeting2_at) })
-                      : t("account.lessons.meeting2Missing")}
                   </li>
                 ))}
               </ul>
@@ -186,12 +181,6 @@ export default async function AccountPage({
               {t("account.picksUntil", { n: v.n, date: formatDate(v.expiresAt) })}
             </span>
           ))}
-        </p>
-      )}
-      {base && (
-        <p className="notice">
-          {t("account.continuationUntil", { date: formatDate(base.expiresAt) })}{" "}
-          <Link href="/zakup/package_continuation">{t("account.continuationCta")}</Link>
         </p>
       )}
 
