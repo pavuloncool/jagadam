@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listExercises } from "@/lib/exercises";
+import { getPodcastNumber } from "@/lib/podcastNumber";
 import { getPodcast, getStrings, getT, pick } from "@/lib/sanity";
 import { studioUrl } from "@/sanity/env";
 import AudioPlayer from "../../../(site)/_components/AudioPlayer";
 import { PLAYER_LABEL_KEYS } from "@/lib/playerLabels";
-import { createExercise, deleteExercise, moveExercise, updateExercise } from "./actions";
+import { env } from "cloudflare:workers";
+import { createExercise, deleteExercise, listPodcast, moveExercise, unlistPodcast, updateExercise } from "./actions";
 import AudioUpload from "./AudioUpload";
 import ExerciseForm from "./ExerciseForm";
 import ExercisePreview from "./ExercisePreview";
@@ -33,13 +35,16 @@ export default async function AdminPodcast({
   const { id: rawId } = await params;
   const id = decodeURIComponent(rawId);
   const { error, ok, edit } = await searchParams;
-  const [t, podcast, exercises, uploadLabels] = await Promise.all([
+  const [t, podcast, exercises, uploadLabels, listed] = await Promise.all([
     getT(),
     getPodcast(id, { fresh: true }),
     listExercises(id),
     getStrings(UPLOAD_KEYS),
+    env.DB.prepare("SELECT 1 FROM podcast_sale WHERE podcast_id = ?").bind(id).first(),
   ]);
   if (!podcast) notFound();
+  const sellable = !podcast.isDemo && !podcast.isPrivate;
+  const ready = !!podcast.audioKey && exercises.length > 0;
 
   return (
     <>
@@ -47,6 +52,11 @@ export default async function AdminPodcast({
         <Link href="/admin/podcasty">← {t("admin.nav.podcasts")}</Link>
       </p>
       <h1>{pick(podcast.title)}</h1>
+      <p>
+        <strong>
+          {t("admin.podcast.id")}: {await getPodcastNumber(podcast._id)}
+        </strong>
+      </p>
       <p className="muted">
         {podcast.level} · {podcast.isDemo ? t("admin.podcast.demo") : t("admin.podcast.paid")} ·{" "}
         <a href={`${studioUrl}/structure/podcast;${encodeURIComponent(podcast._id)}`} target="_blank" rel="noreferrer">
@@ -56,6 +66,37 @@ export default async function AdminPodcast({
 
       {error && <p className="error" role="alert">{t(error)}</p>}
       {ok && <p className="notice">{t(ok)}</p>}
+
+      {sellable && (
+        <section>
+          <h2>{t("admin.sale.title")}</h2>
+          {listed && ready ? (
+            <>
+              <p className="notice">{t("admin.sale.on")}</p>
+              <form action={unlistPodcast.bind(null, id)}>
+                <button type="submit">{t("admin.sale.unlist")}</button>
+              </form>
+            </>
+          ) : (
+            <>
+              <p className="muted">{t("admin.sale.off")}</p>
+              {!podcast.audioKey && <p className="muted">{t("admin.sale.needsAudio")}</p>}
+              {exercises.length === 0 && <p className="muted">{t("admin.sale.needsExercises")}</p>}
+              {listed ? (
+                <form action={unlistPodcast.bind(null, id)}>
+                  <button type="submit">{t("admin.sale.unlist")}</button>
+                </form>
+              ) : (
+                <form action={listPodcast.bind(null, id)}>
+                  <button type="submit" disabled={!ready}>
+                    {t("admin.sale.list")}
+                  </button>
+                </form>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       <section>
         <h2>{t("admin.audio.title")}</h2>

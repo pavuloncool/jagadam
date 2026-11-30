@@ -1,4 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { expiresSql } from "@/lib/validity";
 import { sendTemplateEmail } from "@/lib/email";
 
 /**
@@ -123,6 +124,11 @@ export async function redeemReward(userId: string, rawCode: string): Promise<Red
     env.DB.prepare(
       `INSERT INTO lesson_ledger (user_id, kind, delta_total, reward_id)
        SELECT ?, 'referral', 1, id FROM referral_rewards WHERE code = ? AND changes() = 1`,
+    ).bind(userId, code),
+    // Lekcja z nagrody ważna jak lekcje z zakupu (lib/validity.ts), liczone od wykorzystania kodu.
+    env.DB.prepare(
+      `INSERT INTO lesson_grants (user_id, source, qty, expires_at, reward_id)
+       SELECT ?, 'referral', 1, ${expiresSql()}, id FROM referral_rewards WHERE code = ? AND changes() = 1`,
     ).bind(userId, code),
   ]);
   if (update.meta.changes === 1) {

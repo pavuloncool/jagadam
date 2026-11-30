@@ -1,12 +1,13 @@
 import { env } from "cloudflare:workers";
-import { fulfillCheckout, refundCharge } from "@/lib/purchases";
+import { fulfillCheckout, handleDispute, refundCharge } from "@/lib/purchases";
 import { verifyStripeSignature } from "@/lib/stripe";
 
 type StripeEvent = { id: string; type: string; data: { object: never } };
 
 /**
  * Jedyne miejsce, które nadaje dostęp po płatności. Strona sukcesu niczego nie nadaje.
- * Obsługiwane: checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded.
+ * Obsługiwane: checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded,
+ * charge.dispute.created, charge.dispute.closed (te dwa trzeba dodać do endpointu w Stripe Dashboard).
  */
 export async function POST(request: Request) {
   if (!env.STRIPE_WEBHOOK_SECRET) return new Response("not configured", { status: 500 });
@@ -23,6 +24,10 @@ export async function POST(request: Request) {
       break;
     case "charge.refunded":
       result = await refundCharge(event.id, event.type, event.data.object);
+      break;
+    case "charge.dispute.created":
+    case "charge.dispute.closed":
+      result = await handleDispute(event.id, event.type, event.data.object);
       break;
     default:
       result = "ignored";

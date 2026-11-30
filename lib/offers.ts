@@ -49,6 +49,8 @@ export type Offer = {
   lessons: number;
   podcast_ids: string;
   custom_podcasts: number;
+  /** Ważność lekcji z oferty w miesiącach (lib/validity.ts). */
+  validity_months: number;
   note: string | null;
   status: "sent" | "paid" | "cancelled" | "refunded";
   user_id: string | null;
@@ -91,11 +93,11 @@ export function offerUrl(token: string) {
 /** Co zawiera oferta, w punktach (strona oferty, e-mail, panel). Teksty z Sanity. */
 export function offerItems(
   t: (key: string, vars?: Record<string, string | number>) => string,
-  o: Pick<Offer, "lessons" | "custom_podcasts" | "podcast_ids">,
+  o: Pick<Offer, "lessons" | "custom_podcasts" | "podcast_ids" | "validity_months">,
   titles: Map<string, string>,
 ) {
   const items: string[] = [];
-  if (o.lessons > 0) items.push(t("offer.item.lessons", { n: o.lessons }));
+  if (o.lessons > 0) items.push(t("offer.item.lessons", { n: o.lessons }), t("offer.item.validity", { months: o.validity_months }));
   if (o.custom_podcasts > 0) items.push(t("offer.item.custom", { n: o.custom_podcasts }));
   for (const id of offerPodcastIds(o)) items.push(t("offer.item.podcast", { title: titles.get(id) ?? id }));
   return items;

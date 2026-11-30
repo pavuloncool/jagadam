@@ -2,7 +2,9 @@ import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { PRODUCTS, isProductKey, priceId } from "@/lib/products";
 import { getContinuationBase } from "@/lib/purchases";
-import { DEFAULT_LOCALE, getPodcast, getT } from "@/lib/sanity";
+import { getPodcastNumber } from "@/lib/podcastNumber";
+import { getSellablePodcast, packageAvailability } from "@/lib/sale";
+import { DEFAULT_LOCALE, getT, pick } from "@/lib/sanity";
 import { getOrCreateCustomer, stripe } from "@/lib/stripe";
 
 const back = (request: Request, path: string) => Response.redirect(new URL(path, request.url), 303);
@@ -23,16 +25,20 @@ export async function POST(request: Request) {
   if (form.get("consent") !== "on") return back(request, `${retry}${podcastId ? "&" : "?"}error=purchase.errConsent`);
 
   const cfg = PRODUCTS[product];
+  let podcastTitle: string | null = null;
   if (cfg.needsPodcast) {
-    const podcast = podcastId ? await getPodcast(podcastId, { fresh: true }) : null;
-    if (!podcast || podcast.isDemo || podcast.isPrivate) return back(request, "/podcasty");
-    if (product === "podcast") {
-      const owned = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
-        .bind(session.user.id, podcastId)
-        .first();
-      if (owned) return back(request, "/konto");
-    }
+    // Tylko podcast wystawiony do sprzedaży (z nagraniem i ćwiczeniami).
+    const podcast = podcastId ? await getSellablePodcast(podcastId) : null;
+    if (!podcast) return back(request, "/podcasty?error=purchase.errNotForSale");
+    podcastTitle = pick(podcast.title) ?? podcast._id;
+    // Podcast, który kursant już ma, nie jest do kupienia (także w „Podcast + lekcja”).
+    const owned = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
+      .bind(session.user.id, podcastId)
+      .first();
+    if (owned) return back(request, "/konto");
   }
+  // Pakiet i Kontynuacja: tylko gdy na poziomie kursanta jest dość podcastów do wyboru (lib/sale.ts).
+  if (cfg.picks > 0 && !(await packageAvailability(session.user.id, cfg.picks)).ok) return back(request, retry);
   // Kontynuacja tylko w 30 dni po zakupie „Podcast + lekcja” i raz na taki zakup.
   const base = cfg.needsBase ? await getContinuationBase(session.user.id) : null;
   if (cfg.needsBase && !base) return back(request, "/podcasty?error=purchase.errNoContinuation");
@@ -56,7 +62,11 @@ export async function POST(request: Request) {
     locale: "pl",
     // Metody płatności (BLIK, Przelewy24, karty, Apple Pay, Google Pay, Klarna) z ustawień konta Stripe.
     metadata,
-    payment_intent_data: { metadata },
+    // Opis płatności w Stripe z numerem podcastu (wyszukiwanie przy reklamacji).
+    payment_intent_data: {
+      metadata,
+      ...(podcastTitle && podcastId ? { description: `${podcastTitle} · ${t("podcast.id", { id: await getPodcastNumber(podcastId) })}` } : {}),
+    },
     custom_text: { submit: { message: t("purchase.checkoutNote") } },
     success_url: `${origin}/zakup/sukces?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}${retry}`,

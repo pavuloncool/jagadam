@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { allocateGrants, freeByExpiry } from "@/lib/validity";
 
 /**
  * Umawianie lekcji bez kalendarza. Jedna lekcja = dwa spotkania (50' + 30').
@@ -34,7 +35,7 @@ export function formatMeeting(v: string) {
 
 /** Saldo i otwarte wpisy kursanta. `free` = lekcje bez terminu i bez czekającej prośby. */
 export async function getLessonState(userId: string) {
-  const [balance, open] = await Promise.all([
+  const [balance, open, grants] = await Promise.all([
     env.DB.prepare("SELECT lessons_total, lessons_used FROM lesson_balance WHERE user_id = ?")
       .bind(userId)
       .first<{ lessons_total: number; lessons_used: number }>(),
@@ -44,13 +45,23 @@ export async function getLessonState(userId: string) {
     )
       .bind(userId)
       .all<LessonRow>(),
+    allocateGrants(env.DB, userId),
   ]);
   const total = balance?.lessons_total ?? 0;
   const used = balance?.lessons_used ?? 0;
   const left = total - used;
   const scheduled = open.results.filter((r) => r.status === "scheduled");
   const pending = open.results.filter((r) => r.status === "new");
-  return { total, used, left, scheduled, pending, free: Math.max(0, left - scheduled.length - pending.length) };
+  return {
+    total,
+    used,
+    left,
+    scheduled,
+    pending,
+    free: Math.max(0, left - scheduled.length - pending.length),
+    /** Lekcje do umówienia z datą ważności (umówienie przed tą datą chroni lekcję). */
+    validity: freeByExpiry(grants),
+  };
 }
 
 /** Warunek SQL: kursant `?` ma jeszcze lekcję bez terminu (umówione < pozostałe). Dwa parametry: user_id, user_id. */

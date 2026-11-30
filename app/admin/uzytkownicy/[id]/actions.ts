@@ -4,7 +4,10 @@ import { env } from "cloudflare:workers";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
 import { CAN_SCHEDULE_SQL, isMeetingTime } from "@/lib/lessons";
+import { isLevel } from "@/lib/level";
+import { refundUnused } from "@/lib/purchases";
 import { getPodcast } from "@/lib/sanity";
+import { allocateGrants, expiresSql, shrinkGrants } from "@/lib/validity";
 
 const back = (userId: string, params: Record<string, string>) =>
   `/admin/uzytkownicy/${userId}?${new URLSearchParams(params)}`;
@@ -49,7 +52,17 @@ export async function giftLessons(userId: string, form: FormData) {
   if ((row?.lessons_total ?? 0) + n < (row?.lessons_used ?? 0) + (row?.scheduled ?? 0)) {
     redirect(back(userId, { error: "admin.gift.errBelowUsed" }));
   }
+  // Prezent: nowa transza ważna jak lekcje z zakupu; korekta w dół zabiera z transz (najpierw wolne, najpóźniejsze).
+  const grantStmts =
+    n > 0
+      ? [
+          env.DB.prepare(
+            `INSERT INTO lesson_grants (user_id, source, qty, expires_at) VALUES (?, 'gift', ?, ${expiresSql()})`,
+          ).bind(userId, n),
+        ]
+      : shrinkGrants(env.DB, await allocateGrants(env.DB, userId), -n);
   await env.DB.batch([
+    ...grantStmts,
     env.DB.prepare(
       `INSERT INTO lesson_balance (user_id, lessons_total) VALUES (?, ?)
        ON CONFLICT(user_id) DO UPDATE SET lessons_total = lessons_total + excluded.lessons_total, updated_at = unixepoch()`,
@@ -138,4 +151,28 @@ export async function cancelLessonRequest(userId: string, requestId: number) {
     .bind(requestId, userId)
     .run();
   redirect(back(userId, { ok: "admin.schedule.cancelled" }));
+}
+
+/** Poziom ustawiony lub potwierdzony przez lektora (np. po lekcji albo teście): poziom potwierdzony. */
+export async function verifyLevel(userId: string, form: FormData) {
+  await assertAdmin();
+  const level = form.get("level");
+  if (!isLevel(level)) redirect(back(userId, { error: "admin.level.errInvalid" }));
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    "UPDATE users SET level = ?, levelDeclaredAt = COALESCE(levelDeclaredAt, ?), levelVerifiedAt = ? WHERE id = ?",
+  )
+    .bind(level, now, now, userId)
+    .run();
+  redirect(back(userId, { ok: "admin.level.saved" }));
+}
+
+/** Zwrot za niewykorzystaną część zakupu (zwrot częściowy w Stripe + zabranie niewykorzystanych). */
+export async function refundUnusedAction(userId: string, purchaseId: number, form: FormData) {
+  await assertAdmin();
+  if (form.get("confirm") !== "on") redirect(back(userId, { error: "admin.refund.errConfirm" }));
+  const r = await refundUnused(userId, purchaseId);
+  redirect(
+    back(userId, r === "done" ? { ok: "admin.refund.done" } : { error: r === "stripe" ? "admin.refund.errStripe" : "admin.refund.errNone" }),
+  );
 }

@@ -23,13 +23,13 @@ Test robisz na **https://jagadam.pavulon-cool.workers.dev** ze **Stripe w trybie
 
 Loginy i hasła są w pliku **`.test-accounts`** w repozytorium (sekcja „workers.dev”; plik jest w `.gitignore`). Wszystkie skrzynki są w domenie `@neoneon.online`, więc e-maile od Jagadam przychodzą naprawdę.
 
-| Osoba | Adres | Stan przed testem |
-|---|---|---|
-| Admin (Ty) | admin@jagadam.online | gotowe, rola admin |
-| Julia (ambasadorka) | julia@neoneon.online | **gotowe**: e-mail potwierdzony, kod polecający `JULIA321`, tylko demo, bez zakupów |
-| Prospekt | prospekt@neoneon.online | konta nie ma; zakładasz je w rozdz. 1 |
-| Magda | magda@neoneon.online | konta nie ma; zakładasz je w rozdz. 5 z linku Julii |
-| Ola, Ewa | ola@ / ewa@neoneon.online | kont nie ma; potrzebne tylko do testów brzegowych poleceń (rozdz. 5.4–5.5) |
+| Osoba               | Adres                     | Stan przed testem                                                                   |
+| ------------------- | ------------------------- | ----------------------------------------------------------------------------------- |
+| Admin (Ty)          | admin@jagadam.online      | gotowe, rola admin                                                                  |
+| Julia (ambasadorka) | julia@neoneon.online      | **gotowe**: e-mail potwierdzony, kod polecający `JULIA321`, tylko demo, bez zakupów |
+| Prospekt            | prospekt@neoneon.online   | konta nie ma; zakładasz je w rozdz. 1                                               |
+| Magda               | magda@neoneon.online      | konta nie ma; zakładasz je w rozdz. 5 z linku Julii                                 |
+| Ola, Ewa            | ola@ / ewa@neoneon.online | kont nie ma; potrzebne tylko do testów brzegowych poleceń (rozdz. 5.4–5.5)          |
 
 Przy zakładaniu kont wpisuj hasła z `.test-accounts`.
 
@@ -41,7 +41,7 @@ Przy zakładaniu kont wpisuj hasła z `.test-accounts`.
 | Karta z 3D Secure | `4000 0027 6000 3184`, w okienku kliknij „Complete” |
 | BLIK | kod `123456` |
 | Przelewy24 | wybierz dowolny bank, na stronie testowej „Authorize” |
-| Klarna | postępuj według ekranu testowego Klarny |
+| Klarna | środowisko testowe Klarny (`payments.playground.klarna.com`): **tylko dane testowe, nigdy prawdziwa karta**. Gdy prosi o kartę („Add a payment method”): `4111 1111 1111 1111`, dowolna przyszła data, dowolny CVC. Kod SMS: `123456` |
 
 ### Jak się przełączać między osobami
 
@@ -57,24 +57,25 @@ Rozdziały tworzą jedną historię i najlepiej iść po kolei: Prospekt poznaje
 
 **Kto:** Prospekt, w oknie prywatnym, bez logowania.
 
-1. Otwórz stronę główną. Zobaczysz „Jagadam: mówisz i rozumiesz” i sekcję „Posłuchaj darmowego podcastu demo”.
+1. Otwórz stronę główną https://jagadam.pavulon-cool.workers.dev/. Zobaczysz „Jagadam: mówisz i rozumiesz” i sekcję „Posłuchaj darmowego podcastu demo”.
 2. Kliknij **Odtwórz** w playerze demo. Nagranie gra bez konta. Kliknij pozycję w „Spis treści” (np. „Spokojny weekend w domu”): player przeskakuje w to miejsce.
 3. Kliknij **Słuchaj i ćwicz →**. Pod playerem są „Ćwiczenia”, ale zamiast sprawdzania jest przycisk „Załóż darmowe konto, żeby sprawdzić odpowiedzi”.
 4. **Test dostępu do płatnego audio:** w tym samym oknie otwórz
    `https://jagadam.pavulon-cool.workers.dev/api/audio/podcast-test-paid`
-   Powinieneś zobaczyć błąd **401** (brak sesji), a nie nagranie.
+   Powinieneś zobaczyć błąd **401** (brak sesji), a nie nagranie. ✅
 5. Kliknij **Załóż konto** (górne menu). Wpisz imię „Prospekt”, `prospekt@neoneon.online` i hasło z `.test-accounts`.
 6. Sprawdź formularz:
    - „Akceptuję regulamin” i „Zapoznałem(-am) się z polityką prywatności” są wymagane (spróbuj wysłać bez nich: pojawi się komunikat).
    - Checkbox zgody marketingowej („Chcę dostawać e-mailem informacje…”) jest **niezaznaczony**. Zostaw go niezaznaczonego.
    - Formularz ma widget Cloudflare Turnstile (bez Google reCAPTCHA).
+   - **Poziom angielskiego** jest wymagany (wybierz B1); pod polem notka, że poziom deklarujesz sam i reklamacji z powodu niedopasowania poziomu nie uwzględniamy, jeśli nie potwierdził go lektor.
 7. Kliknij **Załóż konto**. Pojawi się „Sprawdź skrzynkę prospekt@neoneon.online…”.
 8. W skrzynce prospekt@ kliknij link potwierdzający. Trafisz na „Moje konto”.
 9. Wyloguj się (**Wyloguj się**) i zaloguj ponownie na `/logowanie`. „Moje konto” pokazuje „Twoje podcasty” z podcastem demo (odznaka „demo”).
 
 **Sprawdź jako Admin** (`/admin` → **Użytkownicy** → Prospekt): „e-mail potwierdzony”, „bez zgody marketingowej”, a w szczegółach wiersz „Regulamin: {wersja}, polityka prywatności: {wersja}”, czyli zapisane wersje dokumentów.
 
-✔ Testy z CLAUDE.md: e-mail dochodzi; wersja regulaminu zapisana; nieuwierzytelniony `/api/audio/<płatny>` zwraca 401.
+✅ Testy z CLAUDE.md: e-mail dochodzi; wersja regulaminu zapisana; nieuwierzytelniony `/api/audio/<płatny>` zwraca 401.
 
 ---
 
@@ -91,19 +92,23 @@ afconvert -f m4af -d aac ~/Desktop/jagadam-test.aiff ~/Desktop/jagadam-test.m4a
 ```
 
 1. W **Studio** (https://jagadam.sanity.studio) utwórz dokument **Podcast**: tytuł np. „TEST 5 — kawa (do usunięcia)”, slug, poziom, opis i 2 pozycje spisu treści (`startSec` 0 i 3). „Darmowe demo” i „Na zamówienie (ukryty w katalogu)” zostaw wyłączone. **Opublikuj**.
-2. W panelu: **Podcasty**. Nowy podcast jest na liście (kolumna „Nagranie” pusta, „Ćwiczenia” 0). Otwórz go.
+2. W panelu: **Podcasty**. Nowy podcast jest na liście (kolumna „Nagranie” pusta, „Ćwiczenia” 0, „W sprzedaży”: „w przygotowaniu”). Otwórz go.
 3. W sekcji „Nagranie” wybierz plik i kliknij **Wgraj nagranie**. Pojawi się „Nagranie wgrane.”
 4. Dodaj 3 ćwiczenia (**Dodaj ćwiczenie**), po jednym z każdego typu:
    - „Uzupełnij lukę”: treść z `___`, np. `Today we talk about ordering ___.`, odpowiedź `coffee`.
    - „Wybór jednej odpowiedzi”: opcje w osobnych liniach, odpowiedź równa jednej opcji.
    - „Pytanie otwarte”: odpowiedź jako przykładowa odpowiedź.
    Wpisz też wyjaśnienia. Sprawdź **↑ Wyżej / ↓ Niżej** (kolejność) i podgląd ćwiczenia.
-5. **Julia go nie widzi:** zaloguj się jako Julia (okno prywatne). W „Podcasty” nowy podcast jest w sprzedaży („Kup podcast – 49 zł”), ale wejście na `/podcast/<id>` nie odtwarza nagrania i nie pokazuje ćwiczeń do rozwiązania.
+5. **Julia go nie widzi i nie może go kupić:** zaloguj się jako Julia (okno prywatne).
+   - W „Podcasty” nowego podcastu **nie ma** (jest „w przygotowaniu”).
+   - Próba kupienia go „na skróty”: przycisk „Kup podcast – 49 zł” w katalogu prowadzi na stronę „Podsumowanie zamówienia” pod adresem `/zakup/podcast?podcast=<id podcastu>`. Id nowego podcastu widzisz w pasku adresu, gdy otworzysz go w panelu admina (`/admin/podcasty/<id>`). Wklej jako Julia adres `https://jagadam.pavulon-cool.workers.dev/zakup/podcast?podcast=<id>`: strona wraca do „Podcasty” z komunikatem „Tego podcastu nie ma w sprzedaży.”
+   - Wejście na `/podcast/<id>` nie odtwarza nagrania i nie pokazuje ćwiczeń do rozwiązania.
+   - **Wystawienie:** Admin → podcast → sekcja „Sprzedaż” → **Wystaw do sprzedaży** (przycisk jest nieaktywny, dopóki podcast nie ma nagrania i co najmniej jednego ćwiczenia). Julia odświeża „Podcasty”: podcast jest w sprzedaży („Kup podcast – 49 zł”). Admin → **Wycofaj ze sprzedaży**: znika z katalogu. Na koniec wystaw go ponownie.
 6. **Prezent:** Admin → **Użytkownicy** → Julia → „Dostęp do podcastów” → wybierz nowy podcast → **Nadaj podcast (prezent)**. Komunikat „Podcast nadany jako prezent.”
 7. Julia odświeża „Moje konto”: podcast jest w „Twoje podcasty”; po otwarciu gra i ma 3 ćwiczenia.
 8. Admin: przy tym podcaście kliknij **odbierz**. Julia traci dostęp. Nadaj go jeszcze raz (przyda się w rozdz. 4).
 
-✔ Test z CLAUDE.md: admin dodaje podcast z trzema ćwiczeniami; Julia go nie widzi, dopóki nie kupi lub nie dostanie prezentu.
+✅ Test z CLAUDE.md: admin dodaje podcast z trzema ćwiczeniami; Julia go nie widzi, dopóki nie kupi lub nie dostanie prezentu. 
 
 ---
 
@@ -113,44 +118,65 @@ afconvert -f m4af -d aac ~/Desktop/jagadam-test.aiff ~/Desktop/jagadam-test.m4a
 
 Przy każdym zakupie: na stronie „Podsumowanie zamówienia” musisz zaznaczyć zgodę na natychmiastowy dostęp do treści cyfrowej i utratę prawa odstąpienia (bez niej: „Zaznacz zgodę…”). Potem **Przejdź do płatności** → Stripe Checkout w PLN.
 
-### 3.1. Podcast 49 zł (karta)
+**Kupujesz jako Julia**
+### 3.1. Podcast 49 zł (karta) ✅ 
 1. **Podcasty** → przy „TEST 2 — rozmowa o pracę” **Kup podcast – 49 zł** → zgoda → płatność kartą `4242…`.
 2. Strona sukcesu: „Płatność przyjęta…”. Podcast jest w „Moje konto”.
 3. E-mail z potwierdzeniem przychodzi na julia@; na kontakt@ przychodzi „Nowy zakup”.
 4. **Odśwież stronę sukcesu** kilka razy. Admin → Użytkownicy → Julia → „Zakupy”: nadal **jeden** zakup.
 
-### 3.2. Podcast + lekcja 149 zł (BLIK)
+### 3.2. Podcast + lekcja 149 zł (BLIK) ✅ 
 1. Przy „TEST 3 — w restauracji” **Podcast z lekcją – 149 zł** → płatność BLIK `123456`.
 2. Strona sukcesu może najpierw pokazać „Czekamy na potwierdzenie płatności…” i odświeżyć się sama (BLIK potwierdza się asynchronicznie).
 3. „Moje konto”: podcast TEST 3, „Lekcje: Zostało 1 z 1”, oraz zaproszenie „Do {data} możesz dokupić Kontynuację pakietu za 400 zł”.
 
-### 3.3. Kontynuacja 400 zł (Przelewy24)
+### 3.3. Kontynuacja 400 zł (Przelewy24) ✅ 
 1. „Moje konto” → **Zobacz Kontynuację**. Podsumowanie liczy: lekcja 149 + Kontynuacja 400 = pakiet 549.
 2. Zapłać przez Przelewy24.
 3. „Moje konto”: „Zostało 4 z 4 lekcji”, „Podcasty do wyboru w ramach pakietu: 3.” → **Wybierz w katalogu** → przy podcaście **Wybierz w ramach pakietu (zostało 3)**. Wybierz jeden („Podcast dodany do Twojego konta.”).
 4. Wejdź jeszcze raz na `/zakup/package_continuation`: Kontynuacji nie da się kupić drugi raz („Kontynuacja jest dostępna przez 30 dni od zakupu…, raz na taki zakup”).
 
-### 3.4. Pakiet 4 lekcji 549 zł (Klarna albo karta 3D Secure)
+### 3.4. Pakiet 4 lekcji 549 zł (Klarna ✅  albo karta 3D Secure) 
 1. **Podcasty** → **Kup pakiet – 549 zł** → zapłać.
 2. Saldo rośnie o 4 lekcje; wybory pakietu rosną o 4. Wybierz jeden podcast.
 
-### 3.5. Katalog po zakupach (Etap 6)
+### 3.5. Katalog po zakupach (Etap 6) ✅ 
 Julia otwiera **Podcasty**: najpierw „Twoje podcasty” tylko z przyciskiem **Słuchaj**, niżej osobna sekcja **„Dokup”** z pakietem i wyłącznie podcastami, których nie ma. Nic, co Julia już ma, nie ma przycisku zakupu.
 
-### 3.6. Customer Portal
-„Moje konto” → **Płatności (Stripe)**. Otwiera się Stripe Customer Portal z historią płatności Julii. Wróć do aplikacji.
+Podcastu, który Julia ma, nie da się kupić także jako „Podcast z lekcją”: adres `/zakup/podcast_lesson?podcast=<posiadany>` przenosi do „Moje konto”.
 
-### 3.7. Podwójne zdarzenie webhooka
-1. Stripe Dashboard (Sandbox) → Developers → Webhooks → endpoint `…/api/stripe/webhook` → ostatnie zdarzenie `checkout.session.completed` (np. zakup z 3.1) → **Resend**.
-2. Stripe pokaże odpowiedź 200.
-3. Admin → Julia: liczba zakupów, dostępy i saldo **bez zmian**.
+### 3.5a. Poziom, ważność, dostępność pakietu (Etap 7)
+Przed testem: `npm run studio:deploy` i wgrane teksty z `scripts/copy-0012.json` (inaczej zamiast tekstów zobaczysz klucze).
+1. **Poziom bez wpisu:** konto sprzed zmiany (np. Julia) ma w „Moje konto” sekcję „Twój poziom” z prośbą o uzupełnienie. W katalogu zamiast przycisku pakietu: „Pakiet dobieramy do Twojego poziomu…” z linkiem „Ustaw poziom”. Ustaw B1.
+2. **Pakiet niedostępny:** jeśli na poziomie B1 jest mniej wystawionych podcastów, których Julia nie ma, niż jej ważne wybory + 4, katalog i `/zakup/lesson_package` pokazują „Na poziomie B1 jest teraz X podcastów…”, a wysłanie formularza zakupu wraca na tę stronę. Wystaw w panelu tyle podcastów B1, żeby próg był spełniony: przycisk pakietu wraca.
+3. **Ważność:** strona zakupu pakietu pokazuje „Lekcje i podcasty do wyboru z tego zakupu są ważne 3 miesiące od zakupu (do {data})”. Po zakupie „Moje konto” pokazuje „Do umówienia: N, ważne do …” i „N do wyboru do …”. Admin → Julia → „Ważność lekcji”: transze z datami.
+4. **Przepadek (lokalnie):** w D1 cofnij `expires_at` jednej transzy Julii do przeszłości (`UPDATE lesson_grants SET expires_at = unixepoch() - 60 WHERE id = …`) i uruchom cron (`curl "http://localhost:8787/__scheduled?cron=30+3+*+*+*"` przy `wrangler dev --test-scheduled`). Wolne lekcje z tej transzy znikają z salda; „Historia salda” ma wpis „Przepadły (ważność)”. Lekcje umówione z tej transzy zostają.
+5. **Poziom potwierdzony:** Admin → Julia → „Poziom” → B1 → **Zapisz i potwierdź**. W „Moje konto”: „potwierdzony przez lektora {data}”. Julia zmienia poziom na B2: potwierdzenie znika.
+
+### 3.6. Customer Portal
+„Moje konto” → **Płatności (Stripe)**. Otwiera się Stripe Customer Portal z historią płatności Julii. Wróć do aplikacji. ✅ 
+
+### 3.7. Podwójne zdarzenie webhooka ✅ 
+1. Stripe Dashboard (Sandbox) → lewy dolny róg **Developers** → na dole otwiera się panel **Workbench** → zakładka **Webhooks** (nagłówek „Event destinations”). Skrót: `https://dashboard.stripe.com/test/workbench/webhooks`.
+2. Kliknij nazwę endpointu **jagadam-sandbox-checkout** (adres `…workers.dev/api/stripe/webhook`). Nie klikaj „…” na końcu wiersza.
+3. Na stronie endpointu otwórz zakładkę **Event deliveries**. Widać tam listę wysłanych zdarzeń.
+4. Znajdź zakup z 3.1. Klikaj kolejne zdarzenia `checkout.session.completed` i w treści zdarzenia (JSON po prawej) szukaj tych trzech pól naraz:
+   - `"amount_total": 4900` (49 zł),
+   - `"product": "podcast"` w `metadata`,
+   - adres Julii w `customer_details.email`.
+   Jeśli takich zdarzeń jest kilka, weź najstarsze. Do tego testu nadaje się każde opłacone zdarzenie Julii; 3.1 jest tu tylko po to, żeby było wiadomo, czego szukać w panelu admina.
+5. Przy wybranym zdarzeniu kliknij **Resend**, potem **Refresh** nad listą. Na górze listy pojawia się nowa próba z oznaczeniem „Resent manually” i tym samym Event ID. Kliknij ją: status **200**, a w „Response” `"result": "duplicate"` (aplikacja rozpoznała zdarzenie i nic nie nadała).
+6. Admin → Julia: liczba zakupów, dostępy i saldo **bez zmian**.
 
 ### 3.8. Zwroty
-1. Stripe → Payments → płatność 49 zł (TEST 2) → **Refund** (całość).
+1. Stripe → Transactions → płatność 49 zł (TEST 2) → **Refund** (całość).
    Julia traci dostęp do TEST 2; Admin widzi status zakupu „zwrócony”.
 2. Stripe → zwróć płatność za **Kontynuację** (400 zł).
    Saldo Julii spada o 3 lekcje; podcast wybrany w ramach Kontynuacji znika; w „Moje konto” znowu pojawia się „Zobacz Kontynuację” (zakup 149 zł znów do niej uprawnia, w 30 dniach).
-3. Admin → Julia → „Historia salda”: każda zmiana ma wpis („Zakup”, „Zwrot”).
+3. Admin → Julia → „Historia salda”: każda zmiana ma wpis („Zakup”, „Zwrot”). ✅
+
+4. **Zwrot za niewykorzystane:** Ola (lub nowe konto) kupuje pakiet, wybiera 1 podcast, admin umawia i odnotowuje 1 lekcję. Admin → karta → przy pakiecie „Zwrot za niewykorzystane: 400 zł (3 lekcji, 3 podcastów do wyboru)” (549 − 49 za podcast − 100 za lekcję, wg cen w Stripe) → zaznacz „potwierdzam” → przycisk. Stripe: zwrot częściowy na tę kwotę. Konto: wolne lekcje i wybory z pakietu zniknęły, wybrany podcast i odbyta lekcja zostają; drugiego zwrotu częściowego dla tego zakupu nie ma.
+5. **Spór:** Stripe (Sandbox) → płatność kartą testową `4000 0000 0000 0259` (spór otwiera się sam). Admin dostaje e-mail „SPÓR płatności…”, w karcie przy zakupie „SPÓR otwarty”. Przegrany spór (w Sandboxie: odpowiedz dowodem `losing_evidence`) cofa dostęp jak pełny zwrot.
 
 Po tym rozdziale Julia ma: TEST 3, podcast z pakietu, prezent z rozdz. 2, saldo 5 lekcji (1 + 4).
 
@@ -302,9 +328,15 @@ npx wrangler d1 execute <nowa-baza> --remote --file kopia.sql
 | 11 | Kontynuacja 400 zł P24; drugi raz niedostępna | 3.3 | |
 | 12 | Pakiet 549 zł; wybory podcastów po zakupie | 3.4 | |
 | 13 | Katalog: „Twoje podcasty” + osobne „Dokup” | 3.5 | |
+| 13a | „Podcast z lekcją” dla posiadanego podcastu niemożliwy | 3.5 | |
+| 13b | Rejestracja wymaga poziomu; zmiana poziomu kasuje potwierdzenie | 1, 3.5a | |
+| 13c | Pakiet niedostępny bez poziomu i przy za małej liczbie podcastów z poziomu | 3.5a | |
+| 13d | Daty ważności na stronie zakupu, w koncie i w panelu; przepadek z crona | 3.5a | |
 | 14 | Customer Portal | 3.6 | |
 | 15 | Ponowne wysłanie zdarzenia webhooka nie dubluje | 3.7 | |
 | 16 | Zwrot cofa dostęp / saldo / wybory; Kontynuacja znów dostępna | 3.8 | |
+| 16a | Zwrot za niewykorzystane: kwota, zwrot częściowy w Stripe, zabrane tylko niewykorzystane | 3.8 | |
+| 16b | Spór: e-mail do admina, znacznik; przegrany cofa dostęp | 3.8 | |
 | 17 | Player: pętla, 0,75×, shadowing, spis treści, brak pobierania | 4 | |
 | 18 | Odpowiedzi niewidoczne w źródle przed wysłaniem; wynik i wyjaśnienia po | 4 | |
 | 19 | Wznowienie od zapisanej pozycji | 4 | |
@@ -335,5 +367,7 @@ npx wrangler d1 execute <nowa-baza> --remote --file kopia.sql
 - **Płatności prawdziwe:** włączamy po teście (klucze live, ceny live, nowy webhook).
 - **Do usunięcia przed startem:** podcasty „TEST — …” (TEST, TEST 2–4, TEST 5 i „TEST — podcast na zamówienie”) w Sanity i ich ćwiczenia w D1, konta testowe `@neoneon.online`.
 - **Treść regulaminu i polityki prywatności:** dostarcza właściciel; system tylko je wersjonuje.
+- **Etap 7 przed testem:** `npm run studio:deploy` (pola tekstów), wgranie `scripts/copy-0012.json`, migracja `0012` lokalnie i zdalnie (`npm run db:migrate:local`, potem `--remote`), w Stripe Dashboard zdarzenia `charge.dispute.created` i `charge.dispute.closed` przy endpoincie webhooka.
+- **Kalendarz:** Etap 8 (CLAUDE.md). Do tego czasu terminy wpisuje admin.
 - **Anulowanie lekcji:** dziś „Anuluj termin” zawsze zwraca lekcję. Zasady 24 h do ustalenia (CLAUDE.md, rozdz. 10).
-- **Poza prototypem:** kalendarz rezerwacji, wielu lektorów, język ukraiński, faktury i KSeF, newsletter, praca nad wyglądem (CLAUDE.md, rozdz. 9).
+- **Poza prototypem:** wielu lektorów, język ukraiński, faktury i KSeF, newsletter, praca nad wyglądem (CLAUDE.md, rozdz. 9).

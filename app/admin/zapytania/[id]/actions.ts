@@ -1,6 +1,7 @@
 "use server";
 
 import { env } from "cloudflare:workers";
+import { VALIDITY_MONTHS } from "@/lib/validity";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
 import { sendTemplateEmail } from "@/lib/email";
@@ -15,6 +16,7 @@ import {
   type Lead,
   type Offer,
 } from "@/lib/offers";
+import { getOnSaleIds, isOfferable } from "@/lib/sale";
 import { getAllPodcasts, getPodcast, getPodcasts, getT, pick } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 
@@ -68,13 +70,17 @@ export async function createOffer(leadId: number, form: FormData) {
   const amount = parseAmount(form.get("amount"));
   const lessons = parseCount(form.get("lessons"));
   const custom = parseCount(form.get("custom"));
+  // Ważność lekcji z oferty (miesiące); domyślnie jak w cenniku (lib/validity.ts).
+  const validity = Number(form.get("validity") ?? VALIDITY_MONTHS);
+  if (!Number.isInteger(validity) || validity < 1 || validity > 24) redirect(back(leadId, { error: "admin.offer.errValidity" }));
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const note = String(form.get("note") ?? "").trim().slice(0, 2000);
   if (amount === null) redirect(back(leadId, { error: "admin.offer.errAmount" }));
   if (lessons === null || custom === null) redirect(back(leadId, { error: "admin.offer.errCounts" }));
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) redirect(back(leadId, { error: "admin.offer.errEmail" }));
 
-  const valid = new Set((await getAllPodcasts()).filter((p) => !p.isDemo).map((p) => p._id));
+  const [all, onSale] = await Promise.all([getAllPodcasts(), getOnSaleIds()]);
+  const valid = new Set(all.filter((p) => isOfferable(p, onSale)).map((p) => p._id));
   const podcastIds = [...new Set(form.getAll("podcastId").map(String))].filter((id) => valid.has(id));
   if (lessons + custom + podcastIds.length === 0) redirect(back(leadId, { error: "admin.offer.errEmpty" }));
 
@@ -82,9 +88,9 @@ export async function createOffer(leadId: number, form: FormData) {
   await env.DB.batch([
     env.DB.prepare("UPDATE offers SET status = 'cancelled' WHERE lead_id = ? AND status = 'sent'").bind(leadId),
     env.DB.prepare(
-      `INSERT INTO offers (lead_id, token, email, amount_pln, lessons, podcast_ids, custom_podcasts, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(leadId, token, email, amount, lessons, JSON.stringify(podcastIds), custom, note || null),
+      `INSERT INTO offers (lead_id, token, email, amount_pln, lessons, podcast_ids, custom_podcasts, note, validity_months)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(leadId, token, email, amount, lessons, JSON.stringify(podcastIds), custom, note || null, validity),
     env.DB.prepare("UPDATE leads SET status = 'offer_sent' WHERE id = ? AND status != 'paid'").bind(leadId),
   ]);
   const offer = await env.DB.prepare("SELECT * FROM offers WHERE token = ?").bind(token).first<Offer>();

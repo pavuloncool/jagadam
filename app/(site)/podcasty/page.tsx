@@ -4,6 +4,9 @@ import { getCatalog } from "@/lib/catalog";
 import { formatDate } from "@/lib/format";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getContinuationBase, picksLeft } from "@/lib/purchases";
+import { PRODUCTS } from "@/lib/products";
+import { getOnSaleIds, isSellable, packageAvailability, type PackageAvailability } from "@/lib/sale";
+import PackageUnavailable from "../_components/PackageUnavailable";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 
@@ -15,11 +18,18 @@ export default async function CatalogPage({
   const params = await searchParams;
   const ok = messageKey(params.ok, ["pick."]);
   const error = messageKey(params.error, ["purchase.", "pick."], VERIFY_LINK_ERROR);
-  const [t, catalog, podcasts, session] = await Promise.all([getT(), getCatalog(), getAllPodcasts(), getSession()]);
+  const [t, catalog, podcasts, session, onSale] = await Promise.all([
+    getT(),
+    getCatalog(),
+    getAllPodcasts(),
+    getSession(),
+    getOnSaleIds(),
+  ]);
 
   const owned = new Set<string>();
   let picks = 0;
   let base: Awaited<ReturnType<typeof getContinuationBase>> = null;
+  let avail: PackageAvailability = { ok: true };
   if (session) {
     const [ents, p, b] = await Promise.all([
       env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?")
@@ -31,10 +41,12 @@ export default async function CatalogPage({
     ents.results.forEach((r) => owned.add(r.podcast_id));
     picks = p;
     base = b;
+    avail = await packageAvailability(session.user.id, (b ? PRODUCTS.package_continuation : PRODUCTS.lesson_package).picks);
   }
   // Posiadane podcasty (bez demo, także na zamówienie) tylko do słuchania; sprzedaż osobno w „Dokup”.
   const yours = podcasts.filter((p) => owned.has(p._id) && !p.isDemo);
-  const forSale = podcasts.filter((p) => !p.isDemo && !p.isPrivate && !owned.has(p._id));
+  // W sprzedaży tylko podcasty wystawione przez admina (lib/sale.ts).
+  const forSale = podcasts.filter((p) => isSellable(p, onSale) && !owned.has(p._id));
   const hasStuff = yours.length > 0 || picks > 0 || !!base;
   const pkg = catalog.lesson_package;
   const cont = catalog.package_continuation;
@@ -83,17 +95,25 @@ export default async function CatalogPage({
             <h2>{cont.name}</h2>
             <p>{cont.description}</p>
             <p className="muted">{t("catalog.continuationUntil", { date: formatDate(base.expiresAt) })}</p>
-            <Link className="button" href="/zakup/package_continuation">
-              {t("catalog.continuationCta", { price: cont.price })}
-            </Link>
+            {avail.ok ? (
+              <Link className="button" href="/zakup/package_continuation">
+                {t("catalog.continuationCta", { price: cont.price })}
+              </Link>
+            ) : (
+              <PackageUnavailable avail={avail} t={t} />
+            )}
           </article>
         ) : (
           <article className="card">
             <h2>{pkg.name}</h2>
             <p>{pkg.description}</p>
-            <Link className="button" href="/zakup/lesson_package">
-              {t("catalog.packageCta", { price: pkg.price })}
-            </Link>
+            {avail.ok ? (
+              <Link className="button" href="/zakup/lesson_package">
+                {t("catalog.packageCta", { price: pkg.price })}
+              </Link>
+            ) : (
+              <PackageUnavailable avail={avail} t={t} />
+            )}
           </article>
         )}
 

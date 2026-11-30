@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { captcha } from "better-auth/plugins";
 import { sendTemplateEmail } from "@/lib/email";
+import { isLevel } from "@/lib/level";
 import { REFERRAL_COOKIE, ensureReferralCode, findAmbassadorByCode, normalizeCode, readCookie } from "@/lib/referrals";
 import { getCurrentLegal, getDemoPodcasts } from "@/lib/sanity";
 
@@ -11,13 +12,13 @@ import { getCurrentLegal, getDemoPodcasts } from "@/lib/sanity";
  * Nie są polami użytkownika w Better Auth (te mają input: false), więc nie da się ich
  * ustawić ani zmienić bezpośrednio; zapisuje je hook przy tworzeniu konta.
  */
-export type SignupExtras = { acceptTerms?: string; acceptPrivacy?: string; marketing?: boolean };
+export type SignupExtras = { acceptTerms?: string; acceptPrivacy?: string; marketing?: boolean; level?: string };
 
 /** Limit jednoczesnych sesji na konto (CLAUDE.md, rozdz. 5). */
 const MAX_SESSIONS = 2;
 
 /** Kody błędów, które formularz zamienia na teksty z Sanity. */
-export const SIGNUP_ERRORS = { LEGAL_REQUIRED: "LEGAL_REQUIRED", LEGAL_OUTDATED: "LEGAL_OUTDATED" } as const;
+export const SIGNUP_ERRORS = { LEGAL_REQUIRED: "LEGAL_REQUIRED", LEGAL_OUTDATED: "LEGAL_OUTDATED", LEVEL_REQUIRED: "LEVEL_REQUIRED" } as const;
 
 async function checkLegalAcceptance(body: SignupExtras) {
   if (!body.acceptTerms || !body.acceptPrivacy) {
@@ -77,6 +78,9 @@ function createAuth() {
         privacyVersionAccepted: { type: "string", required: false, input: false },
         legalAcceptedAt: { type: "date", required: false, input: false },
         lastLoginAt: { type: "date", required: false, input: false },
+        level: { type: "string", required: false, input: false },
+        levelDeclaredAt: { type: "date", required: false, input: false },
+        levelVerifiedAt: { type: "date", required: false, input: false },
       },
     },
     databaseHooks: {
@@ -85,6 +89,10 @@ function createAuth() {
           before: async (user, ctx) => {
             const body = (ctx?.body ?? {}) as SignupExtras;
             const legal = await checkLegalAcceptance(body);
+            // Poziom deklaruje kursant przy rejestracji (na własną odpowiedzialność; potwierdza lektor).
+            if (!isLevel(body.level)) {
+              throw new APIError("BAD_REQUEST", { code: SIGNUP_ERRORS.LEVEL_REQUIRED, message: "Level required" });
+            }
             // Kod z linku polecającego (cookie 30 dni) przypinamy do konta tylko przy rejestracji.
             const cookie = ctx?.request?.headers.get("cookie") ?? ctx?.headers?.get("cookie");
             const ambassadorId = await findAmbassadorByCode(normalizeCode(readCookie(cookie, REFERRAL_COOKIE)));
@@ -95,6 +103,8 @@ function createAuth() {
                 privacyVersionAccepted: legal.privacy,
                 legalAcceptedAt: new Date(),
                 marketingConsent: body.marketing === true,
+                level: body.level,
+                levelDeclaredAt: new Date(),
                 ...(ambassadorId ? { referredByUserId: ambassadorId, referredAt: new Date() } : {}),
               },
             };

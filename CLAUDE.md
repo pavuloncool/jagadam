@@ -120,6 +120,8 @@ Prospekt wchodzi na stronę główną → słucha podcastu demo bez konta → za
 ### Panel admina: treści (przed Flow 2)
 `/admin` (rola `admin`): lista podcastów z Sanity, upload audio do R2 (przypisuje `audioKey`), **edytor ćwiczeń** (CRUD w D1, kolejność, podgląd), lista użytkowników z saldem lekcji, ręczne nadanie podcastu lub lekcji jako prezentu (`source=gift`).
 **Test:** admin dodaje podcast z trzema ćwiczeniami; Julia go nie widzi, dopóki nie kupi lub nie dostanie prezentu.
+**Sprzedaż podcastu (zrealizowane):** nowy podcast jest „w przygotowaniu”; do sprzedaży wystawia go admin przyciskiem w `/admin/podcasty/[id]` (tabela `podcast_sale`, migracja 0010), tylko z nagraniem i co najmniej jednym ćwiczeniem. Jedna reguła w `lib/sale.ts` dla katalogu, `/zakup`, `/api/checkout`, wyborów z pakietu i ofert indywidualnych (do oferty: wystawione albo na zamówienie z nagraniem). Webhook i prezent admina nie sprawdzają wystawienia.
+**Numer podcastu (zrealizowane):** ludziom pokazujemy krótki numer `P-007` zamiast `_id` z Sanity (tabela `podcast_numbers`, migracja 0011, `lib/podcastNumber.ts`; nadawany raz, przy pierwszym wyświetleniu). Widoczny w panelu (lista, karta podcastu, karta użytkownika), w „Podsumowaniu zamówienia”, na „Moje konto”, w e-mailu z potwierdzeniem i w opisie płatności w Stripe. `_id` zostaje kluczem w systemie i w adresach.
 
 ### Flow 2: zakup
 Julia wybiera produkt → Stripe Checkout (PLN, BLIK/P24/karta/Klarna; checkbox zgody na natychmiastowy dostęp do treści cyfrowej i utratę prawa odstąpienia) → webhook `checkout.session.completed` zapisuje `purchases` i nadaje `entitlements` lub zwiększa `lesson_balance` → e-mail z potwierdzeniem → Customer Portal dostępny z konta.
@@ -165,10 +167,29 @@ Zgłoszone przez właściciela przy teście Flow 5. Kursant, który opłacił of
 - Umawianie lekcji bez kalendarza (migracja 0009, `lib/lessons.ts`): `lesson_requests` ma status `new` → `scheduled` (daty spotkań 50' i 30', czas lokalny Warszawy, drugie można dopisać później) → `done` albo `cancelled`. Admin umawia przy prośbie albo bez niej (`/admin/uzytkownicy/[id]#lekcje`); nie da się umówić więcej lekcji, niż zostało w saldzie. „Odbyta” zużywa lekcję z salda tak jak wcześniej. Kursant widzi umówione terminy; formularz „Umów lekcję” tylko gdy ma lekcję bez terminu i bez czekającej prośby. Pulpit `/admin`: prośby czekające, umówione lekcje, lekcje bez terminu.
 - `?error=` / `?ok=` przechodzą przez `messageKey` (`lib/messages.ts`): tylko klucze z dozwolonych prefiksów; kody Better Auth (np. `INVALID_TOKEN`) → `auth.errVerifyLink`, reszta jest pomijana.
 
+
+### Etap 7: ryzyka sprzedaży z góry (kod napisany, migracja 0012; niezacommitowany i nieprzetestowany na Macu, patrz „Następne zadanie”)
+Decyzje właściciela (30.11.2026): ważność 3 miesiące; zwrot za niewykorzystane = zapłacone − ceny katalogowe tego, co wykorzystane; pakiet liczony tylko z podcastów z poziomu kursanta.
+- **Poziom kursanta** (`users.level`, `levelDeclaredAt`, `levelVerifiedAt`; `lib/level.ts`, `lib/levelList.ts`): wymagany przy rejestracji, zmiana w „Moje konto” (`/api/account/level`; zmiana kasuje potwierdzenie), potwierdzenie przez admina w karcie kursanta („Zapisz i potwierdź”). Poziom deklarowany sam = reklamacje „za trudne / za łatwe” nieuwzględniane (regulamin; komunikacja na froncie www po prototypie).
+- **Dostępność pakietu** (`packageAvailability` w `lib/sale.ts`): pakiet (4 wybory) i Kontynuację (3) da się kupić tylko, gdy w sprzedaży jest co najmniej tyle podcastów z poziomu kursanta, których jeszcze nie ma, ile będzie miał ważnych wyborów po zakupie. Wybierać wolno z każdego poziomu. Sprawdza `/api/checkout`, `/zakup/[product]` i katalog; bez poziomu najpierw ustawienie poziomu. Kontynuacja zablokowana brakiem podcastów nie przedłuża swojego 30-dniowego okna (decyduje admin).
+- **Własność:** „Podcast + lekcja” nie przejdzie dla podcastu, który kursant już ma (checkout i strona zakupu).
+- **Ważność** (`lib/validity.ts`, `VALIDITY_MONTHS = 3`): wybory podcastów (`podcast_picks.expires_at`) i lekcje w transzach (`lesson_grants`: zakup, nagroda za polecenie od wykorzystania kodu, prezent admina, `opening` dla sald sprzed migracji). Oferta indywidualna: ważność ustawia admin (`offers.validity_months`, 1–24, domyślnie 3). Lekcje odbyte, umówione i czekające na termin zużywają transze od najwcześniej wygasającej, więc umówienie przed datą ważności chroni lekcję. Cron 03:30 UTC (`expireLessons`) zdejmuje wolne lekcje z wygasłych transz (saldo w dół, wpis `expired` w historii). Daty ważności: „Moje konto”, strona zakupu, oferta, karta kursanta.
+- **Zwrot za niewykorzystane** (`quoteUnusedRefund` / `refundUnused` w `lib/purchases.ts`): przycisk w karcie kursanta przy „Podcast + lekcja”, pakiecie i Kontynuacji (oferty indywidualne: ręcznie w Stripe). Kwota = zapłacone − wykorzystane podcasty × cena podcastu − wykorzystane lekcje × (cena „Podcast + lekcja” − cena podcastu); ceny ze Stripe. Wykorzystane = odbyte, umówione, czekające i przeterminowane. Jeden zwrot częściowy na zakup (`purchases.refunded_amount`). Najpierw zwrot w Stripe (Idempotency-Key), potem zabranie niewykorzystanych lekcji i wyborów; unieważnia niewykorzystany kod nagrody jak pełny zwrot. `charge.refunded` z częściowym zwrotem tylko się zapisuje; pełny zwrot cofa cały zakup jak wcześniej.
+- **Spory (chargeback):** webhook `charge.dispute.created` → `purchases.dispute_status = 'open'` + e-mail `admin.dispute` do `admin@`; `charge.dispute.closed` z `lost` cofa zakup jak pełny zwrot, inne statusy tylko się zapisują. Zakup ze sporem nie ma przycisku zwrotu.
+- **Panel `/admin`:** „Podcasty a wybory wg poziomu” (w sprzedaży, kursanci, niewykorzystane wybory): gdzie nagrać kolejne podcasty.
+- **Do zrobienia przez właściciela:** `npm run studio:deploy` (nowe pola tekstów), potem wgranie treści z `scripts/copy-0012.json` (Claude przez Sanity MCP); w Stripe Dashboard dodać zdarzenia `charge.dispute.created` i `charge.dispute.closed` do endpointu webhooka; zapisy w regulaminie (rozdz. 10).
+
+### Następne zadanie: prompt Etapu 7–8 (czeka na sygnał właściciela)
+Gdy właściciel napisze, że skończył test MVP z `docs/INSTRUKCJA.md`, wykonujemy `docs/PROMPT-CLAUDE-CODE-etap-7-8.md` w całości: najpierw Część A (sprawdzenie i domknięcie Etapu 7: typecheck, copy-check, build, migracja lokalna, teksty z `scripts/copy-0012.json` w Sanity, scenariusze z INSTRUKCJA, przegląd `refundUnused` / `shrinkGrants` / `packageAvailability`, commit), potem Część B (Etap 8: kalendarz). Wcześniej nie zaczynamy. Decyzji właściciela zapisanych w prompcie nie zmieniamy bez pytania; migracja `--remote` i push tylko po potwierdzeniu.
+
+### Etap 8: kalendarz (Część B promptu Etapu 7–8)
+Decyzje właściciela (30.11.2026): własna logika (bez Cal.com); zajętość z kalendarza Google właściciela przez prywatny adres iCal (sekret `GOOGLE_CALENDAR_ICS_URL`, `wrangler secret put`; tylko odczyt zajętości, bez Google API); kursant rezerwuje oba spotkania lekcji naraz (50' i 30' po nim); rezerwacja czeka na akceptację admina; przed płatnością za produkt z lekcją kursant widzi najbliższy wolny termin i, jeśli wypada po bieżącym tygodniu (do niedzieli), musi go zaakceptować checkboxem; rezerwacja dopiero po płatności w „Moje konto”.
+Do ustalenia przy budowie: grafik tygodniowy i wyjątki (panel), minimalne wyprzedzenie rezerwacji, odstęp między 50' a 30', zasady anulowania 24 h (rozdz. 10).
+
 ---
 
 ## 9. Poza zakresem prototypu
-Kalendarz rezerwacji lekcji (na razie saldo, umawianie mailowe i terminy wpisywane przez admina), wielu lektorów i Stripe Connect (prowizja), język ukraiński, B2B i dofinansowania z BUR, faktury i KSeF, praca nad wyglądem.
+wielu lektorów i Stripe Connect (prowizja), język ukraiński, B2B i dofinansowania z BUR, faktury i KSeF, praca nad wyglądem.
 
 **Po prototypie: newsletter i zgoda marketingowa.**
 - Na listę trafiają wyłącznie osoby z wyraźną zgodą marketingową: dziś `users.marketingConsent = 1` (checkbox przy rejestracji). Konta bez zgody i leady z Flow 5 (ich zgoda dotyczy tylko przygotowania oferty) nie trafiają.
@@ -177,7 +198,9 @@ Kalendarz rezerwacji lekcji (na razie saldo, umawianie mailowe i terminy wpisywa
 - Przed startem: treść zgody i polityki prywatności do sprawdzenia przez prawnika.
 
 ## 10. Kwestie otwarte (pytać właściciela, nie zgadywać)
+- **Panel lektora (przy rozwoju do wersji dla zewnętrznych lektorów):** lektor dodaje podcasty przez własny panel w aplikacji, a dokument `podcast` w Sanity tworzy się automatycznie. Lektor nie pracuje w Sanity Studio. Do rozstrzygnięcia i kontynuacji.
 - Treść regulaminu i polityki prywatności (właściciel dostarcza; system tylko wersjonuje i zapisuje akceptację).
+- **Regulamin musi zawierać (Etap 7):** ważność lekcji i wyborów podcastów 3 miesiące od zakupu (oferta: wg oferty), przepadek niewykorzystanych i nieumówionych; zasadę zwrotu za niewykorzystane (ceny katalogowe tego, co wykorzystane); poziom deklarowany na odpowiedzialność kursanta i reklamacje poziomu tylko przy poziomie potwierdzonym; pakiet sprzedawany tylko przy dostępnych podcastach na poziomie kursanta. Do sprawdzenia przez prawnika (prawo odstąpienia od niewykorzystanej części treści cyfrowych i usług).
 - **Warunki anulowania lekcji: do opracowania w regulaminie, potem do przeniesienia na system.** Dziś „Anuluj termin” w panelu zawsze zwraca lekcję do puli. Docelowo:
   - kursant anuluje **co najmniej 24 h** przed zaplanowaną lekcją → lekcja wraca do puli i umawiamy ją od nowa;
   - kursant anuluje **na mniej niż 24 h** → lekcja przepada (zużyta z salda z właściwą adnotacją w historii salda), a kursant dostaje e-mail **10 minut po zaplanowanej godzinie rozpoczęcia** lekcji.

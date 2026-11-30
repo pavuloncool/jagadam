@@ -4,11 +4,16 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import Turnstile, { type TurnstileHandle } from "../_components/Turnstile";
 import { authErrorKey, type AuthErrorKey } from "../_components/authErrors";
+import { LEVEL_KEYS, type LevelKey } from "../_components/levels";
 
 export type SignupLabels = Record<
   | "signup.name"
   | "signup.email"
   | "signup.password"
+  | "signup.level"
+  | "signup.levelChoose"
+  | "signup.levelNote"
+  | LevelKey
   | "signup.acceptTerms"
   | "signup.acceptPrivacy"
   | "signup.read"
@@ -42,6 +47,7 @@ export default function SignupForm({
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    if (!f.get("level")) return setError("error.level");
     if (!f.get("terms") || !f.get("privacy")) return setError("error.legal");
     if (!token) return setError("error.turnstile");
     setBusy(true);
@@ -59,6 +65,7 @@ export default function SignupForm({
           acceptTerms: termsVersion,
           acceptPrivacy: privacyVersion,
           marketing: f.get("marketing") === "on",
+          level: String(f.get("level")),
         }),
       });
       if (res.ok) return setDoneEmail(email);
@@ -88,6 +95,21 @@ export default function SignupForm({
         {labels["signup.password"]}
         <input name="password" type="password" required minLength={8} autoComplete="new-password" />
       </label>
+
+      <label>
+        {labels["signup.level"]}
+        <select name="level" required defaultValue="">
+          <option value="" disabled>
+            {labels["signup.levelChoose"]}
+          </option>
+          {LEVEL_KEYS.map((k) => (
+            <option key={k} value={k.slice("level.".length)}>
+              {labels[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted">{labels["signup.levelNote"]}</p>
 
       <label className="check">
         <input type="checkbox" name="terms" required />

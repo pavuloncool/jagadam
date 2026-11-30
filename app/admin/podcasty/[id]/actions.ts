@@ -4,6 +4,8 @@ import { env } from "cloudflare:workers";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
 import { validateExercise } from "@/lib/exercises";
+import { readiness } from "@/lib/sale";
+import { getPodcast } from "@/lib/sanity";
 
 const back = (podcastId: string, params?: Record<string, string>) =>
   `/admin/podcasty/${encodeURIComponent(podcastId)}${params ? `?${new URLSearchParams(params)}` : ""}`;
@@ -62,4 +64,22 @@ export async function moveExercise(podcastId: string, id: number, direction: "up
     );
   }
   redirect(back(podcastId));
+}
+
+/** Wystawia podcast do sprzedaży. Tylko płatny podcast z biblioteki z nagraniem i co najmniej jednym ćwiczeniem. */
+export async function listPodcast(podcastId: string) {
+  await assertAdmin();
+  const podcast = await getPodcast(podcastId, { fresh: true });
+  if (!podcast || podcast.isDemo || podcast.isPrivate || !(await readiness(podcast)).ready) {
+    redirect(back(podcastId, { error: "admin.sale.errNotReady" }));
+  }
+  await env.DB.prepare("INSERT OR IGNORE INTO podcast_sale (podcast_id) VALUES (?)").bind(podcastId).run();
+  redirect(back(podcastId, { ok: "admin.sale.okListed" }));
+}
+
+/** Wycofuje podcast ze sprzedaży. Kto już go ma, słucha dalej. */
+export async function unlistPodcast(podcastId: string) {
+  await assertAdmin();
+  await env.DB.prepare("DELETE FROM podcast_sale WHERE podcast_id = ?").bind(podcastId).run();
+  redirect(back(podcastId, { ok: "admin.sale.okUnlisted" }));
 }

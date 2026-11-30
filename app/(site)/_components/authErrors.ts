@@ -4,6 +4,7 @@ export const AUTH_ERROR_KEYS = [
   "error.turnstile",
   "error.legal",
   "error.legalOutdated",
+  "error.level",
   "error.invalidCredentials",
   "error.emailNotVerified",
   "error.passwordTooShort",
@@ -25,6 +26,8 @@ export async function authErrorKey(res: Response): Promise<AuthErrorKey> {
       return "error.legal";
     case "LEGAL_OUTDATED":
       return "error.legalOutdated";
+    case "LEVEL_REQUIRED":
+      return "error.level";
     case "INVALID_EMAIL_OR_PASSWORD":
       return "error.invalidCredentials";
     case "EMAIL_NOT_VERIFIED":

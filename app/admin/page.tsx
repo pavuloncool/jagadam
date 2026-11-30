@@ -2,7 +2,9 @@ import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
-import { getT } from "@/lib/sanity";
+import { LEVELS } from "@/lib/level";
+import { getOnSaleIds, isSellable } from "@/lib/sale";
+import { getAllPodcasts, getT } from "@/lib/sanity";
 
 export default async function AdminHome() {
   const t = await getT();
@@ -14,7 +16,7 @@ export default async function AdminHome() {
   ).first<{ users: number; exercises: number; purchases: number; new_leads: number }>();
   // Kto ma lekcje do umówienia i kto ostatnio o termin prosił.
   // Lekcje bez terminu (saldo minus umówione), prośby czekające na termin i najbliższe umówione.
-  const [toBook, requests, scheduled] = await Promise.all([
+  const [toBook, requests, scheduled, levelRows, podcasts, onSale] = await Promise.all([
     env.DB.prepare(
       `SELECT * FROM (
          SELECT u.id, u.name, u.email, b.updated_at,
@@ -31,7 +33,20 @@ export default async function AdminHome() {
       `SELECT r.id, r.meeting1_at, r.meeting2_at, u.id AS user_id, u.name FROM lesson_requests r JOIN users u ON u.id = r.user_id
        WHERE r.status = 'scheduled' ORDER BY r.meeting1_at LIMIT 50`,
     ).all<{ id: number; meeting1_at: string; meeting2_at: string | null; user_id: string; name: string }>(),
+    // Zapotrzebowanie na podcasty: kursanci i ich ważne, niewykorzystane wybory wg poziomu.
+    env.DB.prepare(
+      `SELECT u.level, COUNT(DISTINCT u.id) AS students,
+              COALESCE(SUM(CASE WHEN p.status = 'paid' AND k.expires_at > unixepoch() THEN k.picks_total - k.picks_used END), 0) AS picks
+       FROM users u
+       LEFT JOIN podcast_picks k ON k.user_id = u.id
+       LEFT JOIN purchases p ON p.id = k.purchase_id
+       WHERE u.level IS NOT NULL AND u.role != 'admin'
+       GROUP BY u.level`,
+    ).all<{ level: string; students: number; picks: number }>(),
+    getAllPodcasts(),
+    getOnSaleIds(),
   ]);
+  const byLevel = new Map(levelRows.results.map((r) => [r.level, r]));
 
   return (
     <>
@@ -87,6 +102,20 @@ export default async function AdminHome() {
         ))}
       </ul>
 
+      <h2>{t("admin.home.levelsTitle")}</h2>
+      <ul>
+        {LEVELS.map((l) => (
+          <li key={l}>
+            {t("admin.home.levelsRow", {
+              level: l,
+              listed: podcasts.filter((p) => p.level === l && isSellable(p, onSale)).length,
+              students: byLevel.get(l)?.students ?? 0,
+              picks: byLevel.get(l)?.picks ?? 0,
+            })}
+          </li>
+        ))}
+      </ul>
+      <p className="muted">{t("admin.home.levelsHint")}</p>
 
       <p className="muted">{t("admin.home.studioHint")}</p>
     </>

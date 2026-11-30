@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers";
+import { VALIDITY_MONTHS } from "@/lib/validity";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatDate } from "@/lib/format";
 import { DELIVERED_COUNT_SQL, offerItems, offerPodcastIds, offerUrl, suggestedMinimum, type Lead, type Offer } from "@/lib/offers";
+import { getOnSaleIds, isOfferable } from "@/lib/sale";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 import { assignOfferPodcast, cancelOffer, createOffer, resendOffer, setLeadClosed } from "./actions";
@@ -22,9 +24,10 @@ export default async function AdminLead({
   const lead = await env.DB.prepare("SELECT * FROM leads WHERE id = ?").bind(id).first<Lead>();
   if (!lead) notFound();
 
-  const [t, podcasts, offers, account] = await Promise.all([
+  const [t, podcasts, onSale, offers, account] = await Promise.all([
     getT(),
     getAllPodcasts(),
+    getOnSaleIds(),
     env.DB.prepare(
       `SELECT o.*, p.status AS p_status, u.name AS u_name,
               ${DELIVERED_COUNT_SQL} AS delivered
@@ -38,6 +41,8 @@ export default async function AdminLead({
       .first<{ id: string; name: string }>(),
   ]);
   const paid = podcasts.filter((p) => !p.isDemo);
+  // Do nowej oferty tylko gotowe podcasty (wystawione albo na zamówienie z nagraniem).
+  const offerable = podcasts.filter((p) => isOfferable(p, onSale));
   const titles = new Map(podcasts.map((p) => [p._id, pick(p.title) ?? p._id]));
   const hint = suggestedMinimum(lead.podcasts_count ?? 0, lead.lessons_count ?? 0);
 
@@ -189,11 +194,15 @@ export default async function AdminLead({
                 {t("admin.offer.custom")}
                 <input name="custom" type="number" min={0} max={50} defaultValue={lead.podcasts_count ?? 0} />
               </label>
+              <label>
+                {t("admin.offer.validity")}
+                <input name="validity" type="number" min={1} max={24} defaultValue={VALIDITY_MONTHS} />
+              </label>
             </div>
-            {paid.length > 0 && (
+            {offerable.length > 0 && (
               <fieldset>
                 <legend>{t("admin.offer.existing")}</legend>
-                {paid.map((p) => (
+                {offerable.map((p) => (
                   <label key={p._id} className="check">
                     <input type="checkbox" name="podcastId" value={p._id} />
                     <span>

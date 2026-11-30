@@ -5,6 +5,7 @@ import { safeNext } from "@/lib/safeNext";
 import { getCurrentLegal, getStrings } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import { AUTH_ERROR_KEYS } from "../_components/authErrors";
+import { LEVEL_KEYS } from "../_components/levels";
 import SignupForm from "./SignupForm";
 
 const KEYS = [
@@ -12,6 +13,10 @@ const KEYS = [
   "signup.name",
   "signup.email",
   "signup.password",
+  "signup.level",
+  "signup.levelChoose",
+  "signup.levelNote",
+  ...LEVEL_KEYS,
   "signup.acceptTerms",
   "signup.acceptPrivacy",
   "signup.read",

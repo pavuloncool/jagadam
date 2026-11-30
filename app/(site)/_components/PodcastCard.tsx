@@ -12,11 +12,14 @@ export default async function PodcastCard({
   t,
   badge,
   player = false,
+  number,
 }: {
   podcast: Podcast;
   t: T;
   badge?: string;
   player?: boolean;
+  /** Krótki numer podcastu (np. P-007, do reklamacji): na „Moje konto”. */
+  number?: string;
 }) {
   const href = `/podcast/${encodeURIComponent(podcast._id)}`;
   return (
@@ -27,6 +30,7 @@ export default async function PodcastCard({
         {badge && <small className="badge">{badge}</small>}
       </h3>
       {podcast.description && <p>{pick(podcast.description)}</p>}
+      {number && <p className="muted">{t("podcast.id", { id: number })}</p>}
       {player && (
         <AudioPlayer
           podcastId={podcast._id}

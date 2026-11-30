@@ -5,7 +5,9 @@ import { formatDate } from "@/lib/format";
 import { formatMeeting, getLessonState } from "@/lib/lessons";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getPendingOffer, listUserOffers } from "@/lib/offers";
-import { getContinuationBase, picksLeft } from "@/lib/purchases";
+import { getUserLevel, LEVELS } from "@/lib/level";
+import { getContinuationBase, picksByExpiry, picksLeft } from "@/lib/purchases";
+import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { getPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
@@ -22,8 +24,9 @@ export default async function AccountPage({
   const error = messageKey(params.error, ["account."], VERIFY_LINK_ERROR);
   // Komunikaty prośby o termin pokazujemy przy lekcjach, resztę na górze strony.
   const isLessonMsg = (k?: string) => !!k?.startsWith("account.request.");
+  const isLevelMsg = (k?: string) => !!k?.startsWith("account.level.");
 
-  const [ents, lessons, hasCustomer, picks, base, offers, pending] = await Promise.all([
+  const [ents, lessons, hasCustomer, picks, base, offers, pending, level, picksExpiry] = await Promise.all([
     env.DB.prepare("SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at")
       .bind(session.user.id)
       .all<{ podcast_id: string; source: string }>(),
@@ -35,10 +38,13 @@ export default async function AccountPage({
     getContinuationBase(session.user.id),
     listUserOffers(session.user.id),
     getPendingOffer(session.user.id, session.user.email),
+    getUserLevel(session.user.id),
+    picksByExpiry(session.user.id),
   ]);
   const results = ents.results;
   const [t, podcasts] = await Promise.all([getT(), getPodcasts([...new Set([...results.map((r) => r.podcast_id), ...offers.flatMap((o) => o.ready)])])]);
   const byId = new Map(podcasts.map((p) => [p._id, p]));
+  const numbers = await getPodcastNumbers(results.filter((r) => r.source !== "demo").map((r) => r.podcast_id));
   const { total, left } = lessons;
   const custom = new Set(offers.flatMap((o) => o.ready));
   const notice = (key: string | undefined, cls: "notice" | "error") =>
@@ -55,8 +61,38 @@ export default async function AccountPage({
       <p>
         <Link href="/konto/polec">{t("account.refer")}</Link>
       </p>
-      {!isLessonMsg(ok) && notice(ok, "notice")}
-      {!isLessonMsg(error) && notice(error, "error")}
+      {!isLessonMsg(ok) && !isLevelMsg(ok) && notice(ok, "notice")}
+      {!isLessonMsg(error) && !isLevelMsg(error) && notice(error, "error")}
+
+      <section id="poziom" className={level.level ? undefined : "notice"}>
+        <h2>{t("account.level.title")}</h2>
+        {isLevelMsg(ok) && notice(ok, "notice")}
+        {isLevelMsg(error) && notice(error, "error")}
+        {level.level ? (
+          <p>
+            {t("account.level.current", { level: t(`level.${level.level}`) })} ·{" "}
+            {level.verifiedAt
+              ? t("account.level.verified", { date: formatDate(Date.parse(level.verifiedAt) / 1000) })
+              : t("account.level.self")}
+          </p>
+        ) : (
+          <p>{t("account.level.missing")}</p>
+        )}
+        <form method="post" action="/api/account/level" className="row">
+          <select name="level" required defaultValue={level.level ?? ""}>
+            <option value="" disabled>
+              {t("signup.levelChoose")}
+            </option>
+            {LEVELS.map((l) => (
+              <option key={l} value={l}>
+                {t(`level.${l}`)}
+              </option>
+            ))}
+          </select>
+          <button type="submit">{t("account.level.change")}</button>
+        </form>
+        <p className="muted">{t("account.level.note")}</p>
+      </section>
 
       {pending && (
         <p className="notice">
@@ -121,6 +157,13 @@ export default async function AccountPage({
           {lessons.free > 0 && lessons.scheduled.length + lessons.pending.length > 0 && (
             <p>{t("account.lessons.free", { n: lessons.free })}</p>
           )}
+          {lessons.validity.length > 0 && (
+            <ul>
+              {lessons.validity.map((v) => (
+                <li key={v.expiresAt}>{t("account.lessons.validUntil", { n: v.n, date: formatDate(v.expiresAt) })}</li>
+              ))}
+            </ul>
+          )}
           {lessons.free > 0 && (
             <form method="post" action="/api/lessons/request" className="form">
               <label>
@@ -137,6 +180,12 @@ export default async function AccountPage({
       {picks > 0 && (
         <p className="notice">
           {t("account.picksLeft", { n: picks })} <Link href="/podcasty#dokup">{t("account.picksCta")}</Link>
+          {picksExpiry.map((v) => (
+            <span key={v.expiresAt}>
+              <br />
+              {t("account.picksUntil", { n: v.n, date: formatDate(v.expiresAt) })}
+            </span>
+          ))}
         </p>
       )}
       {base && (
@@ -152,7 +201,7 @@ export default async function AccountPage({
         const p = byId.get(r.podcast_id);
         if (!p) return null;
         return (
-          <PodcastCard key={p._id} podcast={p} t={t} badge={
+          <PodcastCard key={p._id} podcast={p} t={t} number={numbers.get(r.podcast_id)} badge={
               r.source === "demo" ? t("account.demoBadge") : custom.has(r.podcast_id) ? t("account.customBadge") : undefined
             } />
         );
