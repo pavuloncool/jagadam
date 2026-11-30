@@ -4,7 +4,7 @@
   "account_id": "e04339101b73d58784823be776676566",
   "compatibility_date": "2026-11-28",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "vinext/server/fetch-handler",
+  "main": "./worker/index.ts",
   "assets": {
     "directory": "dist/client",
     "html_handling": "none",
@@ -23,7 +23,12 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "jagadam-audio" }],
+  "r2_buckets": [
+    { "binding": "AUDIO", "bucket_name": "jagadam-audio" },
+    { "binding": "BACKUPS", "bucket_name": "jagadam-backups" }
+  ],
+  // Eksport D1 → R2 (poniedziałek 03:00 UTC) i retencja kont (codziennie 03:30 UTC); zob. worker/index.ts.
+  "triggers": { "crons": ["0 3 * * 1", "30 3 * * *"] },
   "vars": {
     "SANITY_PROJECT_ID": "3awqtn6e",
     "SANITY_DATASET": "production",
@@ -42,6 +47,8 @@
     // Obsługa kursantów: nowy zakup, prośba o termin, wykorzystany kod za polecenie (reply-to = kursant).
     "CONTACT_EMAIL": "kontakt@jagadam.online",
     // Nadawca wszystkich e-maili (Resend; domena jagadam.online zweryfikowana).
-    "EMAIL_FROM": "Jagadam <kontakt@jagadam.online>"
+    "EMAIL_FROM": "Jagadam <kontakt@jagadam.online>",
+    // Token beacona Cloudflare Web Analytics (publiczny). Pusty = skrypt się nie renderuje.
+    "CF_ANALYTICS_TOKEN": ""
   }
 }

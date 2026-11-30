@@ -39,3 +39,6 @@ npm run build && npm run deploy
 - Upload audio: panel admina (`/admin/podcasty/<id>`), limit 95 MB na plik. Wymaga sekretu `SANITY_API_WRITE_TOKEN` (token Editor) do zapisania `audioKey` w Sanity.
 - Zapytania do Sanity mają `cache: "no-store"`, bo pamięć fetch vinext potrafi trzymać odpowiedzi bez końca; teksty interfejsu są cache'owane w pamięci Workera przez 60 s.
 - Nadanie roli admin: `npx wrangler d1 execute jagadam-db --remote --command "UPDATE users SET role='admin' WHERE email='…'"`.
+- Worker ma własny punkt wejścia `worker/index.ts` (handler vinext + `scheduled`). Crony z `wrangler.jsonc`: eksport D1 → R2 `jagadam-backups/d1/RRRR-MM-DD.sql` w poniedziałki 03:00 UTC (`lib/backup.ts`, kopie 12 tygodni) i codzienne usuwanie kont bez logowania od 12 miesięcy (`lib/retention.ts`). Lokalnie: `curl "localhost:3000/cdn-cgi/handler/scheduled?cron=0+3+*+*+1"`.
+- Cloudflare Web Analytics: token beacona w `CF_ANALYTICS_TOKEN` (`wrangler.jsonc`); pusty = bez skryptu.
+- Instrukcja użytkownika i scenariusz testu MVP: `docs/INSTRUKCJA.md`.
