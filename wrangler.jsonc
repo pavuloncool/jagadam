@@ -43,6 +43,9 @@
     // Polecenia: polecony wyda w 30 dni co najmniej tyle (grosze, po zwrotach) → ambasador dostaje kod na REFERRAL_CREDIT.
     "REFERRAL_SPEND_THRESHOLD": "30000",
     "REFERRAL_CREDIT": "10000",
+    // Koszyk podcastów: rabat(n) = MAX × (1 − e^(−(n − 1) / K)); 2 szt. 5,67%, 4 szt. 12,64%, 8 szt. 18,06%, nie więcej niż MAX.
+    "CART_DISCOUNT_MAX": "0.20",
+    "CART_DISCOUNT_K": "3",
     // Sprawy techniczne (np. zakup do ręcznej weryfikacji).
     "ADMIN_EMAIL": "admin@jagadam.online",
     // Obsługa kursantów: nowy zakup, prośba o termin, wykorzystany kod za polecenie (reply-to = kursant).

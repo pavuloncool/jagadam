@@ -26,6 +26,7 @@ export default async function CatalogPage({
 
   const owned = new Set<string>();
   const avail: Record<string, PackageAvailability> = {};
+  const inCart = new Set<string>();
   if (session) {
     const [ents] = await Promise.all([
       env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?")
@@ -33,6 +34,10 @@ export default async function CatalogPage({
         .all<{ podcast_id: string }>(),
     ]);
     ents.results.forEach((r) => owned.add(r.podcast_id));
+    const cart = await env.DB.prepare("SELECT podcast_id FROM cart_items WHERE user_id = ?")
+      .bind(session.user.id)
+      .all<{ podcast_id: string }>();
+    cart.results.forEach((r) => inCart.add(r.podcast_id));
     for (const k of PACKAGES) avail[k] = await packageAvailability(session.user.id, PRODUCTS[k].picks);
   }
   // Posiadane podcasty (bez demo, także na zamówienie) tylko do słuchania; sprzedaż osobno w „Dokup”.
@@ -47,6 +52,11 @@ export default async function CatalogPage({
       <p>{t("catalog.intro")}</p>
 
       {ok && <p className="notice">{t(ok)}</p>}
+      {inCart.size > 0 && (
+        <p className="notice">
+          <Link href="/koszyk">{t("catalog.cartLink", { n: inCart.size })}</Link>
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {t(error)}
@@ -112,6 +122,12 @@ export default async function CatalogPage({
                 <Link className="button" href={`/zakup/podcast${q}`}>
                   {t("catalog.buy", { price: catalog.podcast.price })}
                 </Link>
+                {session && (
+                  <form method="post" action="/api/cart/add">
+                    <input type="hidden" name="podcastId" value={p._id} />
+                    <button type="submit">{t(inCart.has(p._id) ? "catalog.inCart" : "catalog.addToCart")}</button>
+                  </form>
+                )}
                 <Link className="button" href={`/zakup/podcast_lesson${q}`}>
                   {t("catalog.buyWithLesson", { price: catalog.podcast_lesson.price })}
                 </Link>

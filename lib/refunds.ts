@@ -47,12 +47,15 @@ const loadPurchase = (purchaseId: number) =>
     .bind(purchaseId)
     .first<Purchase>();
 
-/** Liczba podcastów w koszyku (część C); dla innych produktów 0. */
-async function cartSize(purchaseId: number) {
-  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM entitlements WHERE purchase_id = ?")
+/** Koszyk: wartość katalogowa (przed rabatem) zapisana w szkicu zakupu. */
+async function cartCatalog(purchaseId: number) {
+  const row = await env.DB.prepare(
+    `SELECT d.catalog_amount AS v FROM checkout_drafts d
+     WHERE d.stripe_session_id = (SELECT stripe_session_id FROM purchases WHERE id = ?)`,
+  )
     .bind(purchaseId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
+    .first<{ v: number | null }>();
+  return row?.v ?? null;
 }
 
 /** Wartość katalogowa zakupu (suma cen katalogowych jego elementów) w groszach; null = brak cennika (oferta). */
@@ -67,7 +70,7 @@ async function catalogValue(p: Purchase, podcast: number, withLesson: number) {
     case "lesson_package8":
       return 8 * withLesson;
     case "podcast_cart":
-      return (await cartSize(p.id)) * podcast;
+      return await cartCatalog(p.id);
     default:
       return null;
   }

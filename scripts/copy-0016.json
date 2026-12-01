@@ -1,0 +1,31 @@
+{
+  "_note": "Etap 9 (1.12.2026): koszyk podcastów z rabatem ilościowym. Wgrane przez Sanity MCP.",
+  "copy": {
+    "copyCatalog": {
+      "catalog.addToCart": "Do koszyka",
+      "catalog.inCart": "W koszyku ✓",
+      "catalog.cartLink": "Koszyk: {n} podcastów – przejdź do płatności",
+      "catalog.cartAdded": "Dodano do koszyka. Każdy kolejny podcast w koszyku obniża cenę."
+    },
+    "copyCart": {
+      "cart.title": "Koszyk",
+      "cart.empty": "Koszyk jest pusty.",
+      "cart.remove": "Usuń",
+      "cart.catalog": "{n} × {price} = {total}",
+      "cart.discount": "Rabat za ilość: {percent}% (−{amount})",
+      "cart.total": "Do zapłaty: {total} ({perItem} za podcast)",
+      "cart.hint": "Każdy kolejny podcast w koszyku obniża cenę, coraz mniej, najwyżej o 20%.",
+      "cart.continue": "Dodaj kolejne podcasty"
+    },
+    "copyAdmin": {
+      "admin.product.podcast_cart": "Koszyk podcastów"
+    }
+  },
+  "product": {
+    "product-podcast_cart": {
+      "key": "podcast_cart",
+      "name": "Podcasty z biblioteki",
+      "description": "Kilka podcastów z ćwiczeniami w jednym zakupie. Każdy kolejny podcast obniża cenę (najwyżej o 20%)."
+    }
+  }
+}

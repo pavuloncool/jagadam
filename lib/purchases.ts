@@ -1,4 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { CART_PRODUCT } from "@/lib/cart";
 import { sendTemplateEmail } from "@/lib/email";
 import { getOffer, OFFER_PRODUCT, offerPodcastIds } from "@/lib/offers";
 import { PRODUCTS, isProductKey } from "@/lib/products";
@@ -79,6 +80,20 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
       offerInactive: offer.status === "cancelled" || offer.status === "refunded",
     };
   }
+  if (product === CART_PRODUCT) {
+    // Koszyk: podcasty ze szkicu zakupu, bez lekcji.
+    const draft = await getDraft(s);
+    if (!draft) return null;
+    return {
+      podcastIds: draft.podcastIds,
+      podcastIdCol: null,
+      lessons: 0,
+      offerId: null,
+      draftId: draft.id,
+      validityMonths: VALIDITY_MONTHS,
+      lessonsExpireSql: expiresSql(),
+    };
+  }
   if (!isProductKey(product)) return null;
   const cfg = PRODUCTS[product];
   const draft = await getDraft(s);
@@ -146,7 +161,7 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
 
   const userId = s.metadata.user_id ?? s.client_reference_id;
   const product = s.metadata.product;
-  if (!userId || !(isProductKey(product) || product === OFFER_PRODUCT)) {
+  if (!userId || !(isProductKey(product) || product === OFFER_PRODUCT || product === CART_PRODUCT)) {
     console.error("[stripe] sesja bez user_id/product", s.id);
     return recordOnly(eventId, type);
   }
@@ -221,6 +236,10 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
          WHERE draft_id = ? AND status = 'held'`,
       ).bind(s.id, approvalSec, draftId),
       env.DB.prepare("UPDATE checkout_drafts SET status = 'paid' WHERE id = ?").bind(draftId),
+      // Kupione podcasty znikają z koszyka.
+      env.DB.prepare(
+        "DELETE FROM cart_items WHERE user_id = ? AND podcast_id IN (SELECT value FROM json_each((SELECT podcast_ids FROM checkout_drafts WHERE id = ?)))",
+      ).bind(userId, draftId),
     );
   }
   if (offerId) {
