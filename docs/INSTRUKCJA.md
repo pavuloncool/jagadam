@@ -26,7 +26,7 @@ Loginy i hasła są w pliku **`.test-accounts`** w repozytorium (sekcja „worke
 | Osoba               | Adres                     | Stan przed testem                                                                   |
 | ------------------- | ------------------------- | ----------------------------------------------------------------------------------- |
 | Admin (Ty)          | admin@jagadam.online      | gotowe, rola admin                                                                  |
-| Julia (ambasadorka) | julia@neoneon.online      | **gotowe**: e-mail potwierdzony, kod polecający `JULIA321`, tylko demo, bez zakupów |
+| Julia (ambasadorka) | julia@neoneon.online      | **gotowe**: e-mail potwierdzony, kod `JULIA321`, poziom A2, demo + prezent z rozdz. 2, bez zakupów |
 | Prospekt            | prospekt@neoneon.online   | konta nie ma; zakładasz je w rozdz. 1                                               |
 | Magda               | magda@neoneon.online      | konta nie ma; zakładasz je w rozdz. 5 z linku Julii                                 |
 | Ola, Ewa            | ola@ / ewa@neoneon.online | kont nie ma; potrzebne tylko do testów brzegowych poleceń (rozdz. 5.4–5.5)          |
@@ -143,7 +143,7 @@ Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę
 4. Pakiet 8 (940 zł): to samo z 8 podcastami i 8 terminami w oknie **8 tygodni**.
 
 ### 3.4. Brak akceptacji, odrzucenie, porzucona płatność
-1. **Odrzucenie:** Julia kupuje „Podcast + lekcja”. Admin → Kalendarz → zaznacz „potwierdzam” → **Odrzuć**. Stripe: pełny zwrot; Julia traci ten podcast i lekcję; e-mail „Nie mogę potwierdzić terminów – zwrot pieniędzy”; termin wolny.
+1. **Odrzucenie:** Julia kupuje „Podcast + lekcja”. Admin → Kalendarz → **Odrzuć** → w oknie z ostrzeżeniem (imię, terminy, „pełny zwrot”) **Potwierdzam**; „Nie, wróć” niczego nie zmienia. Stripe: pełny zwrot; Julia traci ten podcast i lekcję; e-mail „Nie mogę potwierdzić terminów – zwrot pieniędzy”; termin wolny.
 2. **Brak decyzji w 24 h:** to samo dzieje się samo (cron co 10 min). Test bez czekania: poproś Claude o cofnięcie `approval_deadline` rezerwacji w D1; po ≤ 10 min zakup jest zwrócony, e-mail „Terminy niepotwierdzone w 24 godziny…”.
 3. **Porzucona płatność:** wybierz termin, przejdź do Stripe i zamknij kartę. Po 30 min (wygaśnięcie sesji) termin znów jest wolny.
 4. **Wyścig:** Julia i Magda w dwóch oknach wybierają ten sam termin i klikają „Przejdź do płatności” prawie naraz: jedna trafia do Stripe, druga wraca do wyboru z komunikatem „Któryś z wybranych terminów właśnie się zajął”.
@@ -221,10 +221,10 @@ Stripe → Workbench → Webhooks → endpoint → **Event deliveries** → zdar
 
 ## 6. Lekcje po zakupie (Julia i Admin)
 
-1. **Zmiana terminu:** Julia → „Twoje terminy” → **Zmień termin** (tylko ≥ 24 h przed lekcją, raz na lekcję) → nowy termin w oknie zakupu → „Prośba o zmianę terminu wysłana”. Do decyzji obowiązuje stary termin. Admin → Kalendarz → „Prośby o zmianę terminu” → **Akceptuj** albo **Zostaw stary termin**; Julia dostaje e-mail. Drugiej zmiany tej samej lekcji nie ma.
-2. **Anulowanie ≥ 24 h:** **Anuluj** → lekcja wraca do puli; Admin dostaje e-mail. Julia → **Umów lekcję** → wybiera nowy termin (czeka na akceptację; odrzucenie albo brak decyzji = lekcja wraca do puli).
-3. **Anulowanie < 24 h:** przycisk „Anuluj (lekcja przepadnie)” → lekcja przepada (historia salda: „Przepadła”); 10 min po planowanym początku Julia dostaje e-mail.
-4. **Nieobecność:** Admin → Kalendarz → przy lekcji **Nieobecność** (od 3 h przed lekcją) → lekcja przepada, e-mail jak wyżej.
+1. **Zmiana terminu:** Julia → „Twoje terminy” → **Zmień termin** (tylko ≥ 24 h przed lekcją, raz na lekcję) → nowy termin w oknie zakupu → okno „Zmienić termin z … na …? Termin można zmienić tylko raz…” → **Potwierdzam** → „Prośba o zmianę terminu wysłana”. Do decyzji obowiązuje stary termin. Admin → Kalendarz → „Prośby o zmianę terminu” → **Akceptuj** albo **Zostaw stary termin**; Julia dostaje e-mail. Drugiej zmiany tej samej lekcji nie ma.
+2. **Anulowanie ≥ 24 h:** **Anuluj** → okno „Anulować lekcję …? Lekcja wróci do puli…” → **Potwierdzam** (sprawdź też „Nie, wróć”: nic się nie zmienia) → lekcja wraca do puli; Admin dostaje e-mail. Julia → **Umów lekcję** → wybiera nowy termin (czeka na akceptację; odrzucenie albo brak decyzji = lekcja wraca do puli).
+3. **Anulowanie < 24 h:** przycisk „Anuluj (lekcja przepadnie)” → okno z ostrzeżeniem, że lekcja przepadnie → **Potwierdzam** → lekcja przepada (historia salda: „Przepadła”); 10 min po planowanym początku Julia dostaje e-mail.
+4. **Nieobecność:** Admin → Kalendarz → przy lekcji **Nieobecność** (od 3 h przed lekcją) → okno z ostrzeżeniem → **Potwierdzam** → lekcja przepada, e-mail jak wyżej.
 5. **Odbyta:** Admin → Julia → „Umawianie lekcji” → **Odbyta** → saldo: wykorzystane +1.
 6. **Lekcje bez rezerwacji przy zakupie** (prezent admina, oferta indywidualna): Julia → **Umów lekcję** w oknie (prezent: 4 tygodnie od otrzymania, oferta: okres z oferty); nieumówione po oknie przepadają (cron dzienny).
 
