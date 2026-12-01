@@ -1,6 +1,6 @@
 # Jagadam: instrukcja użytkownika i scenariusz testu MVP
 
-Ta instrukcja prowadzi przez wszystkie przepływy z `CLAUDE.md` (Flow 1–5, panel admina, porządki w koncie z Etapu 6) oraz przez rzeczy działające w tle. Każdy rozdział to kilka kroków i lista tego, co masz zobaczyć. Na końcu jest lista kontrolna do odhaczenia.
+Ta instrukcja prowadzi przez wszystkie przepływy z `CLAUDE.md` (Flow 1–5, panel admina, Etapy 6–9: konto, zwroty, kalendarz z rezerwacją przy zakupie, koszyk) oraz przez rzeczy działające w tle. Każdy rozdział to kilka kroków i lista tego, co masz zobaczyć. Na końcu jest lista kontrolna do odhaczenia.
 
 Test robisz na **https://jagadam.pavulon-cool.workers.dev** ze **Stripe w trybie Sandbox**: żadna płatność nie jest prawdziwa.
 
@@ -49,7 +49,7 @@ Najprościej: każda osoba w osobnym oknie prywatnym albo innej przeglądarce. A
 
 ### Kolejność
 
-Rozdziały tworzą jedną historię i najlepiej iść po kolei: Prospekt poznaje stronę → Admin dodaje podcast → Julia kupuje i słucha → Julia poleca Magdę → lekcje → Prospekt zamawia ofertę indywidualną. Całość zajmuje około 2 godzin.
+Rozdziały tworzą jedną historię i najlepiej iść po kolei: Prospekt poznaje stronę → Admin dodaje podcast i ustawia kalendarz → Julia kupuje (z rezerwacją terminów) i słucha → Julia poleca Magdę → lekcje po zakupie → Prospekt zamawia ofertę indywidualną. Całość zajmuje około 2,5 godziny.
 
 ---
 
@@ -112,75 +112,66 @@ afconvert -f m4af -d aac ~/Desktop/jagadam-test.aiff ~/Desktop/jagadam-test.m4a
 
 ---
 
-## 3. Flow 2: zakupy (Julia)
+## 3. Kalendarz i zakupy (Admin, Julia)
 
-**Kto:** Julia; Admin sprawdza w panelu; Stripe Dashboard w trzeciej karcie.
+### 3.0. Kalendarz: przygotowanie (Admin)
+1. Prywatny adres iCal kalendarza Google: Google Calendar → ustawienia kalendarza → „Integracja kalendarza” → **Tajny adres w formacie iCal** → skopiuj do schowka i poproś Claude o zapisanie sekretu `GOOGLE_CALENDAR_ICS_URL` (skrypt ze schowka; adres nie trafia do repo ani do logów).
+2. Admin → **Kalendarz**: na górze „Kalendarz Google: zajętość pobrana.” (bez sekretu: „nie jest podłączony”, a na produkcji rezerwacje są zablokowane).
+3. **Godziny pracy:** dodaj przedziały na dni tygodnia (np. pon–pt 9:00–20:00). Bez nich kursanci nie zobaczą terminów.
+4. **Ustawienia:** krok siatki 30 min, przerwa 40 min, najwyżej 6 lekcji dziennie, wyprzedzenie 48 h (wartości startowe; zmieniasz w panelu).
+5. **Wyjątek:** dodaj np. jutrzejszy dzień 0:00–24:00 („urlop”). W tym dniu nie ma terminów. Usuń wyjątek.
+6. **Wydarzenie w Google blokuje termin:** w Kalendarzu Google dodaj wydarzenie za 3 dni, 12:00–13:00. Po maks. 5 minutach na stronie zakupu (3.2) w tym dniu nie ma terminów od 11:00 do 13:30 (lekcja 50' + przerwa 40' przed i po wydarzeniu).
 
-Przy każdym zakupie: na stronie „Podsumowanie zamówienia” musisz zaznaczyć zgodę na natychmiastowy dostęp do treści cyfrowej i utratę prawa odstąpienia (bez niej: „Zaznacz zgodę…”). Potem **Przejdź do płatności** → Stripe Checkout w PLN.
-
-**Kupujesz jako Julia**
-### 3.1. Podcast 49 zł (karta) ✅ 
-1. **Podcasty** → przy „TEST 2 — rozmowa o pracę” **Kup podcast – 49 zł** → zgoda → płatność kartą `4242…`.
+### 3.1. Podcast 49 zł (karta)
+Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę (dla podcastu: na dostarczenie treści cyfrowej przed upływem 14 dni i utratę prawa odstąpienia; dla produktów z lekcjami dodatkowo żądanie rozpoczęcia lekcji przed upływem terminu i zasady odstąpienia od lekcji). Bez zgody: „Zaznacz zgodę…”.
+1. Julia → **Podcasty** → przy „TEST 2” **Kup podcast – 49 zł** → zgoda → karta `4242…`.
 2. Strona sukcesu: „Płatność przyjęta…”. Podcast jest w „Moje konto”.
-3. E-mail z potwierdzeniem przychodzi na julia@; na kontakt@ przychodzi „Nowy zakup”.
-4. **Odśwież stronę sukcesu** kilka razy. Admin → Użytkownicy → Julia → „Zakupy”: nadal **jeden** zakup.
+3. E-mail z potwierdzeniem na julia@ zawiera treść zgody i jej datę; na kontakt@ „Nowy zakup”.
+4. **Odśwież stronę sukcesu** kilka razy: w panelu nadal **jeden** zakup.
 
-### 3.2. Podcast + lekcja 149 zł (BLIK) ✅ 
-1. Przy „TEST 3 — w restauracji” **Podcast z lekcją – 149 zł** → płatność BLIK `123456`.
-2. Strona sukcesu może najpierw pokazać „Czekamy na potwierdzenie płatności…” i odświeżyć się sama (BLIK potwierdza się asynchronicznie).
-3. „Moje konto”: podcast TEST 3, „Lekcje: Zostało 1 z 1”, oraz zaproszenie „Do {data} możesz dokupić Kontynuację pakietu za 400 zł”.
+### 3.2. Podcast + lekcja 129 zł z rezerwacją (BLIK)
+1. Przy „TEST 3” **Podcast z lekcją – 129 zł**. Krok 2: lista wolnych terminów (czas polski) w oknie 4 tygodni, najwcześniej 48 h od teraz. Zaznacz 1 termin → **Dalej**.
+2. Podsumowanie: podcast, termin, „Lektor potwierdzi terminy w ciągu 24 godzin…”, zgoda → BLIK `123456`.
+3. **Trzymanie 30 min:** zanim zapłacisz, w drugim oknie (np. jako Magda) otwórz zakup i sprawdź: wybrany termin i sąsiednie (z przerwą 40 min) są niedostępne. Po lekcji o 15:30 najbliższy wolny termin to 17:00.
+4. Po płatności: Admin dostaje e-mail „Rezerwacja do akceptacji”; Julia w „Moje konto” → „Twoje terminy”: termin „czeka na potwierdzenie lektora (do …)”.
+5. Admin → **Kalendarz** → „Rezerwacje do akceptacji” (licznik czasu) → **Akceptuj**. Julia dostaje e-mail „Terminy lekcji potwierdzone”; termin bez dopisku.
 
-### 3.3. Kontynuacja 400 zł (Przelewy24) ✅ 
-1. „Moje konto” → **Zobacz Kontynuację**. Podsumowanie liczy: lekcja 149 + Kontynuacja 400 = pakiet 549.
-2. Zapłać przez Przelewy24.
-3. „Moje konto”: „Zostało 4 z 4 lekcji”, „Podcasty do wyboru w ramach pakietu: 3.” → **Wybierz w katalogu** → przy podcaście **Wybierz w ramach pakietu (zostało 3)**. Wybierz jeden („Podcast dodany do Twojego konta.”).
-4. Wejdź jeszcze raz na `/zakup/package_continuation`: Kontynuacji nie da się kupić drugi raz („Kontynuacja jest dostępna przez 30 dni od zakupu…, raz na taki zakup”).
+### 3.3. Pakiet 4 lekcji 490 zł (Przelewy24) i pakiet 8 lekcji 940 zł (Klarna)
+1. Julia musi mieć ustawiony poziom (3.5a). **Kup pakiet – 490 zł** → krok 1: zaznacz 4 podcasty (najpierw z jej poziomu) → krok 2: zaznacz 4 terminy w ciągu 4 tygodni → podsumowanie → Przelewy24.
+2. Dwa terminy za blisko siebie (np. 10:00 i 10:30 tego samego dnia): komunikat „Wybrane terminy są za blisko siebie…”.
+3. Po płatności: 4 podcasty w „Moje konto”, saldo +4, 4 terminy czekają na akceptację. Admin akceptuje cały zakup jednym przyciskiem.
+4. Pakiet 8 (940 zł): to samo z 8 podcastami i 8 terminami w oknie **8 tygodni**.
 
-### 3.4. Pakiet 4 lekcji 549 zł (Klarna ✅  albo karta 3D Secure) 
-1. **Podcasty** → **Kup pakiet – 549 zł** → zapłać.
-2. Saldo rośnie o 4 lekcje; wybory pakietu rosną o 4. Wybierz jeden podcast.
+### 3.4. Brak akceptacji, odrzucenie, porzucona płatność
+1. **Odrzucenie:** Julia kupuje „Podcast + lekcja”. Admin → Kalendarz → zaznacz „potwierdzam” → **Odrzuć**. Stripe: pełny zwrot; Julia traci ten podcast i lekcję; e-mail „Nie mogę potwierdzić terminów – zwrot pieniędzy”; termin wolny.
+2. **Brak decyzji w 24 h:** to samo dzieje się samo (cron co 10 min). Test bez czekania: poproś Claude o cofnięcie `approval_deadline` rezerwacji w D1; po ≤ 10 min zakup jest zwrócony, e-mail „Terminy niepotwierdzone w 24 godziny…”.
+3. **Porzucona płatność:** wybierz termin, przejdź do Stripe i zamknij kartę. Po 30 min (wygaśnięcie sesji) termin znów jest wolny.
+4. **Wyścig:** Julia i Magda w dwóch oknach wybierają ten sam termin i klikają „Przejdź do płatności” prawie naraz: jedna trafia do Stripe, druga wraca do wyboru z komunikatem „Któryś z wybranych terminów właśnie się zajął”.
 
-### 3.5. Katalog po zakupach (Etap 6) ✅ 
-Julia otwiera **Podcasty**: najpierw „Twoje podcasty” tylko z przyciskiem **Słuchaj**, niżej osobna sekcja **„Dokup”** z pakietem i wyłącznie podcastami, których nie ma. Nic, co Julia już ma, nie ma przycisku zakupu.
+### 3.5. Katalog po zakupach i koszyk
+1. **Podcasty**: najpierw „Twoje podcasty” tylko z **Słuchaj**, niżej „Dokup” z pakietami 4 i 8 i wyłącznie podcastami, których Julia nie ma. Podcastu, który ma, nie da się kupić także jako „Podcast z lekcją” (`/zakup/podcast_lesson?podcast=<posiadany>` → komunikat „Masz już ten podcast”).
+2. **Koszyk:** przy 3 podcastach **Do koszyka** → u góry „Koszyk: 3 podcastów…” → `/koszyk`: „3 × 49 zł = 147 zł”, „Rabat za ilość: 9,73% (−14,31 zł)”, „Do zapłaty: 132,69 zł (44,23 zł za podcast)”. Usuń jeden: 2 podcasty = 92,44 zł. Wzór: rabat(n) = 20% × (1 − e^(−(n−1)/3)); 4 szt. 171,22 zł, 8 szt. 321,20 zł.
+3. Zapłać kartą: kwota w Stripe równa tej z koszyka; po płatności wszystkie podcasty na koncie, koszyk pusty.
 
-Podcastu, który Julia ma, nie da się kupić także jako „Podcast z lekcją”: adres `/zakup/podcast_lesson?podcast=<posiadany>` przenosi do „Moje konto”.
-
-### 3.5a. Poziom, ważność, dostępność pakietu (Etap 7)
-Przed testem: `npm run studio:deploy` i wgrane teksty z `scripts/copy-0012.json` (inaczej zamiast tekstów zobaczysz klucze).
-1. **Poziom bez wpisu:** konto sprzed zmiany (np. Julia) ma w „Moje konto” sekcję „Twój poziom” z prośbą o uzupełnienie. W katalogu zamiast przycisku pakietu: „Pakiet dobieramy do Twojego poziomu…” z linkiem „Ustaw poziom”. Ustaw B1.
-2. **Pakiet niedostępny:** jeśli na poziomie B1 jest mniej wystawionych podcastów, których Julia nie ma, niż jej ważne wybory + 4, katalog i `/zakup/lesson_package` pokazują „Na poziomie B1 jest teraz X podcastów…”, a wysłanie formularza zakupu wraca na tę stronę. Wystaw w panelu tyle podcastów B1, żeby próg był spełniony: przycisk pakietu wraca.
-3. **Ważność:** strona zakupu pakietu pokazuje „Lekcje i podcasty do wyboru z tego zakupu są ważne 3 miesiące od zakupu (do {data})”. Po zakupie „Moje konto” pokazuje „Do umówienia: N, ważne do …” i „N do wyboru do …”. Admin → Julia → „Ważność lekcji”: transze z datami.
-4. **Przepadek (lokalnie):** w D1 cofnij `expires_at` jednej transzy Julii do przeszłości (`UPDATE lesson_grants SET expires_at = unixepoch() - 60 WHERE id = …`) i uruchom cron (`curl "http://localhost:8787/__scheduled?cron=30+3+*+*+*"` przy `wrangler dev --test-scheduled`). Wolne lekcje z tej transzy znikają z salda; „Historia salda” ma wpis „Przepadły (ważność)”. Lekcje umówione z tej transzy zostają.
-5. **Poziom potwierdzony:** Admin → Julia → „Poziom” → B1 → **Zapisz i potwierdź**. W „Moje konto”: „potwierdzony przez lektora {data}”. Julia zmienia poziom na B2: potwierdzenie znika.
+### 3.5a. Poziom i dostępność pakietu
+1. Konto bez poziomu: „Moje konto” → „Twój poziom”; w katalogu zamiast pakietu „Pakiet dobieramy do Twojego poziomu…” z linkiem „Ustaw poziom”.
+2. Pakiet 4 (8) jest w sprzedaży tylko, gdy na poziomie kursanta są co najmniej 4 (8) wystawione podcasty, których jeszcze nie ma; inaczej „Na poziomie B1 jest teraz X podcastów…”. Admin → **Panel** → „Podcasty wg poziomu” pokazuje, gdzie nagrać kolejne.
+3. Admin → Julia → „Poziom” → **Zapisz i potwierdź**: w „Moje konto” „potwierdzony przez lektora”. Zmiana poziomu przez Julię kasuje potwierdzenie.
 
 ### 3.6. Customer Portal
-„Moje konto” → **Płatności (Stripe)**. Otwiera się Stripe Customer Portal z historią płatności Julii. Wróć do aplikacji. ✅ 
+„Moje konto” → **Płatności (Stripe)**: historia płatności Julii.
 
-### 3.7. Podwójne zdarzenie webhooka ✅ 
-1. Stripe Dashboard (Sandbox) → lewy dolny róg **Developers** → na dole otwiera się panel **Workbench** → zakładka **Webhooks** (nagłówek „Event destinations”). Skrót: `https://dashboard.stripe.com/test/workbench/webhooks`.
-2. Kliknij nazwę endpointu **jagadam-sandbox-checkout** (adres `…workers.dev/api/stripe/webhook`). Nie klikaj „…” na końcu wiersza.
-3. Na stronie endpointu otwórz zakładkę **Event deliveries**. Widać tam listę wysłanych zdarzeń.
-4. Znajdź zakup z 3.1. Klikaj kolejne zdarzenia `checkout.session.completed` i w treści zdarzenia (JSON po prawej) szukaj tych trzech pól naraz:
-   - `"amount_total": 4900` (49 zł),
-   - `"product": "podcast"` w `metadata`,
-   - adres Julii w `customer_details.email`.
-   Jeśli takich zdarzeń jest kilka, weź najstarsze. Do tego testu nadaje się każde opłacone zdarzenie Julii; 3.1 jest tu tylko po to, żeby było wiadomo, czego szukać w panelu admina.
-5. Przy wybranym zdarzeniu kliknij **Resend**, potem **Refresh** nad listą. Na górze listy pojawia się nowa próba z oznaczeniem „Resent manually” i tym samym Event ID. Kliknij ją: status **200**, a w „Response” `"result": "duplicate"` (aplikacja rozpoznała zdarzenie i nic nie nadała).
-6. Admin → Julia: liczba zakupów, dostępy i saldo **bez zmian**.
+### 3.7. Podwójne zdarzenie webhooka
+Stripe → Workbench → Webhooks → endpoint → **Event deliveries** → zdarzenie `checkout.session.completed` Julii → **Resend**: odpowiedź `"result": "duplicate"`; w panelu nic się nie zmienia.
 
-### 3.8. Zwroty
-1. Stripe → Transactions → płatność 49 zł (TEST 2) → **Refund** (całość).
-   Julia traci dostęp do TEST 2; Admin widzi status zakupu „zwrócony”.
-2. Stripe → zwróć płatność za **Kontynuację** (400 zł).
-   Saldo Julii spada o 3 lekcje; podcast wybrany w ramach Kontynuacji znika; w „Moje konto” znowu pojawia się „Zobacz Kontynuację” (zakup 149 zł znów do niej uprawnia, w 30 dniach).
-3. Admin → Julia → „Historia salda”: każda zmiana ma wpis („Zakup”, „Zwrot”). ✅
+### 3.8. Zwroty (Admin → Użytkownicy → kursant → „Zakupy” → „Zwrot”)
+1. **Odstąpienie (14 dni):** przy pakiecie 4 za 490 zł bez odbytych lekcji panel pokazuje „490 zł × (4 nieodbytych lekcji × 80 zł) ÷ 516 zł wartości katalogowej = 303,88 zł”. „potwierdzam” → **Odstąpienie…** → zwrot częściowy w Stripe, nieodbyte lekcje (także umówione) zabrane, ich terminy anulowane, podcasty zostają. Kursant dostaje e-mail z tym samym wyliczeniem. Pakiet 8 za 940 zł: 582,95 zł. Po 14 dniach od zakupu przycisku nie ma.
+2. **Zwrot z mojej winy:** wpisz kwotę (podpowiedź = kwota proporcjonalna; najwyżej „do zwrotu zostało”), wybierz „zabierz nieodbyte lekcje” albo „zostaw jako rekompensatę”, „potwierdzam”. Kwota ponad limit: „Kwota zwrotu musi być…” (sprawdza serwer).
+3. **Pełny zwrot w Stripe Dashboard** (Refund całości): dostęp, lekcje i terminy z tego zakupu znikają; status „zwrócony”.
+4. **Spór:** płatność kartą `4000 0000 0000 0259` → e-mail „SPÓR…” do admin@, w karcie „SPÓR otwarty”, bez przycisków zwrotu; przegrany spór cofa zakup.
+5. „Historia salda”: każda zmiana ma wpis (zakup, zwrot, przepadła, odbyta).
 
-4. **Zwrot za niewykorzystane:** Ola (lub nowe konto) kupuje pakiet, wybiera 1 podcast, admin umawia i odnotowuje 1 lekcję. Admin → karta → przy pakiecie „Zwrot za niewykorzystane: 400 zł (3 lekcji, 3 podcastów do wyboru)” (549 − 49 za podcast − 100 za lekcję, wg cen w Stripe) → zaznacz „potwierdzam” → przycisk. Stripe: zwrot częściowy na tę kwotę. Konto: wolne lekcje i wybory z pakietu zniknęły, wybrany podcast i odbyta lekcja zostają; drugiego zwrotu częściowego dla tego zakupu nie ma.
-5. **Spór:** Stripe (Sandbox) → płatność kartą testową `4000 0000 0000 0259` (spór otwiera się sam). Admin dostaje e-mail „SPÓR płatności…”, w karcie przy zakupie „SPÓR otwarty”. Przegrany spór (w Sandboxie: odpowiedz dowodem `losing_evidence`) cofa dostęp jak pełny zwrot.
-
-Po tym rozdziale Julia ma: TEST 3, podcast z pakietu, prezent z rozdz. 2, saldo 5 lekcji (1 + 4).
-
-✔ Testy z CLAUDE.md: podwójne wysłanie eventu nie dubluje dostępu; `charge.refunded` cofa dostęp lub saldo; ponowne wejście na stronę sukcesu niczego nie nadaje.
+✔ Testy: podwójne zdarzenie nie dubluje; zwroty cofają dostęp lub saldo; strona sukcesu niczego nie nadaje; zakup pakietu 4 = 4 podcasty + 4 lekcje w 4 tygodniach, pakiet 8 = 8 + 8 w 8 tygodniach; brak akceptacji w 24 h = pełny zwrot i wolne terminy; porzucona płatność zwalnia terminy; z dwóch równoległych rezerwacji przechodzi jedna.
 
 ---
 
@@ -204,52 +195,38 @@ Po tym rozdziale Julia ma: TEST 3, podcast z pakietu, prezent z rozdz. 2, saldo 
 
 ---
 
-## 5. Flow 4: polecenia
+## 5. Flow 4: polecenia („Poleć znajomego. Gdy wyda u nas 300 zł, dostajesz 100 zł na kolejne zakupy.”)
 
 ### 5.1. Link polecający (Julia)
-1. „Moje konto” → **Poleć Jagadam znajomym i zdobądź darmową lekcję**.
-2. Widzisz link `https://jagadam.pavulon-cool.workers.dev/?kod=JULIA321`, przyciski **Kopiuj link** i **Udostępnij** (Udostępnij otwiera systemowe menu udostępniania tam, gdzie przeglądarka je ma, np. Safari).
-3. Skopiuj link.
+„Moje konto” → **Poleć Jagadam znajomym i dostań 100 zł…** → link `…/?kod=JULIA321`, **Kopiuj link** / **Udostępnij**.
 
-### 5.2. Magda zakłada konto z linku i kupuje
-1. Nowe okno prywatne → wklej link → wejdź na **Załóż konto** → załóż konto `magda@neoneon.online` (hasło z `.test-accounts`) → potwierdź e-mail.
-2. Admin → **Polecenia**: wiersz Julia → Magda, status „Bez nagrody (okno do {data})”.
-3. Magda kupuje **Podcast z lekcją – 149 zł** (dowolny podcast). Nagrody jeszcze nie ma (sam zakup 149 zł nie wystarcza).
-4. Magda kupuje **Kontynuację** (400 zł) z „Moje konto”.
-5. Julia dostaje e-mail z **kodem nagrody** (`FREE-JULIA-…`). Admin → Polecenia: „Wydany, niewykorzystany”.
+### 5.2. Magda wydaje 300 zł w 30 dni
+1. Magda zakłada konto z linku Julii i potwierdza e-mail. Admin → **Polecenia**: Julia → Magda, „okno 30 dni trwa do {data}”.
+2. Magda kupuje pakiet 4 (490 zł) albo zakupy za łącznie ≥ 300 zł (liczą się wszystkie produkty, także oferta indywidualna, po zwrotach). Kolumna „Zapłacone w 30 dniach” rośnie.
+3. **Kod wydaje cron po 30 dniach od rejestracji Magdy.** Test bez czekania: poproś Claude o cofnięcie `referredAt` Magdy o 31 dni i uruchomienie crona dziennego. Julia dostaje e-mail z kodem `JULIA-XXXX` na 100 zł (ważny 3 miesiące); kod widać w „Poleć” i w panelu („kod wydany”).
 
-### 5.3. Julia realizuje kod
-1. Julia → **Poleć** → „Masz kod z e-maila? Wpisz go tutaj” → wklej kod → **Wykorzystaj kod**.
-2. „Gotowe: do Twojego salda dodaliśmy 1 lekcję”. Saldo Julii +1; w „Historia salda” wpis „Nagroda za polecenie”. Na kontakt@ przychodzi powiadomienie o wykorzystanym kodzie.
-3. Wpisz ten sam kod drugi raz: „Ten kod został już wykorzystany.”
-4. Magda kupuje jeszcze jeden podcast (49 zł) albo pakiet. **Drugiej nagrody nie ma** (jedna polecona osoba = jedna nagroda).
+### 5.3. Julia używa kodu
+1. Julia kupuje cokolwiek: na stronie płatności checkbox „Użyj kodu za polecenie JULIA-XXXX: −100 zł…”. Stripe pokazuje rabat 100 zł; przy podcaście za 49 zł płatność wynosi 0 zł (bez karty, „Dokończ zamówienie”) i dostęp jest nadany.
+2. Kod jest jednorazowy: w „Poleć” status „Wykorzystany”, checkbox znika. Kodu nie użyje inne konto (w Stripe przypisany do klienta Julii).
 
-### 5.4. Zwrot unieważnia niewykorzystany kod (Ola)
-1. Ola zakłada konto z linku Julii (`ola@neoneon.online`) i kupuje **pakiet 549 zł**.
-2. Julia dostaje drugi kod. **Nie realizuj go.**
-3. Stripe → zwróć płatność Oli.
-4. Admin → Polecenia: „Unieważniony (zwrot)”. Julia próbuje wpisać kod: „Ten kod został unieważniony, bo płatność poleconej osoby została zwrócona.”
+### 5.4. Brak kodu
+1. **299 zł:** polecona osoba wydała mniej niż 300 zł w 30 dni → po 30 dniach „bez kodu (poniżej progu)”.
+2. **Zwrot:** wydała 490 zł, ale zwrot obniżył sumę poniżej 300 zł przed upływem 30 dni → brak kodu.
+3. **Zakup po 31 dniach** się nie liczy.
+4. **Polecenie samego siebie:** panel pokazuje sygnały (ta sama karta, ten sam IP przy rejestracji, podobne imię). **Wstrzymaj kod** przed upływem 30 dni: kod nie zostanie wydany, dopóki nie zdejmiesz wstrzymania.
 
-### 5.5. Zakup po 31 dniach nie daje nagrody (Ewa)
-1. Ewa zakłada konto z linku Julii (`ewa@neoneon.online`) i potwierdza e-mail.
-2. Cofnij datę polecenia Ewy o 31 dni (albo poproś o to Claude):
-   ```bash
-   npx wrangler d1 execute jagadam-db --remote --command "UPDATE users SET referredAt = strftime('%Y-%m-%dT%H:%M:%fZ','now','-31 days') WHERE email = 'ewa@neoneon.online'"
-   ```
-3. Ewa kupuje **pakiet 549 zł**. Julia nie dostaje kodu; Admin → Polecenia: „Bez nagrody (okno minęło)”.
-
-✔ Testy z CLAUDE.md: zakup po 31 dniach bez nagrody; drugi zakup Magdy bez drugiej nagrody; ponowne użycie kodu odrzucone; zwrot unieważnia niewykorzystany kod.
+✔ Testy: 300 zł w 30 dni → kod po 30 dniach; 299 zł → brak; zwrot poniżej 300 → brak; kod jednorazowy i tylko dla ambasadora.
 
 ---
 
-## 6. Umawianie lekcji (Julia i Admin)
+## 6. Lekcje po zakupie (Julia i Admin)
 
-1. Julia → „Moje konto” → „Lekcje”: pole „Kiedy Ci pasuje?” → wpisz propozycje → **Umów lekcję**. Komunikat „Wysłane…”; na kontakt@ przychodzi prośba (odpowiedź „Odpowiedz” trafia do Julii).
-2. Admin → **Panel**: prośba jest w „Prośby czekające na termin”. Otwórz Julię → „Umawianie lekcji” → przy prośbie wpisz „Spotkanie 50 min” (np. jutro 18:00) i opcjonalnie „Spotkanie 30 min” → **Umów**.
-3. Julia widzi w „Umówione lekcje” obie daty (czas warszawski); jeśli nie wpisałeś 30 min: „drugie spotkanie (30 min): termin ustalimy”.
-4. Admin: **Zmień termin** (dopisz 30 min), potem **Odbyta (zużyj lekcję)**. Saldo Julii: wykorzystane +1; wpis „Odbyta lekcja” w historii.
-5. Admin: „Umów lekcję bez prośby kursanta” → umów drugą, potem **Anuluj termin**: lekcja wraca do puli (zgodnie z obecną zasadą; docelowe zasady anulowania są w „Kwestie otwarte” w CLAUDE.md).
-6. Spróbuj umówić więcej lekcji niż jest w saldzie: system nie pozwala.
+1. **Zmiana terminu:** Julia → „Twoje terminy” → **Zmień termin** (tylko ≥ 24 h przed lekcją, raz na lekcję) → nowy termin w oknie zakupu → „Prośba o zmianę terminu wysłana”. Do decyzji obowiązuje stary termin. Admin → Kalendarz → „Prośby o zmianę terminu” → **Akceptuj** albo **Zostaw stary termin**; Julia dostaje e-mail. Drugiej zmiany tej samej lekcji nie ma.
+2. **Anulowanie ≥ 24 h:** **Anuluj** → lekcja wraca do puli; Admin dostaje e-mail. Julia → **Umów lekcję** → wybiera nowy termin (czeka na akceptację; odrzucenie albo brak decyzji = lekcja wraca do puli).
+3. **Anulowanie < 24 h:** przycisk „Anuluj (lekcja przepadnie)” → lekcja przepada (historia salda: „Przepadła”); 10 min po planowanym początku Julia dostaje e-mail.
+4. **Nieobecność:** Admin → Kalendarz → przy lekcji **Nieobecność** (od 3 h przed lekcją) → lekcja przepada, e-mail jak wyżej.
+5. **Odbyta:** Admin → Julia → „Umawianie lekcji” → **Odbyta** → saldo: wykorzystane +1.
+6. **Lekcje bez rezerwacji przy zakupie** (prezent admina, oferta indywidualna): Julia → **Umów lekcję** w oknie (prezent: 4 tygodnie od otrzymania, oferta: okres z oferty); nieumówione po oknie przepadają (cron dzienny).
 
 ---
 
@@ -269,6 +246,7 @@ Po tym rozdziale Julia ma: TEST 3, podcast z pakietu, prezent z rozdz. 2, saldo 
 1. Prospekt otwiera link. Jeśli nie jest zalogowany: komunikat, że zakupy są przypisane do konta → logowanie → powrót na ofertę.
 2. „Twoja oferta” pokazuje pozycje i cenę → zgoda → płatność kartą.
 3. Admin → Zapytania: „Opłacone”; Admin → Prospekt: zakup „Oferta indywidualna”, saldo +1 lekcja, dostęp do TEST 4.
+   Lekcję z oferty Prospekt umawia sam: „Moje konto” → **Umów lekcję** (termin w okresie ważności z oferty, czeka na akceptację lektora).
 4. Otwórz link oferty jeszcze raz: „Ta oferta jest już opłacona.”
 
 ### 7.4. Konto po opłaceniu (Etap 6)
@@ -295,6 +273,8 @@ Po tym rozdziale Julia ma: TEST 3, podcast z pakietu, prezent z rozdz. 2, saldo 
 |---|---|---|
 | Kopia bazy D1 → R2 | co poniedziałek 03:00 UTC | Cloudflare → R2 → `jagadam-backups` → `d1/RRRR-MM-DD.sql`. Pierwsza kopia: 7 grudnia 2026. Kopie starsze niż 12 tygodni są kasowane. Dodatkowo D1 Time Travel trzyma 7 dni. |
 | Usuwanie kont bez logowania przez 12 miesięcy | codziennie 03:30 UTC | Logi Workera: wpis `[cron] retention { deleted: N }`. Konto admina nigdy nie jest usuwane; leady zostają. |
+| Przepadek nieumówionych lekcji po oknie, kody 100 zł za polecenia, kasowanie IP z rejestracji (60 dni) | codziennie 03:30 UTC | Logi: `[cron] expired lessons`, `[cron] referral credits`, `[cron] signup ip purged` |
+| Rezerwacje: wygasłe trzymania, brak akceptacji w 24 h (pełny zwrot), e-maile o przepadłych lekcjach | co 10 minut | Logi: `[cron] bookings { … }` |
 | Cloudflare Web Analytics | stale | Włącza się po podaniu tokenu (niżej). |
 
 **Odtworzenie bazy z kopii** (do nowej, pustej bazy):
@@ -317,57 +297,46 @@ npx wrangler d1 execute <nowa-baza> --remote --file kopia.sql
 |---|---|---|---|
 | 1 | Demo gra bez konta, spis treści przewija | 1 | |
 | 2 | Niezalogowany `/api/audio/podcast-test-paid` → 401 | 1 | |
-| 3 | Rejestracja: Turnstile, wymagany regulamin i polityka, zgoda marketingowa niezaznaczona | 1 | |
-| 4 | E-mail potwierdzający dochodzi, link aktywuje konto | 1 | |
-| 5 | Wersje regulaminu i polityki zapisane przy koncie | 1 | |
-| 6 | Admin: podcast z Studio, upload audio, 3 ćwiczenia, kolejność | 2 | |
-| 7 | Julia nie ma dostępu bez zakupu/prezentu; prezent nadaje, „odbierz” cofa | 2 | |
-| 8 | Zakup 49 zł kartą, e-mail do kursanta i do kontakt@ | 3.1 | |
-| 9 | Odświeżenie strony sukcesu niczego nie nadaje | 3.1 | |
-| 10 | Zakup 149 zł BLIK (płatność asynchroniczna) | 3.2 | |
-| 11 | Kontynuacja 400 zł P24; drugi raz niedostępna | 3.3 | |
-| 12 | Pakiet 549 zł; wybory podcastów po zakupie | 3.4 | |
-| 13 | Katalog: „Twoje podcasty” + osobne „Dokup” | 3.5 | |
-| 13a | „Podcast z lekcją” dla posiadanego podcastu niemożliwy | 3.5 | |
-| 13b | Rejestracja wymaga poziomu; zmiana poziomu kasuje potwierdzenie | 1, 3.5a | |
-| 13c | Pakiet niedostępny bez poziomu i przy za małej liczbie podcastów z poziomu | 3.5a | |
-| 13d | Daty ważności na stronie zakupu, w koncie i w panelu; przepadek z crona | 3.5a | |
-| 14 | Customer Portal | 3.6 | |
-| 15 | Ponowne wysłanie zdarzenia webhooka nie dubluje | 3.7 | |
-| 16 | Zwrot cofa dostęp / saldo / wybory; Kontynuacja znów dostępna | 3.8 | |
-| 16a | Zwrot za niewykorzystane: kwota, zwrot częściowy w Stripe, zabrane tylko niewykorzystane | 3.8 | |
-| 16b | Spór: e-mail do admina, znacznik; przegrany cofa dostęp | 3.8 | |
-| 17 | Player: pętla, 0,75×, shadowing, spis treści, brak pobierania | 4 | |
-| 18 | Odpowiedzi niewidoczne w źródle przed wysłaniem; wynik i wyjaśnienia po | 4 | |
-| 19 | Wznowienie od zapisanej pozycji | 4 | |
-| 20 | Podpisany URL wygasa po 10 min | 4 | |
-| 21 | Trzecie logowanie wylogowuje pierwsze urządzenie | 4 | |
-| 22 | Link polecający, kopiuj/udostępnij | 5.1 | |
-| 23 | 149 + Kontynuacja Magdy → e-mail z kodem do Julii | 5.2 | |
-| 24 | Kod dodaje 1 lekcję; ponowne użycie odrzucone | 5.3 | |
-| 25 | Drugi zakup Magdy bez drugiej nagrody | 5.3 | |
-| 26 | Zwrot unieważnia niewykorzystany kod | 5.4 | |
-| 27 | Zakup po 31 dniach bez nagrody | 5.5 | |
-| 28 | Admin: lista poleceń z płatnościami, kodami i statusami | 5 | |
-| 29 | Prośba o termin → umówienie 50'+30' → odbyta zużywa saldo | 6 | |
-| 30 | Zapytanie: Turnstile, e-maile do prospekta i kontakt@ | 7.1 | |
-| 31 | Oferta → e-mail z linkiem → płatność wymaga konta | 7.2–7.3 | |
-| 32 | Oferty nie da się opłacić drugi raz | 7.3 | |
-| 33 | Konto po ofercie: zamówienie, „gotowe X z Y”, brak zachęt do ponownej płatności | 7.4 | |
-| 34 | Przypisanie podcastu na zamówienie + e-mail | 7.4 | |
-| 35 | Kody błędów Better Auth zamienione na teksty | 7.4 | |
-| 36 | Zmiana tekstu w Sanity widoczna na stronie; Podgląd | 8 | |
-| 37 | Kopia bazy w R2 (po pierwszym poniedziałku) | 9 | |
+| 3 | Rejestracja: Turnstile, regulamin, polityka, poziom; zgoda marketingowa niezaznaczona | 1 | |
+| 4 | E-mail potwierdzający, wersje dokumentów zapisane | 1 | |
+| 5 | Admin: podcast, audio, 3 ćwiczenia; bez zakupu/prezentu brak dostępu | 2 | |
+| 6 | Kalendarz: sekret iCal, godziny pracy, wyjątek, ustawienia | 3.0 | |
+| 7 | Wydarzenie w Google blokuje termin (z przerwą) | 3.0 | |
+| 8 | Podcast 49 zł; e-mail z treścią zgody; strona sukcesu niczego nie nadaje | 3.1 | |
+| 9 | Podcast + lekcja 129 zł z terminem; BLIK; trzymanie 30 min; po 15:30 najbliżej 17:00 | 3.2 | |
+| 10 | Akceptacja rezerwacji, e-mail do kursanta | 3.2 | |
+| 11 | Pakiet 4 = 4 podcasty + 4 lekcje w 4 tyg.; pakiet 8 = 8 + 8 w 8 tyg. | 3.3 | |
+| 12 | Odrzucenie / brak akceptacji w 24 h → pełny zwrot, wolne terminy | 3.4 | |
+| 13 | Porzucona płatność zwalnia terminy po 30 min | 3.4 | |
+| 14 | Dwie równoległe rezerwacje tego samego terminu: przechodzi jedna | 3.4 | |
+| 15 | Katalog: „Twoje podcasty” + „Dokup”; posiadanego nie da się kupić | 3.5 | |
+| 16 | Koszyk: ceny 2/3/4/8 szt. wg wzoru, kwota w Stripe = koszyk, wszystkie podcasty nadane | 3.5 | |
+| 17 | Pakiet tylko przy poziomie i dość podcastach z poziomu | 3.5a | |
+| 18 | Customer Portal | 3.6 | |
+| 19 | Ponowne zdarzenie webhooka nie dubluje | 3.7 | |
+| 20 | Odstąpienie 14 dni: 303,88 zł (pakiet 4), 582,95 zł (pakiet 8), e-mail z wyliczeniem | 3.8 | |
+| 21 | Zwrot z mojej winy: limit kwoty, zabierz/zostaw lekcje | 3.8 | |
+| 22 | Pełny zwrot w Stripe cofa zakup; spór: e-mail i znacznik | 3.8 | |
+| 23 | Player, odpowiedzi niewidoczne przed wysłaniem, wznowienie, URL wygasa, 2 urządzenia | 4 | |
+| 24 | Polecenie: 300 zł w 30 dni → kod 100 zł po 30 dniach | 5.2 | |
+| 25 | Kod: checkbox przy zakupie, zakup za 0 zł, jednorazowy, tylko ambasador | 5.3 | |
+| 26 | 299 zł / zwrot poniżej 300 / po 31 dniach → brak kodu; wstrzymanie w panelu | 5.4 | |
+| 27 | Zmiana terminu ≥ 24 h, raz, do akceptacji | 6 | |
+| 28 | Anulowanie ≥ 24 h wraca do puli; < 24 h i nieobecność przepadają, e-mail po 10 min | 6 | |
+| 29 | Lekcje z prezentu/oferty: rezerwacja w „Moje konto” | 6 | |
+| 30 | Oferta indywidualna: zapytanie, oferta, płatność z kontem, raz | 7 | |
+| 31 | Konto po ofercie: zamówienie, „gotowe X z Y”, bez zachęt do ponownej płatności | 7.4 | |
+| 32 | Zmiana tekstu w Sanity widoczna; Podgląd | 8 | |
+| 33 | Kopia bazy w R2 | 9 | |
 
 ---
 
 ## 11. Znane ograniczenia i rzeczy przed startem
 
 - **Domena:** aplikacja działa na `jagadam.pavulon-cool.workers.dev`. Podpięcie `jagadam.online` (oraz zmiana `BETTER_AUTH_URL`, adresu webhooka Stripe, CORS i Presentation w Sanity) jest po tym teście.
-- **Płatności prawdziwe:** włączamy po teście (klucze live, ceny live, nowy webhook).
-- **Do usunięcia przed startem:** podcasty „TEST — …” (TEST, TEST 2–4, TEST 5 i „TEST — podcast na zamówienie”) w Sanity i ich ćwiczenia w D1, konta testowe `@neoneon.online`.
-- **Treść regulaminu i polityki prywatności:** dostarcza właściciel; system tylko je wersjonuje.
-- **Etap 7 przed testem:** `npm run studio:deploy` (pola tekstów), wgranie `scripts/copy-0012.json`, migracja `0012` lokalnie i zdalnie (`npm run db:migrate:local`, potem `--remote`), w Stripe Dashboard zdarzenia `charge.dispute.created` i `charge.dispute.closed` przy endpoincie webhooka.
-- **Kalendarz:** Etap 8 (CLAUDE.md). Do tego czasu terminy wpisuje admin.
-- **Anulowanie lekcji:** dziś „Anuluj termin” zawsze zwraca lekcję. Zasady 24 h do ustalenia (CLAUDE.md, rozdz. 10).
+- **Płatności prawdziwe:** po teście (klucze live, ceny live przez `scripts/stripe-setup.mjs`, nowy webhook).
+- **Przed testem na workers.dev:** migracje 0013–0016 zdalnie (`npx wrangler d1 migrations apply jagadam-db --remote`), wdrożenie (`npm run build` + `npm run deploy`), sekret `GOOGLE_CALENDAR_ICS_URL`, w Stripe Dashboard przy endpoincie webhooka zdarzenia `charge.dispute.created`, `charge.dispute.closed`, `checkout.session.expired`, `checkout.session.async_payment_failed`.
+- **Kod za polecenie** pokrywa najwyżej kwotę zamówienia; niewykorzystana reszta przepada (kod jednorazowy).
+- **Do usunięcia przed startem:** podcasty „TEST — …” w Sanity i ich ćwiczenia w D1, konta testowe.
+- **Regulamin i polityka prywatności:** treść dostarcza właściciel (lista zapisów: CLAUDE.md, rozdz. 10).
 - **Poza prototypem:** wielu lektorów, język ukraiński, faktury i KSeF, newsletter, praca nad wyglądem (CLAUDE.md, rozdz. 9).
