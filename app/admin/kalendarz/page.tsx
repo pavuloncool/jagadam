@@ -5,7 +5,7 @@ import { formatDateTime } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
 import { getT } from "@/lib/sanity";
-import { minToHm } from "@/lib/tz";
+import { minToHm, toWarsaw } from "@/lib/tz";
 import {
   accept,
   addException,
@@ -32,7 +32,11 @@ type Row = {
 };
 
 /** Kalendarz: rezerwacje do akceptacji (24 h), prośby o zmianę terminu, najbliższe lekcje, grafik, wyjątki, ustawienia. */
-export default async function AdminCalendar({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function AdminCalendar({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; error?: string; pobierz?: string }>;
+}) {
   const sp = await searchParams;
   const ok = messageKey(sp.ok, ["admin.calendar."]);
   const error = messageKey(sp.error, ["admin.calendar.", "admin.refund."]);
@@ -41,7 +45,7 @@ export default async function AdminCalendar({ searchParams }: { searchParams: Pr
     getSettings(),
     getRules(),
     getExceptions(),
-    calendarStatus(),
+    calendarStatus({ fresh: sp.pobierz === "1" }),
     env.DB.prepare(
       `SELECT r.id, r.user_id, u.name, r.meeting1_at, r.start_ts, r.draft_id, r.purchase_id, p.product_type,
               r.approval_deadline, r.reschedule_to, r.status
@@ -72,6 +76,32 @@ export default async function AdminCalendar({ searchParams }: { searchParams: Pr
         {t(`admin.calendar.ics.${status.status}`)}
         {status.reason && <small className="muted"> ({status.reason})</small>}
       </p>
+      {status.status === "ok" && (
+        <details>
+          <summary>
+            {t("admin.calendar.googleSummary", {
+              date: formatDateTime(status.fetchedAt ?? now),
+              events: status.events ?? 0,
+              n: status.busy?.length ?? 0,
+            })}
+          </summary>
+          <ul>
+            {(status.busy ?? []).map((b) => {
+              const a = toWarsaw(b.start);
+              const z = toWarsaw(b.end);
+              return (
+                <li key={`${b.start}-${b.end}`}>
+                  {formatDateTime(b.start)} – {a.date === z.date ? z.time : formatDateTime(b.end)}
+                </li>
+              );
+            })}
+          </ul>
+          <p>
+            <Link href="/admin/kalendarz?pobierz=1">{t("admin.calendar.googleRefresh")}</Link>
+          </p>
+          <p className="muted">{t("admin.calendar.googleHint")}</p>
+        </details>
+      )}
       {ok && <p className="notice">{t(ok)}</p>}
       {error && (
         <p className="error" role="alert">

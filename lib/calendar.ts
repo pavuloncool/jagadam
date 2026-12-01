@@ -47,7 +47,7 @@ const ICS_TTL_MS = 5 * 60_000;
 let icsCache: { at: number; text: string } | undefined;
 
 /** Treść iCal z pamięci (5 min) albo z sieci. Adres jest sekretem: nie trafia do logów. */
-async function loadIcs(): Promise<string | null> {
+async function loadIcs({ fresh = false } = {}): Promise<string | null> {
   const url = env.GOOGLE_CALENDAR_ICS_URL;
   if (!url) {
     // Lokalnie bez sekretu: kalendarz bez wydarzeń (z ostrzeżeniem). Na produkcji brak sekretu = blokada.
@@ -57,7 +57,7 @@ async function loadIcs(): Promise<string | null> {
     }
     throw new CalendarUnavailable("Brak GOOGLE_CALENDAR_ICS_URL");
   }
-  if (icsCache && Date.now() - icsCache.at < ICS_TTL_MS) return icsCache.text;
+  if (!fresh && icsCache && Date.now() - icsCache.at < ICS_TTL_MS) return icsCache.text;
   let res: Response;
   // Do diagnozy bez ujawniania sekretu: host i końcówka ścieżki (bez części tajnej).
   let shape = "zły adres";
@@ -96,12 +96,28 @@ export async function googleBusy(from: number, to: number): Promise<Busy[]> {
   }
 }
 
-/** Stan kalendarza Google dla panelu: ok / brak sekretu / błąd (z przyczyną techniczną, bez adresu). */
-export async function calendarStatus(): Promise<{ status: "ok" | "missing" | "error"; reason?: string }> {
+/**
+ * Stan kalendarza Google dla panelu: ok / brak sekretu / błąd (z przyczyną techniczną, bez adresu),
+ * a przy ok: kiedy pobrano plik, ile ma wydarzeń i zajętość na najbliższe 14 dni (same godziny, bez tytułów).
+ * `fresh` pomija 5-minutową pamięć (przycisk „Pobierz teraz”).
+ */
+export async function calendarStatus({ fresh = false } = {}): Promise<{
+  status: "ok" | "missing" | "error";
+  reason?: string;
+  fetchedAt?: number;
+  events?: number;
+  busy?: Busy[];
+}> {
   if (!env.GOOGLE_CALENDAR_ICS_URL) return { status: "missing" };
   try {
-    await loadIcs();
-    return { status: "ok" };
+    const ics = await loadIcs({ fresh });
+    const now = Math.floor(Date.now() / 1000);
+    return {
+      status: "ok",
+      fetchedAt: Math.floor((icsCache?.at ?? Date.now()) / 1000),
+      events: ics ? (ics.match(/BEGIN:VEVENT/g) ?? []).length : 0,
+      busy: ics ? parseBusy(ics, now, now + 14 * 86400) : [],
+    };
   } catch (e) {
     const reason = e instanceof CalendarUnavailable ? e.message : "nieznany błąd";
     console.error("[calendar]", reason);
