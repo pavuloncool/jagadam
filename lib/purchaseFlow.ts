@@ -56,7 +56,7 @@ export async function choosePodcasts(userId: string, product: ProductKey, ids: s
 }
 
 export type SlotChoice =
-  | { ok: true; slots: Slot[] }
+  | { ok: true; slots: Slot[]; free: Slot[] }
   | { ok: false; reason: "count" | "taken" | "overlap" | "calendar"; free: Slot[] };
 
 /** Terminy lekcji: dokładnie tyle, ile lekcji, wszystkie wolne i w oknie zakupu. */
@@ -84,7 +84,7 @@ export async function chooseSlots(product: ProductKey, starts: number[]): Promis
     if (i > 0 && slot.start - sorted[i - 1].start < span) return { ok: false, reason: "overlap", free };
   }
   if ([...perDay.values()].some((n) => n > s.max_per_day)) return { ok: false, reason: "overlap", free };
-  return { ok: true, slots: sorted };
+  return { ok: true, slots: sorted, free };
 }
 
 export const parseStarts = (values: (string | FormDataEntryValue)[]) =>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarUnavailable, freeSlots, groupByDay, type Slot } from "@/lib/calendar";
+import { CalendarUnavailable, freeSlots, getRules, type Slot } from "@/lib/calendar";
+import SlotWeek from "../../_components/SlotWeek";
 import { getBooking, poolWindowEnd, rescheduleWindowEnd } from "@/lib/bookings";
 import { formatDate } from "@/lib/format";
 import { formatMeeting, getLessonState } from "@/lib/lessons";
@@ -12,12 +13,13 @@ import { getSession } from "@/lib/session";
  * Wybór terminu lekcji z kalendarza: umówienie lekcji z puli (prezent, oferta, lekcja zwolniona anulowaniem)
  * albo zmiana terminu (`?zmiana=<id>`: ≥ 24 h przed, raz na lekcję). Oba czekają na akceptację lektora.
  */
-export default async function BookPage({ searchParams }: { searchParams: Promise<{ zmiana?: string; error?: string }> }) {
+export default async function BookPage({ searchParams }: { searchParams: Promise<{ zmiana?: string; error?: string; tydzien?: string }> }) {
   const session = await getSession();
   const sp = await searchParams;
   if (!session) redirect(`/logowanie?next=${encodeURIComponent(`/konto/termin${sp.zmiana ? `?zmiana=${sp.zmiana}` : ""}`)}`);
   const userId = session.user.id;
-  const t = await getT();
+  const [t, rules] = await Promise.all([getT(), getRules()]);
+  const workdays = new Set(rules.map((r) => r.weekday));
   const error = messageKey(sp.error, ["account.booking."]);
   const rescheduleId = Number(sp.zmiana) || null;
 
@@ -68,19 +70,15 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
       ) : (
         <form method="post" action="/api/lessons/book" className="form">
           {rescheduleId && <input type="hidden" name="reschedule" value={rescheduleId} />}
-          {groupByDay(slots).map(([day, daySlots]) => (
-            <fieldset key={day}>
-              <legend>{formatDate(daySlots[0].start)}</legend>
-              <div className="row">
-                {daySlots.map((s) => (
-                  <label key={s.start} className="check">
-                    <input type="radio" name="slot" value={s.start} required />
-                    <span>{s.time}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
+          <SlotWeek
+            slots={slots}
+            workdays={workdays}
+            week={Number(sp.tydzien) || 0}
+            selected={[]}
+            type="radio"
+            t={t}
+            weekHref={(w) => `/konto/termin?${rescheduleId ? `zmiana=${rescheduleId}&` : ""}tydzien=${w}`}
+          />
           <button type="submit">{t(rescheduleId ? "account.booking.rescheduleSubmit" : "account.booking.submit")}</button>
         </form>
       )}

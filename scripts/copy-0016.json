@@ -19,6 +19,18 @@
     },
     "copyAdmin": {
       "admin.product.podcast_cart": "Koszyk podcastów"
+    },
+    "copyCommon": {
+      "slots.prev": "Poprzedni",
+      "slots.next": "Następny",
+      "slots.closed": "Nieczynne",
+      "slots.none": "Brak wolnych terminów",
+      "slots.selected": "Wybrano {n} z {need} terminów. Możesz przechodzić między tygodniami – wybory zostają."
+    },
+    "copyAdminCalendar": {
+      "admin.calendar.googleSummary": "Zajętość z Google: plik pobrany {date}, wydarzeń w pliku: {events}, zajęte przedziały w 14 dni: {n}",
+      "admin.calendar.googleRefresh": "Pobierz kalendarz teraz",
+      "admin.calendar.googleHint": "Google aktualizuje prywatny plik iCal z opóźnieniem (zwykle kilka–kilkanaście minut, czasem dłużej). Wydarzenie dodane przed chwilą może jeszcze nie być na liście; wtedy pilnuj terminów ręcznie albo dodaj wyjątek."
     }
   },
   "product": {

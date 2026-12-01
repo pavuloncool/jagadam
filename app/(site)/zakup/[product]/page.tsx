@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { groupByDay } from "@/lib/calendar";
+import { getRules } from "@/lib/calendar";
 import { getCatalog } from "@/lib/catalog";
 import { formatDate } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
@@ -10,6 +10,7 @@ import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { chooseSlots, choosePodcasts, parseStarts, podcastsNeeded, windowEnd } from "@/lib/purchaseFlow";
 import { windowWeeks } from "@/lib/validity";
 import CreditOption from "../../_components/CreditOption";
+import SlotWeek, { weekOf } from "../../_components/SlotWeek";
 import PackageUnavailable from "../../_components/PackageUnavailable";
 import { getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
@@ -19,7 +20,7 @@ import { getSession } from "@/lib/session";
  * 2) terminy wszystkich lekcji (50'), 3) podsumowanie, zgoda i płatność. Stan kroków w adresie (GET),
  * każdy krok sprawdzany po stronie serwera; /api/checkout sprawdza wszystko jeszcze raz.
  */
-type Search = { podcast?: string | string[]; slot?: string | string[]; error?: string; step?: string };
+type Search = { podcast?: string | string[]; slot?: string | string[]; error?: string; tydzien?: string };
 const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 
 function query(product: ProductKey, podcasts: string[], slots: number[], extra: Record<string, string> = {}) {
@@ -45,7 +46,8 @@ export default async function PurchasePage({
   const starts = parseStarts(list(sp.slot));
   const error = messageKey(sp.error, ["purchase."]);
 
-  const [t, catalog, session] = await Promise.all([getT(), getCatalog(), getSession()]);
+  const [t, catalog, session, rules] = await Promise.all([getT(), getCatalog(), getSession(), getRules()]);
+  const workdays = new Set(rules.map((r) => r.weekday));
   const item = catalog[product];
   const self = query(product, podcastIds, starts);
 
@@ -143,8 +145,11 @@ export default async function PurchasePage({
   let slots: { start: number; local: string }[] = [];
   if (cfg.lessons > 0) {
     const sc = await chooseSlots(product, starts);
-    if (!sc.ok) {
-      const days = groupByDay(sc.free);
+    // Przełączanie tygodni (przycisk `tydzien`) zostawia kursanta w kroku 2, nawet gdy wybrał już komplet.
+    const browsing = sp.tydzien !== undefined;
+    if (!sc.ok || browsing) {
+      const free = sc.free;
+      const week = browsing ? Number(sp.tydzien) || 0 : starts.length ? weekOf(Math.min(...starts)) : 0;
       return (
         <main>
           {header}
@@ -156,15 +161,15 @@ export default async function PurchasePage({
             </p>
           )}
           <h2>{t("purchase.step.slots", { n: cfg.lessons })}</h2>
-          {sc.reason === "calendar" ? (
+          {!sc.ok && sc.reason === "calendar" ? (
             <p className="error" role="alert">
               {t("purchase.errCalendar")}
             </p>
-          ) : sc.free.length < cfg.lessons ? (
+          ) : free.length < cfg.lessons ? (
             <p className="notice">{t("purchase.errNoSlots", { n: cfg.lessons })}</p>
           ) : (
             <form method="get" action={`/zakup/${product}`} className="form">
-              {starts.length > 0 && (
+              {!sc.ok && !browsing && starts.length > 0 && (
                 <p className="error">
                   {t(
                     sc.reason === "taken" ? "purchase.errSlotTaken" : sc.reason === "overlap" ? "purchase.errSlotOverlap" : "purchase.errSlotCount",
@@ -176,19 +181,15 @@ export default async function PurchasePage({
               {chosen.map((p) => (
                 <input key={p._id} type="hidden" name="podcast" value={p._id} />
               ))}
-              {days.map(([day, daySlots]) => (
-                <fieldset key={day}>
-                  <legend>{formatDate(daySlots[0].start)}</legend>
-                  <div className="row">
-                    {daySlots.map((s) => (
-                      <label key={s.start} className="check">
-                        <input type="checkbox" name="slot" value={s.start} defaultChecked={starts.includes(s.start)} />
-                        <span>{s.time}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
+              <SlotWeek
+                slots={free}
+                workdays={workdays}
+                week={week}
+                selected={starts.filter((x) => free.some((f) => f.start === x))}
+                type={cfg.lessons === 1 ? "radio" : "checkbox"}
+                need={cfg.lessons > 1 ? cfg.lessons : undefined}
+                t={t}
+              />
               <button type="submit">{t("purchase.next")}</button>
             </form>
           )}
