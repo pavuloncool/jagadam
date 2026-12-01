@@ -41,6 +41,7 @@
     "db:migrate:local": "wrangler d1 migrations apply jagadam-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply jagadam-db --remote",
     "studio:dev": "sanity dev",
-    "studio:deploy": "sanity deploy .sanity-dist"
+    "studio:deploy": "sanity deploy .sanity-dist",
+    "sanity:stats": "node scripts/sanity-stats.mjs"
   }
 }

@@ -1,12 +1,34 @@
 // Struktura Studio: teksty pogrupowane według stron (dokumenty pojedyncze), potem e-maile i reszta treści.
 import type { StructureResolver } from "sanity/structure";
-import { COPY_DOCS, COPY_TYPES } from "./copyFields";
+import { COPY_DOCS, COPY_LANGUAGES, COPY_TYPES, copyDocId } from "./copyFields";
 
+/** Szablon nowego dokumentu tekstów w danym języku (ustawia ukryte pole `language`). */
+export const copyTemplateId = (type: string, lang: string) => `${type}-${lang}`;
+
+// Dokument pojedynczy na język: copyAdmin → Polski (copyAdmin-pl), Українська (copyAdmin-uk)…
 const singleton = (S: Parameters<StructureResolver>[0], doc: (typeof COPY_DOCS)[number]) =>
   S.listItem()
     .id(doc.type)
     .title(doc.title)
-    .child(S.document().schemaType(doc.type).documentId(doc.type).title(doc.title));
+    .child(
+      S.list()
+        .id(`${doc.type}-languages`)
+        .title(doc.title)
+        .items(
+          COPY_LANGUAGES.map((l) =>
+            S.listItem()
+              .id(copyDocId(doc.type, l.id))
+              .title(l.title)
+              .child(
+                S.document()
+                  .schemaType(doc.type)
+                  .documentId(copyDocId(doc.type, l.id))
+                  .initialValueTemplate(copyTemplateId(doc.type, l.id))
+                  .title(`${doc.title} (${l.id})`),
+              ),
+          ),
+        ),
+    );
 
 export const structure: StructureResolver = (S) =>
   S.list()

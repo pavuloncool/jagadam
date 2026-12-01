@@ -2,9 +2,9 @@ import { env } from "cloudflare:workers";
 import { createClient } from "next-sanity";
 import { apiVersion, dataset, projectId, studioUrl } from "@/sanity/env";
 import { isPreview } from "@/lib/preview";
-import { COPY_INDEX, COPY_TYPES } from "@/sanity/copyFields";
+import { COPY_INDEX, COPY_LANGUAGES, COPY_TYPES } from "@/sanity/copyFields";
 
-export type Locale = "pl" | "uk";
+export type Locale = "pl" | "uk" | "en";
 export const DEFAULT_LOCALE: Locale = "pl";
 
 type Localized<T = string> = Partial<Record<Locale, T>>;
@@ -33,11 +33,29 @@ export function interpolate(text: string, vars?: Record<string, string | number>
 const STRINGS_TTL_MS = 60_000;
 let stringsCache: { at: number; rows: Map<string, Localized> } | undefined;
 
+const LANGS = new Set<string>(COPY_LANGUAGES.map((l) => l.id));
+
+/**
+ * Teksty stron → klucz → {pl, uk, en}. Dokument na język (copyAdmin-pl: `language` + pola-stringi).
+ * Czyta też stary format (jeden dokument copyAdmin, pole = {pl, uk}) na czas migracji;
+ * wartości z nowego formatu mają pierwszeństwo.
+ */
 function flatten(docs: Record<string, unknown>[]) {
   const map = new Map<string, Localized>();
   for (const [key, { type, name }] of COPY_INDEX) {
-    const value = docs.find((d) => d._type === type)?.[name] as Localized | undefined;
-    if (value) map.set(key, value);
+    const entry: Localized = {};
+    for (const d of docs) {
+      if (d._type !== type) continue;
+      const value = d[name];
+      if (typeof value === "string") {
+        if (value && typeof d.language === "string" && LANGS.has(d.language)) entry[d.language as Locale] = value;
+      } else if (value && typeof value === "object") {
+        for (const [lang, text] of Object.entries(value as Record<string, unknown>)) {
+          if (LANGS.has(lang) && typeof text === "string" && text) entry[lang as Locale] ??= text;
+        }
+      }
+    }
+    if (Object.keys(entry).length) map.set(key, entry);
   }
   return map;
 }

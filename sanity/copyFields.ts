@@ -873,3 +873,22 @@ export const COPY_TYPES = COPY_DOCS.map((d) => d.type);
 export const COPY_INDEX = new Map(
   COPY_DOCS.flatMap((d) => d.groups.flatMap((gr) => gr.fields.map((fl) => [fl.key, { type: d.type, name: fieldName(fl.key), field: fl }] as const))),
 );
+
+// ── Języki ────────────────────────────────────────────────────────────────────────
+// Teksty stron: osobny dokument na język (_id = `${type}-${lang}`, np. copyAdmin-pl), pola to płaskie
+// stringi. Dzięki temu kolejny język nie zwiększa liczby atrybutów w Sanity (limit 2000 na planie Free).
+// Myślnik, nie kropka: dokumenty z kropką w _id są w Sanity prywatne, a strona czyta teksty bez tokenu.
+
+export const COPY_LANGUAGES = [
+  { id: "pl", title: "Polski", isDefault: true },
+  { id: "uk", title: "Українська" },
+  { id: "en", title: "English" },
+] as const;
+
+export type CopyLanguage = (typeof COPY_LANGUAGES)[number]["id"];
+export const COPY_DEFAULT_LANGUAGE: CopyLanguage = "pl";
+
+/** _id dokumentu tekstów strony w danym języku: copyAdmin + pl → copyAdmin-pl. */
+export function copyDocId(type: string, lang: CopyLanguage) {
+  return `${type}-${lang}`;
+}
