@@ -6,6 +6,7 @@ import { formatMeeting } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
 import { getT } from "@/lib/sanity";
 import { minToHm, toWarsaw } from "@/lib/tz";
+import ConfirmBox from "@/app/_components/ConfirmBox";
 import {
   accept,
   addException,
@@ -35,7 +36,7 @@ type Row = {
 export default async function AdminCalendar({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string; pobierz?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; pobierz?: string; odrzuc?: string; nieobecnosc?: string }>;
 }) {
   const sp = await searchParams;
   const ok = messageKey(sp.ok, ["admin.calendar."]);
@@ -131,17 +132,27 @@ export default async function AdminCalendar({
                   date: formatDateTime(first.approval_deadline ?? now),
                 })}
               </p>
+              {Number(sp.odrzuc) === first.id && (
+                <ConfirmBox
+                  message={t(first.draft_id ? "admin.calendar.confirmRejectRefund" : "admin.calendar.confirmRejectPool", {
+                    name: first.name,
+                    dates: group.map((r) => formatMeeting(r.meeting1_at)).join(", "),
+                  })}
+                  confirmLabel={t("admin.common.confirm")}
+                  cancelLabel={t("admin.common.dismiss")}
+                  cancelHref="/admin/kalendarz"
+                  action={reject.bind(null, first.id)}
+                >
+                  <input type="hidden" name="confirm" value="on" />
+                </ConfirmBox>
+              )}
               <div className="row">
                 <form action={accept.bind(null, first.id)}>
                   <button type="submit">{t("admin.calendar.accept")}</button>
                 </form>
-                <form action={reject.bind(null, first.id)} className="row">
-                  <label className="check">
-                    <input type="checkbox" name="confirm" required />
-                    <span>{t("admin.refund.confirm")}</span>
-                  </label>
-                  <button type="submit">{t("admin.calendar.reject")}</button>
-                </form>
+                <Link className="button" href={`/admin/kalendarz?odrzuc=${first.id}`}>
+                  {t("admin.calendar.reject")}
+                </Link>
               </div>
             </article>
           );
@@ -177,13 +188,21 @@ export default async function AdminCalendar({
           {upcoming.map((r) => (
             <li key={r.id}>
               {formatMeeting(r.meeting1_at)} · <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link>
-              {r.start_ts <= now + 3600 * 3 && r.start_ts > now - 86400 && (
-                <form action={noShow.bind(null, r.id)} className="row">
-                  <button type="submit" className="link">
-                    {t("admin.calendar.noShow")}
-                  </button>
-                </form>
-              )}
+              {r.start_ts <= now + 3600 * 3 && r.start_ts > now - 86400 &&
+                (Number(sp.nieobecnosc) === r.id ? (
+                  <ConfirmBox
+                    message={t("admin.calendar.confirmNoShow", { name: r.name, date: formatMeeting(r.meeting1_at) })}
+                    confirmLabel={t("admin.common.confirm")}
+                    cancelLabel={t("admin.common.dismiss")}
+                    cancelHref="/admin/kalendarz"
+                    action={noShow.bind(null, r.id)}
+                  />
+                ) : (
+                  <>
+                    {" · "}
+                    <Link href={`/admin/kalendarz?nieobecnosc=${r.id}`}>{t("admin.calendar.noShow")}</Link>
+                  </>
+                ))}
             </li>
           ))}
         </ul>

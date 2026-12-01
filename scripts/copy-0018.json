@@ -1,0 +1,24 @@
+{
+  "_note": "Okna potwierdzeń przed nieodwracalną zmianą (ConfirmBox, 1.12.2026).",
+  "copy": {
+    "copyAccount": {
+      "account.booking.confirmCancel": "Anulować lekcję {date}? Lekcja wróci do puli i możesz ją umówić na inny termin w oknie ważności.",
+      "account.booking.confirmCancelLate": "Anulować lekcję {date}? Do lekcji zostało mniej niż 24 godziny, więc lekcja przepadnie i nie wróci do puli.",
+      "account.booking.confirmReschedule": "Zmienić termin z {from} na {to}? Termin można zmienić tylko raz na lekcję. Do decyzji lektora obowiązuje stary termin.",
+      "common.confirm": "Potwierdzam",
+      "common.dismiss": "Nie, wróć"
+    },
+    "copyAdmin": {
+      "admin.schedule.confirmCancelRequest": "Anulować prośbę o termin od: {name}?",
+      "admin.schedule.confirmChange": "Zmienić termin lekcji ({name}) z {from} na {to}?",
+      "admin.schedule.confirmCancel": "Anulować lekcję {date} ({name})? Lekcja nie zostanie zużyta i wróci do salda kursanta.",
+      "admin.common.confirm": "Potwierdzam",
+      "admin.common.dismiss": "Nie, wróć"
+    },
+    "copyAdminCalendar": {
+      "admin.calendar.confirmRejectRefund": "Odrzucić rezerwację ({name}: {dates})? Kursant dostanie pełny zwrot za zakup i straci dostęp do podcastów z tego zakupu.",
+      "admin.calendar.confirmRejectPool": "Odrzucić rezerwację ({name}: {dates})? Lekcja wróci do puli kursanta.",
+      "admin.calendar.confirmNoShow": "Oznaczyć nieobecność ({name}, {date})? Lekcja przepadnie, a kursant dostanie e-mail."
+    }
+  }
+}

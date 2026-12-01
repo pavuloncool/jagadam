@@ -15,3 +15,6 @@ next-env.d.ts
 .sanity-dist/
 .sanity/
 .test-accounts
+
+# Klucz konta usługi Google (kalendarz) – tylko lokalnie, nigdy w repo
+jagadam-*.json

@@ -19,18 +19,32 @@ import {
   verifyLevel,
 } from "./actions";
 import { LEVELS } from "@/lib/level";
+import ConfirmBox from "@/app/_components/ConfirmBox";
 import { quoteRefund, type RefundQuote } from "@/lib/refunds";
 import { allocateGrants } from "@/lib/validity";
 
 /** Formularz terminu lekcji (jedno spotkanie 50'), czas lokalny. */
 function ScheduleForm({ userId, row, t }: { userId: string; row: LessonRow | null; t: (k: string) => string }) {
+  // Zmiana umówionego terminu idzie przez ostrzeżenie (GET na tę stronę z ?zmien=…&termin=…).
+  if (row?.status === "scheduled") {
+    return (
+      <form method="get" action={`/admin/uzytkownicy/${userId}#lekcje`} className="row">
+        <input type="hidden" name="zmien" value={row.id} />
+        <label>
+          {t("admin.schedule.meeting1")}
+          <input type="datetime-local" name="termin" required defaultValue={row.meeting1_at ?? undefined} />
+        </label>
+        <button type="submit">{t("admin.schedule.update")}</button>
+      </form>
+    );
+  }
   return (
     <form action={scheduleLesson.bind(null, userId, row?.id ?? null)} className="row">
       <label>
         {t("admin.schedule.meeting1")}
         <input type="datetime-local" name="meeting1" required defaultValue={row?.meeting1_at ?? undefined} />
       </label>
-      <button type="submit">{t(row?.status === "scheduled" ? "admin.schedule.update" : "admin.schedule.submit")}</button>
+      <button type="submit">{t("admin.schedule.submit")}</button>
     </form>
   );
 }
@@ -124,10 +138,10 @@ export default async function AdminUser({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; anuluj?: string; zmien?: string; termin?: string }>;
 }) {
   const { id } = await params;
-  const { error, ok } = await searchParams;
+  const { error, ok, anuluj, zmien, termin } = await searchParams;
   const user = await env.DB.prepare(
     `SELECT id, name, email, emailVerified, role, marketingConsent, termsVersionAccepted, privacyVersionAccepted,
             createdAt, lastLoginAt, level, levelDeclaredAt, levelVerifiedAt FROM users WHERE id = ?`,
@@ -254,9 +268,17 @@ export default async function AdminUser({
               <strong>{t("admin.schedule.request", { date: formatDate(r.created_at) })}</strong> {r.message ?? "—"}
             </p>
             <ScheduleForm userId={id} row={r} t={t} />
-            <form action={cancelLessonRequest.bind(null, id, r.id)}>
-              <button type="submit" className="link">{t("admin.schedule.cancelRequest")}</button>
-            </form>
+            {Number(anuluj) === r.id ? (
+              <ConfirmBox
+                message={t("admin.schedule.confirmCancelRequest", { name: user.name })}
+                confirmLabel={t("admin.common.confirm")}
+                cancelLabel={t("admin.common.dismiss")}
+                cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
+                action={cancelLessonRequest.bind(null, id, r.id)}
+              />
+            ) : (
+              <Link href={`/admin/uzytkownicy/${id}?anuluj=${r.id}#lekcje`}>{t("admin.schedule.cancelRequest")}</Link>
+            )}
           </article>
         ))}
         {lessons.scheduled.map((r) => (
@@ -265,15 +287,39 @@ export default async function AdminUser({
               <strong>{t("admin.schedule.scheduled")}</strong> {formatMeeting(r.meeting1_at ?? "")} (50 min)
             </p>
             {r.message && <p className="muted">{r.message}</p>}
-            <ScheduleForm userId={id} row={r} t={t} />
-            <div className="row">
-              <form action={completeLesson.bind(null, id, r.id)}>
-                <button type="submit">{t("admin.schedule.complete")}</button>
-              </form>
-              <form action={cancelLessonRequest.bind(null, id, r.id)}>
-                <button type="submit" className="link">{t("admin.schedule.cancelScheduled")}</button>
-              </form>
-            </div>
+            {Number(zmien) === r.id && termin ? (
+              <ConfirmBox
+                message={t("admin.schedule.confirmChange", {
+                  name: user.name,
+                  from: formatMeeting(r.meeting1_at ?? ""),
+                  to: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(termin) ? formatMeeting(termin) : termin,
+                })}
+                confirmLabel={t("admin.common.confirm")}
+                cancelLabel={t("admin.common.dismiss")}
+                cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
+                action={scheduleLesson.bind(null, id, r.id)}
+              >
+                <input type="hidden" name="meeting1" value={termin} />
+              </ConfirmBox>
+            ) : Number(anuluj) === r.id ? (
+              <ConfirmBox
+                message={t("admin.schedule.confirmCancel", { name: user.name, date: formatMeeting(r.meeting1_at ?? "") })}
+                confirmLabel={t("admin.common.confirm")}
+                cancelLabel={t("admin.common.dismiss")}
+                cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
+                action={cancelLessonRequest.bind(null, id, r.id)}
+              />
+            ) : (
+              <>
+                <ScheduleForm userId={id} row={r} t={t} />
+                <div className="row">
+                  <form action={completeLesson.bind(null, id, r.id)}>
+                    <button type="submit">{t("admin.schedule.complete")}</button>
+                  </form>
+                  <Link href={`/admin/uzytkownicy/${id}?anuluj=${r.id}#lekcje`}>{t("admin.schedule.cancelScheduled")}</Link>
+                </div>
+              </>
+            )}
           </article>
         ))}
         {total - used - lessons.scheduled.length > 0 && (

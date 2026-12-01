@@ -219,3 +219,7 @@ button[aria-pressed="true"] {
 @media (max-width: 30rem) { .slot span { font-size: 0.72rem; padding: 0.4rem 0; } .day-head { font-size: 0.7rem; } .week-arrow { padding: 0.3rem 0.5rem; } }
 .slot input:checked + span { background: #1a5fb4; color: #fff; }
 .slot input:focus-visible + span { outline: 2px solid #1a5fb4; outline-offset: 2px; }
+
+/* Ostrzeżenie przed anulowaniem / zmianą (ConfirmBox). */
+.confirm { margin: 0.5rem 0; padding: 0.75rem 1rem; border: 2px solid var(--error); border-radius: 0.5rem; }
+.confirm p { margin-top: 0; font-weight: 600; }

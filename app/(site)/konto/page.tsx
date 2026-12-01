@@ -12,11 +12,12 @@ import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { getPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
+import ConfirmBox from "@/app/_components/ConfirmBox";
 
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; anuluj?: string }>;
 }) {
   const session = await getSession();
   if (!session) redirect("/logowanie");
@@ -150,17 +151,28 @@ export default async function AccountPage({
                       {r.reschedule_to && (
                         <small className="muted"> · {t("account.booking.rescheduleAwaiting", { date: formatMeeting(r.reschedule_to) })}</small>
                       )}
-                      {ahead > 0 && (
+                      {ahead > 0 && Number(params.anuluj) === r.id ? (
+                        // Ostrzeżenie przed anulowaniem: < 24 h przed lekcją przepada.
+                        <ConfirmBox
+                          message={t(
+                            ahead >= CANCEL_NOTICE_SEC || r.status === "pending" ? "account.booking.confirmCancel" : "account.booking.confirmCancelLate",
+                            { date: formatMeeting(r.meeting1_at ?? "") },
+                          )}
+                          confirmLabel={t("common.confirm")}
+                          cancelLabel={t("common.dismiss")}
+                          cancelHref="/konto#lekcje"
+                          action="/api/lessons/cancel"
+                        >
+                          <input type="hidden" name="id" value={r.id} />
+                        </ConfirmBox>
+                      ) : ahead > 0 && (
                         <span className="row">
                           {r.status === "scheduled" && !r.reschedule_to && r.reschedule_count === 0 && ahead >= CANCEL_NOTICE_SEC && (
                             <Link href={`/konto/termin?zmiana=${r.id}`}>{t("account.booking.reschedule")}</Link>
                           )}
-                          <form method="post" action="/api/lessons/cancel">
-                            <input type="hidden" name="id" value={r.id} />
-                            <button type="submit" className="link">
-                              {t(ahead >= CANCEL_NOTICE_SEC || r.status === "pending" ? "account.booking.cancel" : "account.booking.cancelLate")}
-                            </button>
-                          </form>
+                          <Link href={`/konto?anuluj=${r.id}#lekcje`}>
+                            {t(ahead >= CANCEL_NOTICE_SEC || r.status === "pending" ? "account.booking.cancel" : "account.booking.cancelLate")}
+                          </Link>
                         </span>
                       )}
                     </li>

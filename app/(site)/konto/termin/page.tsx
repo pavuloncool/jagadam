@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarUnavailable, freeSlots, getRules, type Slot } from "@/lib/calendar";
 import SlotWeek from "../../_components/SlotWeek";
+import ConfirmBox from "@/app/_components/ConfirmBox";
 import { getBooking, poolWindowEnd, rescheduleWindowEnd } from "@/lib/bookings";
 import { formatDate } from "@/lib/format";
 import { formatMeeting, getLessonState } from "@/lib/lessons";
@@ -13,7 +14,7 @@ import { getSession } from "@/lib/session";
  * Wybór terminu lekcji z kalendarza: umówienie lekcji z puli (prezent, oferta, lekcja zwolniona anulowaniem)
  * albo zmiana terminu (`?zmiana=<id>`: ≥ 24 h przed, raz na lekcję). Oba czekają na akceptację lektora.
  */
-export default async function BookPage({ searchParams }: { searchParams: Promise<{ zmiana?: string; error?: string; tydzien?: string }> }) {
+export default async function BookPage({ searchParams }: { searchParams: Promise<{ zmiana?: string; error?: string; tydzien?: string; slot?: string }> }) {
   const session = await getSession();
   const sp = await searchParams;
   if (!session) redirect(`/logowanie?next=${encodeURIComponent(`/konto/termin${sp.zmiana ? `?zmiana=${sp.zmiana}` : ""}`)}`);
@@ -47,6 +48,9 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
     calendarError = true;
   }
 
+  // Wybrany nowy termin (krok potwierdzenia zmiany) – tylko spośród wolnych.
+  const chosen = sp.slot ? slots.find((x) => x.start === Number(sp.slot)) : undefined;
+
   return (
     <main>
       <p>
@@ -61,15 +65,31 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
           {t(error)}
         </p>
       )}
-      {calendarError ? (
+      {rescheduleId && current && chosen ? (
+        // Ostrzeżenie przed zmianą terminu: tylko raz na lekcję, do decyzji obowiązuje stary termin.
+        <ConfirmBox
+          message={t("account.booking.confirmReschedule", { from: formatMeeting(current), to: formatMeeting(chosen.local) })}
+          confirmLabel={t("common.confirm")}
+          cancelLabel={t("common.dismiss")}
+          cancelHref="/konto#lekcje"
+          action="/api/lessons/book"
+        >
+          <input type="hidden" name="reschedule" value={rescheduleId} />
+          <input type="hidden" name="slot" value={chosen.start} />
+        </ConfirmBox>
+      ) : calendarError ? (
         <p className="error" role="alert">
           {t("purchase.errCalendar")}
         </p>
       ) : slots.length === 0 ? (
         <p className="notice">{t("account.booking.noSlots")}</p>
       ) : (
-        <form method="post" action="/api/lessons/book" className="form">
-          {rescheduleId && <input type="hidden" name="reschedule" value={rescheduleId} />}
+        <form
+          method={rescheduleId ? "get" : "post"}
+          action={rescheduleId ? "/konto/termin" : "/api/lessons/book"}
+          className="form"
+        >
+          {rescheduleId && <input type="hidden" name="zmiana" value={rescheduleId} />}
           <SlotWeek
             slots={slots}
             workdays={workdays}
