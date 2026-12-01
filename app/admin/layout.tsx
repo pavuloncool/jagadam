@@ -15,6 +15,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
         <nav>
           <Link href="/admin">{t("admin.nav.home")}</Link>
           <Link href="/admin/podcasty">{t("admin.nav.podcasts")}</Link>
+          <Link href="/admin/kalendarz">{t("admin.nav.calendar")}</Link>
           <Link href="/admin/uzytkownicy">{t("admin.nav.users")}</Link>
           <Link href="/admin/polecenia">{t("admin.nav.referrals")}</Link>
           <Link href="/admin/zapytania">{t("admin.nav.leads")}</Link>

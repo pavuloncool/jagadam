@@ -27,8 +27,8 @@
     { "binding": "AUDIO", "bucket_name": "jagadam-audio" },
     { "binding": "BACKUPS", "bucket_name": "jagadam-backups" }
   ],
-  // Eksport D1 → R2 (poniedziałek 03:00 UTC) i retencja kont (codziennie 03:30 UTC); zob. worker/index.ts.
-  "triggers": { "crons": ["0 3 * * 1", "30 3 * * *"] },
+  // Eksport D1 → R2 (poniedziałek 03:00 UTC), retencja kont (codziennie 03:30 UTC), rezerwacje (co 10 min); zob. worker/index.ts.
+  "triggers": { "crons": ["0 3 * * 1", "30 3 * * *", "*/10 * * * *"] },
   "vars": {
     "SANITY_PROJECT_ID": "3awqtn6e",
     "SANITY_DATASET": "production",

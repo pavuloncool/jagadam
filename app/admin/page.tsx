@@ -12,8 +12,10 @@ export default async function AdminHome() {
     `SELECT (SELECT COUNT(*) FROM users) AS users,
             (SELECT COUNT(*) FROM exercises) AS exercises,
             (SELECT COUNT(*) FROM purchases WHERE status = 'paid') AS purchases,
-            (SELECT COUNT(*) FROM leads WHERE status = 'new') AS new_leads`,
-  ).first<{ users: number; exercises: number; purchases: number; new_leads: number }>();
+            (SELECT COUNT(*) FROM leads WHERE status = 'new') AS new_leads,
+            (SELECT COUNT(*) FROM lesson_requests WHERE status = 'pending'
+               OR (status = 'scheduled' AND reschedule_ts IS NOT NULL)) AS pending_bookings`,
+  ).first<{ users: number; exercises: number; purchases: number; new_leads: number; pending_bookings: number }>();
   // Kto ma lekcje do umówienia i kto ostatnio o termin prosił.
   // Lekcje bez terminu (saldo minus umówione), prośby czekające na termin i najbliższe umówione.
   const [toBook, requests, scheduled, levelRows, podcasts, onSale] = await Promise.all([
@@ -21,7 +23,7 @@ export default async function AdminHome() {
       `SELECT * FROM (
          SELECT u.id, u.name, u.email, b.updated_at,
                 b.lessons_total - b.lessons_used
-                  - (SELECT COUNT(*) FROM lesson_requests r WHERE r.user_id = b.user_id AND r.status = 'scheduled') AS left_n
+                  - (SELECT COUNT(*) FROM lesson_requests r WHERE r.user_id = b.user_id AND r.status IN ('new', 'pending', 'scheduled')) AS left_n
          FROM lesson_balance b JOIN users u ON u.id = b.user_id)
        WHERE left_n > 0 ORDER BY updated_at DESC`,
     ).all<{ id: string; name: string; email: string; left_n: number }>(),
@@ -31,18 +33,13 @@ export default async function AdminHome() {
     ).all<{ id: number; created_at: number; message: string | null; user_id: string; name: string }>(),
     env.DB.prepare(
       `SELECT r.id, r.meeting1_at, u.id AS user_id, u.name FROM lesson_requests r JOIN users u ON u.id = r.user_id
-       WHERE r.status = 'scheduled' ORDER BY r.meeting1_at LIMIT 50`,
+       WHERE r.status = 'scheduled' AND r.start_ts > unixepoch() - 3600 ORDER BY r.start_ts LIMIT 50`,
     ).all<{ id: number; meeting1_at: string; user_id: string; name: string }>(),
-    // Zapotrzebowanie na podcasty: kursanci i ich ważne, niewykorzystane wybory wg poziomu.
+    // Zapotrzebowanie na podcasty: kursanci wg poziomu (pakiet 8 potrzebuje 8 nieposiadanych podcastów z poziomu).
     env.DB.prepare(
-      `SELECT u.level, COUNT(DISTINCT u.id) AS students,
-              COALESCE(SUM(CASE WHEN p.status = 'paid' AND k.expires_at > unixepoch() THEN k.picks_total - k.picks_used END), 0) AS picks
-       FROM users u
-       LEFT JOIN podcast_picks k ON k.user_id = u.id
-       LEFT JOIN purchases p ON p.id = k.purchase_id
-       WHERE u.level IS NOT NULL AND u.role != 'admin'
-       GROUP BY u.level`,
-    ).all<{ level: string; students: number; picks: number }>(),
+      `SELECT u.level, COUNT(*) AS students FROM users u
+       WHERE u.level IS NOT NULL AND u.role != 'admin' GROUP BY u.level`,
+    ).all<{ level: string; students: number }>(),
     getAllPodcasts(),
     getOnSaleIds(),
   ]);
@@ -62,6 +59,11 @@ export default async function AdminHome() {
             ))}
           </ul>
         </section>
+      )}
+      {(stats?.pending_bookings ?? 0) > 0 && (
+        <p className="notice">
+          <Link href="/admin/kalendarz">{t("admin.home.pendingBookings", { n: stats?.pending_bookings ?? 0 })}</Link>
+        </p>
       )}
       {scheduled.results.length > 0 && (
         <section>
@@ -109,7 +111,6 @@ export default async function AdminHome() {
               level: l,
               listed: podcasts.filter((p) => p.level === l && isSellable(p, onSale)).length,
               students: byLevel.get(l)?.students ?? 0,
-              picks: byLevel.get(l)?.picks ?? 0,
             })}
           </li>
         ))}

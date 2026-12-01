@@ -7,5 +7,7 @@ declare namespace Cloudflare {
     SANITY_API_READ_TOKEN?: string;
     STRIPE_SECRET_KEY?: string;
     STRIPE_WEBHOOK_SECRET?: string;
+    /** Prywatny adres iCal kalendarza Google właściciela (tylko odczyt zajętości; lib/calendar.ts). */
+    GOOGLE_CALENDAR_ICS_URL?: string;
   }
 }

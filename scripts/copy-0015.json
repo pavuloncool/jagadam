@@ -1,0 +1,190 @@
+{
+  "_note": "Etap 8 (1.12.2026): kalendarz, zakup z rezerwacją, akceptacja w 24 h, zmiana terminu, anulowanie i przepadek. Wgrane przez Sanity MCP.",
+  "copy": {
+    "copyPurchase": {
+      "purchase.backToCatalog": "← Wróć do podcastów",
+      "purchase.next": "Dalej",
+      "purchase.step.podcasts": "Krok 1: wybierz {n} podcastów",
+      "purchase.step.podcastsChosen": "Wybrane podcasty",
+      "purchase.step.podcastChosen": "Wybrany podcast",
+      "purchase.changePodcasts": "Zmień podcasty",
+      "purchase.step.slots": "Krok 2: wybierz terminy lekcji ({n})",
+      "purchase.slotsHint": "Zaznacz {n} terminów. Każda lekcja to jedno spotkanie z lektorem, 50 minut. Godziny są podane w czasie polskim.",
+      "purchase.step.slotsChosen": "Terminy lekcji",
+      "purchase.slotLine": "{date} (50 min)",
+      "purchase.approvalNote": "Lektor potwierdzi terminy w ciągu 24 godzin od płatności. Jeśli tego nie zrobi albo terminy odrzuci, automatycznie zwrócimy Ci całą kwotę.",
+      "purchase.changeSlots": "Zmień terminy",
+      "purchase.holdNote": "Wybrane terminy trzymamy dla Ciebie przez 30 minut, na czas płatności.",
+      "purchase.errOwned": "Masz już ten podcast.",
+      "purchase.errPodcastCount": "Wybierz dokładnie {n} podcastów.",
+      "purchase.errNoSlots": "W oknie tego zakupu nie ma teraz {n} wolnych terminów. Spróbuj później albo napisz do nas: kontakt@jagadam.online.",
+      "purchase.errSlotTaken": "Któryś z wybranych terminów właśnie się zajął. Wybierz terminy ponownie.",
+      "purchase.errSlotCount": "Wybierz dokładnie {n} terminów.",
+      "purchase.errSlotOverlap": "Wybrane terminy są za blisko siebie (lekcja trwa 50 minut, między lekcjami jest przerwa) albo jest ich za dużo w jednym dniu. Wybierz inne."
+    },
+    "copyCommon": {
+      "purchase.errCalendar": "Kalendarz lektora jest chwilowo niedostępny, więc nie pokazujemy terminów. Spróbuj za kilka minut.",
+      "purchase.email.bookings": "Terminy lekcji (czekają na potwierdzenie lektora, najpóźniej w 24 godziny; bez potwierdzenia zwrócimy całą kwotę):"
+    },
+    "copyAccount": {
+      "account.lessonsHint": "Termin możesz zmienić najpóźniej 24 godziny przed lekcją, raz na lekcję. Anulowanie co najmniej 24 godziny przed lekcją zwraca ją do puli; później albo nieobecność: lekcja przepada.",
+      "account.lessons.free": "Lekcje do umówienia: {n}",
+      "account.lessons.scheduledTitle": "Twoje terminy",
+      "account.booking.awaiting": "czeka na potwierdzenie lektora (do {date})",
+      "account.booking.rescheduleAwaiting": "prośba o zmianę na {date} czeka na potwierdzenie",
+      "account.booking.reschedule": "Zmień termin",
+      "account.booking.cancel": "Anuluj",
+      "account.booking.cancelLate": "Anuluj (lekcja przepadnie)",
+      "account.booking.book": "Umów lekcję",
+      "account.booking.sent": "Termin zarezerwowany. Lektor potwierdzi go w ciągu 24 godzin.",
+      "account.booking.rescheduleSent": "Prośba o zmianę terminu wysłana. Do decyzji lektora obowiązuje stary termin.",
+      "account.booking.cancelled": "Lekcja anulowana. Wróciła do puli: możesz umówić nowy termin.",
+      "account.booking.forfeited": "Lekcja anulowana na mniej niż 24 godziny przed terminem, więc przepadła.",
+      "account.booking.errCancel": "Tej lekcji nie można już anulować.",
+      "account.booking.errReschedule": "Termin można zmienić najpóźniej 24 godziny przed lekcją i tylko raz."
+    },
+    "copyBook": {
+      "account.booking.title": "Umów lekcję",
+      "account.booking.rescheduleTitle": "Zmień termin lekcji",
+      "account.booking.current": "Obecny termin: {date}",
+      "account.booking.window": "Lekcję trzeba umówić na termin do {date}.",
+      "account.booking.approvalNote": "Rezerwacja czeka na potwierdzenie lektora (do 24 godzin). Godziny są podane w czasie polskim.",
+      "account.booking.noSlots": "W tym okresie nie ma wolnych terminów. Napisz do nas: kontakt@jagadam.online.",
+      "account.booking.submit": "Zarezerwuj",
+      "account.booking.rescheduleSubmit": "Poproś o zmianę",
+      "account.booking.errTaken": "Ten termin właśnie się zajął. Wybierz inny.",
+      "account.booking.errCalendar": "Kalendarz lektora jest chwilowo niedostępny. Spróbuj za kilka minut."
+    },
+    "copyAdmin": {
+      "admin.nav.calendar": "Kalendarz",
+      "admin.home.pendingBookings": "Rezerwacje i zmiany terminów do decyzji: {n}",
+      "admin.home.levelsTitle": "Podcasty wg poziomu",
+      "admin.home.levelsRow": "{level}: w sprzedaży {listed}, kursanci {students}",
+      "admin.home.levelsHint": "Pakiet 8 sprzedajemy kursantowi tylko, gdy na jego poziomie jest co najmniej 8 podcastów w sprzedaży, których jeszcze nie ma (pakiet 4: 4). Tu widać, gdzie nagrać kolejne podcasty.",
+      "admin.schedule.errSlot": "Ten termin jest już zajęty.",
+      "admin.ledger.kind.forfeited": "Przepadła (anulowanie < 24 h / nieobecność)"
+    },
+    "copyAdminCalendar": {
+      "admin.calendar.title": "Kalendarz",
+      "admin.calendar.ics.ok": "Kalendarz Google: zajętość pobrana.",
+      "admin.calendar.ics.missing": "Kalendarz Google nie jest podłączony (brak sekretu GOOGLE_CALENDAR_ICS_URL). Na produkcji rezerwacje są zablokowane.",
+      "admin.calendar.ics.error": "Nie udało się pobrać kalendarza Google. Rezerwacje są zablokowane, dopóki pobranie się nie uda.",
+      "admin.calendar.pendingTitle": "Rezerwacje do akceptacji",
+      "admin.calendar.pendingEmpty": "Nic nie czeka na decyzję.",
+      "admin.calendar.timeLeft": "zostało {h} h {m} min",
+      "admin.calendar.rejectRefundHint": "Rezerwacja z zakupu: odrzucenie albo brak decyzji do {date} = automatyczny pełny zwrot (podcasty też wracają).",
+      "admin.calendar.rejectPoolHint": "Lekcja z puli: odrzucenie albo brak decyzji do {date} = lekcja wraca do puli.",
+      "admin.calendar.accept": "Akceptuj",
+      "admin.calendar.reject": "Odrzuć",
+      "admin.calendar.rescheduleTitle": "Prośby o zmianę terminu",
+      "admin.calendar.rescheduleLine": "{from} → {to}",
+      "admin.calendar.rescheduleKeep": "Zostaw stary termin",
+      "admin.calendar.upcomingTitle": "Najbliższe lekcje",
+      "admin.calendar.upcomingEmpty": "Brak umówionych lekcji.",
+      "admin.calendar.noShow": "Nieobecność (lekcja przepada)",
+      "admin.calendar.rulesTitle": "Godziny pracy",
+      "admin.calendar.rulesEmpty": "Brak godzin pracy: kursanci nie zobaczą żadnych terminów.",
+      "admin.calendar.addRule": "Dodaj godziny",
+      "admin.calendar.delete": "Usuń",
+      "admin.calendar.exceptionsTitle": "Wyjątki (urlop, wolne)",
+      "admin.calendar.exceptionsHint": "W tych godzinach terminów nie ma. Urlop możesz też wpisać jako wydarzenie w Kalendarzu Google.",
+      "admin.calendar.exceptionNote": "notatka",
+      "admin.calendar.addException": "Dodaj wyjątek",
+      "admin.calendar.settingsTitle": "Ustawienia",
+      "admin.calendar.step": "Krok siatki terminów (min)",
+      "admin.calendar.buffer": "Przerwa przed i po lekcji oraz wydarzeniach z Google (min)",
+      "admin.calendar.max": "Najwyżej lekcji dziennie",
+      "admin.calendar.lead": "Minimalne wyprzedzenie rezerwacji (godziny)",
+      "admin.calendar.saveSettings": "Zapisz ustawienia",
+      "admin.calendar.saved": "Zapisano.",
+      "admin.calendar.accepted": "Zaakceptowano; kursant dostał e-mail.",
+      "admin.calendar.rejected": "Odrzucono; lekcja wróciła do puli kursanta.",
+      "admin.calendar.rejectedRefund": "Odrzucono; zakup zwrócony w całości, kursant dostał e-mail.",
+      "admin.calendar.rescheduleAccepted": "Termin zmieniony; kursant dostał e-mail.",
+      "admin.calendar.rescheduleRejected": "Zostaje stary termin; kursant dostał e-mail.",
+      "admin.calendar.noShowDone": "Zapisano nieobecność; lekcja przepadła.",
+      "admin.calendar.errSettings": "Nieprawidłowe ustawienia.",
+      "admin.calendar.errRule": "Podaj dzień i godziny od–do.",
+      "admin.calendar.errException": "Podaj początek i koniec wyjątku (koniec po początku).",
+      "admin.calendar.errState": "Ta rezerwacja zmieniła się w międzyczasie. Odśwież stronę.",
+      "admin.calendar.errConfirm": "Zaznacz „potwierdzam”.",
+      "admin.calendar.weekday.1": "poniedziałek",
+      "admin.calendar.weekday.2": "wtorek",
+      "admin.calendar.weekday.3": "środa",
+      "admin.calendar.weekday.4": "czwartek",
+      "admin.calendar.weekday.5": "piątek",
+      "admin.calendar.weekday.6": "sobota",
+      "admin.calendar.weekday.7": "niedziela"
+    }
+  },
+  "email": {
+    "emailTemplate-purchase-confirmation": {
+      "body": "Cześć {name},\n\ndziękujemy za zakup: {product} ({amount}).\n{podcasts}{bookings}\nDostęp jest już na Twoim koncie:\n{url}\n\nTwoja zgoda złożona przy zakupie ({consentAt}):\n„{consent}”\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-admin-bookingPending": {
+      "key": "admin.bookingPending",
+      "subject": "Rezerwacja do akceptacji: {name}",
+      "body": "Nowa rezerwacja z zakupu ({product}) czeka na decyzję do {deadline}. Bez decyzji system zwróci kursantowi całą kwotę.\n\nKto: {name} ({email})\nTerminy:\n{dates}\n\nAkceptacja albo odrzucenie:\n{url}"
+    },
+    "emailTemplate-admin-bookingIncomplete": {
+      "key": "admin.bookingIncomplete",
+      "subject": "Zakup bez części terminów: {name}",
+      "body": "Zakup ({product}) jest opłacony, ale udało się utrzymać tylko {n} z {lessons} terminów (np. płatność potwierdzona po wygaśnięciu trzymania). Brakujące lekcje są w saldzie kursanta do umówienia.\n\nKto: {name} ({email})\nTerminy do akceptacji:\n{dates}\n\nUmów brakujące lekcje z kursantem albo zwróć zakup:\n{url}"
+    },
+    "emailTemplate-admin-bookingRequest": {
+      "key": "admin.bookingRequest",
+      "subject": "Rezerwacja lekcji do akceptacji: {name}",
+      "body": "{name} ({email}) zarezerwował(a) lekcję: {date}.\n\nDecyzja w ciągu 24 godzin (bez decyzji lekcja wraca do puli kursanta):\n{url}"
+    },
+    "emailTemplate-admin-rescheduleRequest": {
+      "key": "admin.rescheduleRequest",
+      "subject": "Prośba o zmianę terminu: {name}",
+      "body": "{name} ({email}) prosi o zmianę terminu lekcji: {date} → {to}. Do decyzji obowiązuje stary termin.\n\n{url}"
+    },
+    "emailTemplate-admin-bookingCancelled": {
+      "key": "admin.bookingCancelled",
+      "subject": "Lekcja anulowana: {name}, {date}",
+      "body": "{name} ({email}) anulował(a) lekcję {date} co najmniej 24 godziny wcześniej. Lekcja wróciła do puli kursanta.\n\n{url}"
+    },
+    "emailTemplate-admin-bookingForfeited": {
+      "key": "admin.bookingForfeited",
+      "subject": "Lekcja anulowana za późno: {name}, {date}",
+      "body": "{name} ({email}) anulował(a) lekcję {date} na mniej niż 24 godziny przed terminem. Lekcja przepadła (zużyta z salda).\n\n{url}"
+    },
+    "emailTemplate-booking-accepted": {
+      "key": "booking.accepted",
+      "subject": "Terminy lekcji potwierdzone",
+      "body": "Cześć {name},\n\npotwierdzam terminy lekcji:\n{dates}\n\nTermin możesz zmienić najpóźniej 24 godziny przed lekcją (raz na lekcję) albo anulować w „Moje konto”:\n{url}\n\nDo zobaczenia!\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-rejected": {
+      "key": "booking.rejected",
+      "subject": "Nie mogę potwierdzić terminów – zwrot pieniędzy",
+      "body": "Cześć {name},\n\nprzepraszam, nie mogę potwierdzić wybranych terminów:\n{dates}\n\nZwracam Ci całą kwotę zakupu: {amount}. Pieniądze wrócą na Twoją metodę płatności w ciągu kilku dni roboczych. Zapraszam do ponownego zakupu z innymi terminami.\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-timeout": {
+      "key": "booking.timeout",
+      "subject": "Terminy niepotwierdzone w 24 godziny – zwrot pieniędzy",
+      "body": "Cześć {name},\n\nnie potwierdziłem terminów w ciągu 24 godzin:\n{dates}\n\nDlatego zwracam Ci całą kwotę zakupu: {amount}. Pieniądze wrócą na Twoją metodę płatności w ciągu kilku dni roboczych. Przepraszam za kłopot.\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-rejectedPool": {
+      "key": "booking.rejectedPool",
+      "subject": "Termin lekcji niepotwierdzony",
+      "body": "Cześć {name},\n\nnie mogę potwierdzić terminu {date}. Lekcja wróciła do Twojej puli – wybierz, proszę, inny termin:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-rescheduleAccepted": {
+      "key": "booking.rescheduleAccepted",
+      "subject": "Nowy termin lekcji potwierdzony",
+      "body": "Cześć {name},\n\npotwierdzam zmianę terminu: {from} → {to}.\n\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-rescheduleRejected": {
+      "key": "booking.rescheduleRejected",
+      "subject": "Zmiana terminu niemożliwa – zostaje {from}",
+      "body": "Cześć {name},\n\nnie mogę przenieść lekcji na {to}. Zostaje dotychczasowy termin: {from}.\n\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-forfeited": {
+      "key": "booking.forfeited",
+      "subject": "Lekcja {date} przepadła",
+      "body": "Cześć {name},\n\nlekcja {date} została anulowana na mniej niż 24 godziny przed terminem albo nie odbyła się z powodu nieobecności, więc zgodnie z regulaminem przepadła.\n\nTwoje pozostałe lekcje:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    }
+  }
+}

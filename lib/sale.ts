@@ -59,29 +59,20 @@ export type PackageAvailability =
   | { ok: false; reason: "catalog"; level: Level; need: number; have: number };
 
 /**
- * Pakiet i Kontynuacja dają wybory podcastów. Sprzedajemy je tylko, gdy w sprzedaży jest co najmniej
- * tyle podcastów z poziomu kursanta, których jeszcze nie ma, ile będzie miał wolnych wyborów po zakupie
- * (obecne ważne wybory + wybory z produktu). Wybierać wolno też z innych poziomów, ale do progu się nie liczą.
- * Kursant bez zadeklarowanego poziomu najpierw go ustawia.
+ * Pakiet (4 albo 8 podcastów wybieranych przy zakupie) sprzedajemy tylko, gdy w sprzedaży jest co najmniej
+ * tyle podcastów z poziomu kursanta, których jeszcze nie ma. Wybierać wolno też z innych poziomów,
+ * ale do progu się nie liczą. Kursant bez zadeklarowanego poziomu najpierw go ustawia.
  */
-export async function packageAvailability(userId: string, picksToAdd: number): Promise<PackageAvailability> {
-  if (picksToAdd <= 0) return { ok: true };
+export async function packageAvailability(userId: string, need: number): Promise<PackageAvailability> {
+  if (need <= 0) return { ok: true };
   const { level } = await getUserLevel(userId);
   if (!level) return { ok: false, reason: "level" };
-  const [podcasts, onSale, owned, picks] = await Promise.all([
+  const [podcasts, onSale, owned] = await Promise.all([
     getAllPodcasts(),
     getOnSaleIds(),
     env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?").bind(userId).all<{ podcast_id: string }>(),
-    env.DB.prepare(
-      `SELECT COALESCE(SUM(k.picks_total - k.picks_used), 0) AS n FROM podcast_picks k
-       JOIN purchases p ON p.id = k.purchase_id
-       WHERE k.user_id = ? AND p.status = 'paid' AND k.expires_at > unixepoch()`,
-    )
-      .bind(userId)
-      .first<{ n: number }>(),
   ]);
   const has = new Set(owned.results.map((r) => r.podcast_id));
   const have = podcasts.filter((p) => p.level === level && isSellable(p, onSale) && !has.has(p._id)).length;
-  const need = (picks?.n ?? 0) + picksToAdd;
   return have >= need ? { ok: true } : { ok: false, reason: "catalog", level, need, have };
 }

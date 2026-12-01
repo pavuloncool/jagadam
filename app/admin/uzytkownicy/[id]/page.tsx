@@ -147,8 +147,8 @@ export default async function AdminUser({
       .first<{ lessons_total: number; lessons_used: number }>(),
     env.DB.prepare(
       `SELECT p.id, p.product_type, p.amount_pln, p.status, p.created_at, p.lessons_granted,
-              p.refunded_amount, p.dispute_status, k.picks_total, k.picks_used, k.expires_at AS picks_expires
-       FROM purchases p LEFT JOIN podcast_picks k ON k.purchase_id = p.id
+              p.refunded_amount, p.dispute_status
+       FROM purchases p
        WHERE p.user_id = ? ORDER BY p.created_at DESC`,
     )
       .bind(id)
@@ -159,11 +159,8 @@ export default async function AdminUser({
         status: string;
         created_at: number;
         lessons_granted: number;
-        picks_total: number | null;
-        picks_used: number | null;
         refunded_amount: number;
         dispute_status: string | null;
-        picks_expires: number | null;
       }>(),
     env.DB.prepare(
       `SELECT l.id, l.kind, l.delta_total, l.delta_used, l.created_at, l.purchase_id,
@@ -311,9 +308,6 @@ export default async function AdminUser({
                   <td className={p.status === "needs_review" ? "error" : undefined}>{t(`admin.status.${p.status}`)}</td>
                   <td>
                     {p.lessons_granted > 0 && t("admin.purchases.lessons", { n: p.lessons_granted })}
-                    {p.picks_total !== null &&
-                      ` · ${t("admin.purchases.picks", { used: p.picks_used ?? 0, total: p.picks_total })}`}
-                    {p.picks_expires !== null && ` · ${t("admin.purchases.picksUntil", { date: formatDate(p.picks_expires) })}`}
                     {p.refunded_amount > 0 && ` · ${t("admin.purchases.refunded", { amount: formatPLN(p.refunded_amount) })}`}
                     {p.dispute_status && (
                       <strong className="error"> · {t(`admin.dispute.${p.dispute_status === "open" || p.dispute_status === "won" || p.dispute_status === "lost" ? p.dispute_status : "other"}`)}</strong>

@@ -1,93 +1,239 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import Link from "next/link";
+import { groupByDay } from "@/lib/calendar";
 import { getCatalog } from "@/lib/catalog";
 import { formatDate } from "@/lib/format";
-import { PRODUCTS, isProductKey } from "@/lib/products";
-import { getPodcastNumber } from "@/lib/podcastNumber";
-import { env } from "cloudflare:workers";
-import { getSellablePodcast, packageAvailability } from "@/lib/sale";
+import { formatMeeting } from "@/lib/lessons";
+import { messageKey } from "@/lib/messages";
+import { PRODUCTS, isProductKey, type ProductKey } from "@/lib/products";
+import { getPodcastNumbers } from "@/lib/podcastNumber";
+import { chooseSlots, choosePodcasts, parseStarts, podcastsNeeded, windowEnd } from "@/lib/purchaseFlow";
 import { windowWeeks } from "@/lib/validity";
 import CreditOption from "../../_components/CreditOption";
 import PackageUnavailable from "../../_components/PackageUnavailable";
 import { getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 
-/** Podsumowanie przed płatnością: produkt, cena i obowiązkowa zgoda na natychmiastowy dostęp. */
+/**
+ * Zakup w krokach (Etap 8): 1) podcasty (pakiet: 4 albo 8; pojedynczy podcast przychodzi z katalogu),
+ * 2) terminy wszystkich lekcji (50'), 3) podsumowanie, zgoda i płatność. Stan kroków w adresie (GET),
+ * każdy krok sprawdzany po stronie serwera; /api/checkout sprawdza wszystko jeszcze raz.
+ */
+type Search = { podcast?: string | string[]; slot?: string | string[]; error?: string; step?: string };
+const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+
+function query(product: ProductKey, podcasts: string[], slots: number[], extra: Record<string, string> = {}) {
+  const q = new URLSearchParams();
+  podcasts.forEach((p) => q.append("podcast", p));
+  slots.forEach((s) => q.append("slot", String(s)));
+  for (const [k, v] of Object.entries(extra)) q.set(k, v);
+  return `/zakup/${product}?${q}`;
+}
+
 export default async function PurchasePage({
   params,
   searchParams,
 }: {
   params: Promise<{ product: string }>;
-  searchParams: Promise<{ podcast?: string; error?: string }>;
+  searchParams: Promise<Search>;
 }) {
   const { product } = await params;
-  const { podcast: podcastId, error } = await searchParams;
   if (!isProductKey(product)) notFound();
+  const sp = await searchParams;
   const cfg = PRODUCTS[product];
+  const podcastIds = list(sp.podcast);
+  const starts = parseStarts(list(sp.slot));
+  const error = messageKey(sp.error, ["purchase."]);
 
-  const [t, catalog, session, podcast] = await Promise.all([
-    getT(),
-    getCatalog(),
-    getSession(),
-    cfg.needsPodcast && podcastId ? getSellablePodcast(podcastId) : Promise.resolve(null),
-  ]);
-  if (cfg.needsPodcast && !podcast) redirect("/podcasty?error=purchase.errNotForSale");
-  // Podcast, który zalogowany kursant już ma: nie sprzedajemy go drugi raz (także z lekcją).
-  if (session && podcast) {
-    const owned = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
-      .bind(session.user.id, podcast._id)
-      .first();
-    if (owned) redirect("/konto");
-  }
-  const avail = session ? await packageAvailability(session.user.id, cfg.picks) : ({ ok: true } as const);
+  const [t, catalog, session] = await Promise.all([getT(), getCatalog(), getSession()]);
   const item = catalog[product];
-  const weeks = windowWeeks(product);
-  const windowEnd = Math.floor(Date.now() / 1000) + weeks * 7 * 86400;
-  const self = `/zakup/${product}${podcastId ? `?podcast=${encodeURIComponent(podcastId)}` : ""}`;
+  const self = query(product, podcastIds, starts);
 
-  return (
-    <main>
+  const header = (
+    <>
       <h1>{t("purchase.title")}</h1>
       <article className="card">
         <h2>{item.name}</h2>
-        {podcast && (
-          <>
-            <p>{t("purchase.podcast", { title: pick(podcast.title) ?? "" })}</p>
-            <p className="muted">{t("podcast.id", { id: await getPodcastNumber(podcast._id) })}</p>
-          </>
-        )}
         <p>{item.description}</p>
-        {cfg.lessons > 0 && <p className="muted">{t("purchase.window", { weeks, date: formatDate(windowEnd) })}</p>}
         <p>
           <strong>{t("purchase.price", { price: item.price })}</strong>
         </p>
+        {cfg.lessons > 0 && (
+          <p className="muted">{t("purchase.window", { weeks: windowWeeks(product), date: formatDate(windowEnd(product)) })}</p>
+        )}
       </article>
-
       {error && (
         <p className="error" role="alert">
           {t(error)}
         </p>
       )}
+    </>
+  );
 
-      {session && !avail.ok ? (
-        <PackageUnavailable avail={avail} t={t} />
-      ) : session ? (
-        <form method="post" action="/api/checkout" className="form">
-          <input type="hidden" name="product" value={product} />
-          {podcastId && <input type="hidden" name="podcastId" value={podcastId} />}
-          <label className="check">
-            <input type="checkbox" name="consent" required />
-            <span>{t(cfg.lessons > 0 ? "purchase.consent.lessons" : "purchase.consent.podcast")}</span>
-          </label>
-          <CreditOption userId={session.user.id} t={t} />
-          <button type="submit">{t("purchase.submit")}</button>
-        </form>
-      ) : (
+  if (!session) {
+    return (
+      <main>
+        {header}
         <p>
           {t("purchase.loginRequired")} <Link href={`/logowanie?next=${encodeURIComponent(self)}`}>{t("nav.login")}</Link>{" "}
           · <Link href="/rejestracja">{t("nav.signup")}</Link>
         </p>
+      </main>
+    );
+  }
+  const userId = session.user.id;
+
+  // Krok 1: podcasty.
+  const choice = await choosePodcasts(userId, product, podcastIds);
+  if (!choice.ok) {
+    if (!choice.avail.ok) {
+      return (
+        <main>
+          {header}
+          <PackageUnavailable avail={choice.avail} t={t} />
+        </main>
+      );
+    }
+    // Pojedynczy podcast wybiera się w katalogu: nieprawidłowy albo posiadany → katalog.
+    if (cfg.picks === 0) {
+      return (
+        <main>
+          {header}
+          <p className="notice">{t(choice.reason === "owned" ? "purchase.errOwned" : "purchase.errNotForSale")}</p>
+          <p>
+            <Link href="/podcasty">{t("purchase.backToCatalog")}</Link>
+          </p>
+        </main>
+      );
+    }
+    const need = podcastsNeeded(product);
+    return (
+      <main>
+        {header}
+        <h2>{t("purchase.step.podcasts", { n: need })}</h2>
+        {podcastIds.length > 0 && <p className="error">{t("purchase.errPodcastCount", { n: need })}</p>}
+        <form method="get" action={`/zakup/${product}`} className="form">
+          {choice.options.map((p) => (
+            <label key={p._id} className="check">
+              <input type="checkbox" name="podcast" value={p._id} defaultChecked={podcastIds.includes(p._id)} />
+              <span>
+                {pick(p.title)} {p.level && <small className="muted">· {p.level}</small>}
+                {p.topic && <small className="muted"> · {pick(p.topic)}</small>}
+              </span>
+            </label>
+          ))}
+          <button type="submit">{t("purchase.next")}</button>
+        </form>
+      </main>
+    );
+  }
+  const chosen = choice.podcasts;
+  const numbers = await getPodcastNumbers(chosen.map((p) => p._id));
+  const podcastsList = (
+    <ul>
+      {chosen.map((p) => (
+        <li key={p._id}>
+          {pick(p.title)} <small className="muted">· {t("podcast.id", { id: numbers.get(p._id) ?? p._id })}</small>
+        </li>
+      ))}
+    </ul>
+  );
+
+  // Krok 2: terminy lekcji.
+  let slots: { start: number; local: string }[] = [];
+  if (cfg.lessons > 0) {
+    const sc = await chooseSlots(product, starts);
+    if (!sc.ok) {
+      const days = groupByDay(sc.free);
+      return (
+        <main>
+          {header}
+          <h2>{t("purchase.step.podcastsChosen")}</h2>
+          {podcastsList}
+          {cfg.picks > 0 && (
+            <p>
+              <Link href={query(product, [], [])}>{t("purchase.changePodcasts")}</Link>
+            </p>
+          )}
+          <h2>{t("purchase.step.slots", { n: cfg.lessons })}</h2>
+          {sc.reason === "calendar" ? (
+            <p className="error" role="alert">
+              {t("purchase.errCalendar")}
+            </p>
+          ) : sc.free.length < cfg.lessons ? (
+            <p className="notice">{t("purchase.errNoSlots", { n: cfg.lessons })}</p>
+          ) : (
+            <form method="get" action={`/zakup/${product}`} className="form">
+              {starts.length > 0 && (
+                <p className="error">
+                  {t(
+                    sc.reason === "taken" ? "purchase.errSlotTaken" : sc.reason === "overlap" ? "purchase.errSlotOverlap" : "purchase.errSlotCount",
+                    { n: cfg.lessons },
+                  )}
+                </p>
+              )}
+              <p className="muted">{t("purchase.slotsHint", { n: cfg.lessons })}</p>
+              {chosen.map((p) => (
+                <input key={p._id} type="hidden" name="podcast" value={p._id} />
+              ))}
+              {days.map(([day, daySlots]) => (
+                <fieldset key={day}>
+                  <legend>{formatDate(daySlots[0].start)}</legend>
+                  <div className="row">
+                    {daySlots.map((s) => (
+                      <label key={s.start} className="check">
+                        <input type="checkbox" name="slot" value={s.start} defaultChecked={starts.includes(s.start)} />
+                        <span>{s.time}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
+              <button type="submit">{t("purchase.next")}</button>
+            </form>
+          )}
+        </main>
+      );
+    }
+    slots = sc.slots;
+  }
+
+  // Krok 3: podsumowanie i płatność.
+  return (
+    <main>
+      {header}
+      <h2>{t(chosen.length > 1 ? "purchase.step.podcastsChosen" : "purchase.step.podcastChosen")}</h2>
+      {podcastsList}
+      {slots.length > 0 && (
+        <>
+          <h2>{t("purchase.step.slotsChosen")}</h2>
+          <ul>
+            {slots.map((s) => (
+              <li key={s.start}>{t("purchase.slotLine", { date: formatMeeting(s.local) })}</li>
+            ))}
+          </ul>
+          <p className="muted">{t("purchase.approvalNote")}</p>
+          <p>
+            <Link href={query(product, chosen.map((p) => p._id), [])}>{t("purchase.changeSlots")}</Link>
+          </p>
+        </>
       )}
+      <form method="post" action="/api/checkout" className="form">
+        <input type="hidden" name="product" value={product} />
+        {chosen.map((p) => (
+          <input key={p._id} type="hidden" name="podcast" value={p._id} />
+        ))}
+        {slots.map((s) => (
+          <input key={s.start} type="hidden" name="slot" value={s.start} />
+        ))}
+        <label className="check">
+          <input type="checkbox" name="consent" required />
+          <span>{t(cfg.lessons > 0 ? "purchase.consent.lessons" : "purchase.consent.podcast")}</span>
+        </label>
+        <CreditOption userId={userId} t={t} />
+        <button type="submit">{t("purchase.submit")}</button>
+        {slots.length > 0 && <p className="muted">{t("purchase.holdNote")}</p>}
+      </form>
     </main>
   );
 }

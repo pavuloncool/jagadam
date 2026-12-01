@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 import { allocateGrants, freeByExpiry } from "@/lib/validity";
 
 /**
@@ -10,8 +11,14 @@ export type LessonRow = {
   id: number;
   user_id: string;
   message: string | null;
-  status: "new" | "scheduled" | "done" | "cancelled";
+  status: "new" | "held" | "pending" | "scheduled" | "done" | "cancelled" | "forfeited";
   meeting1_at: string | null;
+  start_ts: number | null;
+  purchase_id: number | null;
+  draft_id: number | null;
+  approval_deadline: number | null;
+  reschedule_to: string | null;
+  reschedule_count: number;
   created_at: number;
 };
 
@@ -32,15 +39,18 @@ export function formatMeeting(v: string) {
   }).format(new Date(`${v}:00Z`));
 }
 
-/** Saldo i otwarte wpisy kursanta. `free` = lekcje bez terminu i bez czekającej prośby. */
+/**
+ * Saldo i otwarte wpisy kursanta: `booked` = rezerwacje czekające na akceptację i umówione (wg terminu),
+ * `pending` = stare prośby o termin (sprzed kalendarza), `free` = lekcje do umówienia.
+ */
 export async function getLessonState(userId: string) {
   const [balance, open, grants] = await Promise.all([
     env.DB.prepare("SELECT lessons_total, lessons_used FROM lesson_balance WHERE user_id = ?")
       .bind(userId)
       .first<{ lessons_total: number; lessons_used: number }>(),
     env.DB.prepare(
-      `SELECT * FROM lesson_requests WHERE user_id = ? AND status IN ('new', 'scheduled')
-       ORDER BY status = 'new', meeting1_at, created_at`,
+      `SELECT * FROM lesson_requests WHERE user_id = ? AND ${OPEN_LESSON_SQL}
+       ORDER BY status = 'new', start_ts, created_at`,
     )
       .bind(userId)
       .all<LessonRow>(),
@@ -50,19 +60,21 @@ export async function getLessonState(userId: string) {
   const used = balance?.lessons_used ?? 0;
   const left = total - used;
   const scheduled = open.results.filter((r) => r.status === "scheduled");
+  const booked = open.results.filter((r) => r.status === "scheduled" || r.status === "pending");
   const pending = open.results.filter((r) => r.status === "new");
   return {
     total,
     used,
     left,
     scheduled,
+    booked,
     pending,
-    free: Math.max(0, left - scheduled.length - pending.length),
+    free: Math.max(0, left - open.results.length),
     /** Lekcje do umówienia z datą ważności (umówienie przed tą datą chroni lekcję). */
     validity: freeByExpiry(grants),
   };
 }
 
 /** Warunek SQL: kursant `?` ma jeszcze lekcję bez terminu (umówione < pozostałe). Dwa parametry: user_id, user_id. */
-export const CAN_SCHEDULE_SQL = `(SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status = 'scheduled')
+export const CAN_SCHEDULE_SQL = `(SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status IN ('pending', 'scheduled'))
   < (SELECT lessons_total - lessons_used FROM lesson_balance WHERE user_id = ?)`;

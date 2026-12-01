@@ -25,6 +25,7 @@ const EXAMPLES: Record<string, { title: string; href: string }[]> = {
     { title: "/admin", href: "/admin" },
     { title: "/admin/podcasty", href: "/admin/podcasty" },
     { title: "/admin/uzytkownicy", href: "/admin/uzytkownicy" },
+    { title: "/admin/kalendarz", href: "/admin/kalendarz" },
     { title: "/admin/polecenia", href: "/admin/polecenia" },
     { title: "/admin/zapytania", href: "/admin/zapytania" },
   ],

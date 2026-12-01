@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
 import { CAN_SCHEDULE_SQL, isMeetingTime } from "@/lib/lessons";
+import { fromWarsaw } from "@/lib/tz";
 import { isLevel } from "@/lib/level";
 import { refundPurchase, type RefundResult } from "@/lib/refunds";
 import { getPodcast } from "@/lib/sanity";
@@ -43,7 +44,7 @@ export async function giftLessons(userId: string, form: FormData) {
   if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 50) redirect(back(userId, { error: "admin.gift.errLessons" }));
   const row = await env.DB.prepare(
     `SELECT lessons_total, lessons_used,
-            (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status = 'scheduled') AS scheduled
+            (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status IN ('pending', 'scheduled')) AS scheduled
      FROM lesson_balance WHERE user_id = ?`,
   )
     .bind(userId, userId)
@@ -101,20 +102,25 @@ export async function scheduleLesson(userId: string, requestId: number | null, f
   if (!isMeetingTime(m1)) {
     redirect(back(userId, { error: "admin.schedule.errDate" }));
   }
-  const res =
-    requestId === null
-      ? await env.DB.prepare(
-          `INSERT INTO lesson_requests (user_id, status, meeting1_at, updated_at)
-           SELECT ?, 'scheduled', ?, unixepoch() WHERE ${CAN_SCHEDULE_SQL}`,
-        )
-          .bind(userId, m1, userId, userId)
-          .run()
-      : await env.DB.prepare(
-          `UPDATE lesson_requests SET status = 'scheduled', meeting1_at = ?, updated_at = unixepoch()
+  // Termin wpisany przez admina: bez akceptacji (od razu umówiony), w kalendarzu jak każda rezerwacja.
+  const start = fromWarsaw(m1);
+  const day = m1.slice(0, 10);
+  const res = await (requestId === null
+      ? env.DB.prepare(
+          `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, updated_at)
+           SELECT ?, 'scheduled', ?, ?, ?, unixepoch() WHERE ${CAN_SCHEDULE_SQL}`,
+        ).bind(userId, m1, start, day, userId, userId)
+      : env.DB.prepare(
+          `UPDATE lesson_requests SET status = 'scheduled', meeting1_at = ?, start_ts = ?, day = ?, updated_at = unixepoch()
            WHERE id = ? AND user_id = ? AND (status = 'scheduled' OR (status = 'new' AND ${CAN_SCHEDULE_SQL}))`,
-        )
-          .bind(m1, requestId, userId, userId, userId)
-          .run();
+        ).bind(m1, start, day, requestId, userId, userId, userId)
+    )
+    .run()
+    .catch((e) => {
+      // Ten sam początek co inna rezerwacja (unikalny indeks terminu).
+      if (/UNIQUE|constraint/i.test(String(e))) redirect(back(userId, { error: "admin.schedule.errSlot" }));
+      throw e;
+    });
   redirect(back(userId, res.meta.changes ? { ok: "admin.schedule.done" } : { error: "admin.schedule.errNoLessons" }));
 }
 
@@ -143,7 +149,7 @@ export async function cancelLessonRequest(userId: string, requestId: number) {
   await assertAdmin();
   await env.DB.prepare(
     `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch()
-     WHERE id = ? AND user_id = ? AND status IN ('new', 'scheduled')`,
+     WHERE id = ? AND user_id = ? AND status IN ('new', 'pending', 'scheduled')`,
   )
     .bind(requestId, userId)
     .run();

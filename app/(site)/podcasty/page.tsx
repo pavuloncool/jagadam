@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { getCatalog } from "@/lib/catalog";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
-import { picksLeft } from "@/lib/purchases";
 import { PACKAGES, PRODUCTS } from "@/lib/products";
 import { getOnSaleIds, isSellable, packageAvailability, type PackageAvailability } from "@/lib/sale";
 import PackageUnavailable from "../_components/PackageUnavailable";
@@ -15,8 +14,8 @@ export default async function CatalogPage({
   searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
   const params = await searchParams;
-  const ok = messageKey(params.ok, ["pick."]);
-  const error = messageKey(params.error, ["purchase.", "pick."], VERIFY_LINK_ERROR);
+  const ok = messageKey(params.ok, ["catalog."]);
+  const error = messageKey(params.error, ["purchase."], VERIFY_LINK_ERROR);
   const [t, catalog, podcasts, session, onSale] = await Promise.all([
     getT(),
     getCatalog(),
@@ -26,24 +25,21 @@ export default async function CatalogPage({
   ]);
 
   const owned = new Set<string>();
-  let picks = 0;
   const avail: Record<string, PackageAvailability> = {};
   if (session) {
-    const [ents, p] = await Promise.all([
+    const [ents] = await Promise.all([
       env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?")
         .bind(session.user.id)
         .all<{ podcast_id: string }>(),
-      picksLeft(session.user.id),
     ]);
     ents.results.forEach((r) => owned.add(r.podcast_id));
-    picks = p;
     for (const k of PACKAGES) avail[k] = await packageAvailability(session.user.id, PRODUCTS[k].picks);
   }
   // Posiadane podcasty (bez demo, także na zamówienie) tylko do słuchania; sprzedaż osobno w „Dokup”.
   const yours = podcasts.filter((p) => owned.has(p._id) && !p.isDemo);
   // W sprzedaży tylko podcasty wystawione przez admina (lib/sale.ts).
   const forSale = podcasts.filter((p) => isSellable(p, onSale) && !owned.has(p._id));
-  const hasStuff = yours.length > 0 || picks > 0;
+  const hasStuff = yours.length > 0;
 
   return (
     <main>
@@ -102,8 +98,6 @@ export default async function CatalogPage({
           );
         })}
 
-        {picks > 0 && <p className="notice">{t("catalog.picksLeft", { n: picks })}</p>}
-
         {forSale.length === 0 && <p className="muted">{t(yours.length > 0 ? "catalog.allOwned" : "catalog.empty")}</p>}
         {forSale.map((p) => {
           const q = `?podcast=${encodeURIComponent(p._id)}`;
@@ -115,12 +109,6 @@ export default async function CatalogPage({
               {p.topic && <p className="muted">{pick(p.topic)}</p>}
               {p.description && <p>{pick(p.description)}</p>}
               <div className="row">
-                {picks > 0 && (
-                  <form method="post" action="/api/package/pick">
-                    <input type="hidden" name="podcastId" value={p._id} />
-                    <button type="submit">{t("catalog.pick", { n: picks })}</button>
-                  </form>
-                )}
                 <Link className="button" href={`/zakup/podcast${q}`}>
                   {t("catalog.buy", { price: catalog.podcast.price })}
                 </Link>

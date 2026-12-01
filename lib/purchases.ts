@@ -2,10 +2,12 @@ import { env, waitUntil } from "cloudflare:workers";
 import { sendTemplateEmail } from "@/lib/email";
 import { getOffer, OFFER_PRODUCT, offerPodcastIds } from "@/lib/offers";
 import { PRODUCTS, isProductKey } from "@/lib/products";
+import { getSettings, releaseDraftStmt } from "@/lib/calendar";
 import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 import { redeemCreditStmt } from "@/lib/referrals";
 import { DEFAULT_LOCALE, getPodcasts, getProduct, getT, pick } from "@/lib/sanity";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { formatMeeting } from "@/lib/lessons";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { getSellablePodcast } from "@/lib/sale";
 import { formatPLN, getPrice, stripe } from "@/lib/stripe";
@@ -51,8 +53,9 @@ type Grant = {
   /** purchases.podcast_id: podcast wybrany przy zakupie (produkty z biblioteki). */
   podcastIdCol: string | null;
   lessons: number;
-  picks: number;
   offerId: number | null;
+  /** Szkic zakupu (podcasty i trzymane terminy wybrane przed płatnością). */
+  draftId: number | null;
   offerInactive?: boolean;
   /** Ważność wyborów podcastów (miesiące). */
   validityMonths: number;
@@ -69,8 +72,8 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
       podcastIds: offerPodcastIds(offer),
       podcastIdCol: null,
       lessons: offer.lessons,
-      picks: 0,
       offerId: offer.id,
+      draftId: null,
       validityMonths: offer.validity_months || VALIDITY_MONTHS,
       lessonsExpireSql: expiresSql(offer.validity_months || VALIDITY_MONTHS),
       offerInactive: offer.status === "cancelled" || offer.status === "refunded",
@@ -78,23 +81,65 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
   }
   if (!isProductKey(product)) return null;
   const cfg = PRODUCTS[product];
-  const podcastId = cfg.needsPodcast ? (s.metadata.podcast_id ?? null) : null;
+  const draft = await getDraft(s);
+  // Podcasty ze szkicu (wybrane przy zakupie); starsze sesje bez szkicu: jeden podcast z metadanych.
+  const podcastIds = draft ? draft.podcastIds : s.metadata.podcast_id ? [s.metadata.podcast_id] : [];
   return {
-    podcastIds: podcastId ? [podcastId] : [],
-    podcastIdCol: podcastId,
+    podcastIds,
+    podcastIdCol: podcastIds.length === 1 ? podcastIds[0] : null,
     lessons: cfg.lessons,
-    picks: cfg.picks,
     offerId: null,
+    draftId: draft?.id ?? null,
     validityMonths: VALIDITY_MONTHS,
     lessonsExpireSql: expiresWeeksSql(windowWeeks(product)),
   };
 }
 
+/** Szkic zakupu z metadanych sesji (tylko konta, które go utworzyło). */
+async function getDraft(s: CheckoutSession) {
+  const id = Number(s.metadata.draft_id);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const row = await env.DB.prepare("SELECT id, user_id, podcast_ids FROM checkout_drafts WHERE id = ?")
+    .bind(id)
+    .first<{ id: number; user_id: string; podcast_ids: string }>();
+  if (!row || row.user_id !== (s.metadata.user_id ?? s.client_reference_id)) return null;
+  return { id: row.id, podcastIds: JSON.parse(row.podcast_ids) as string[] };
+}
+
+/**
+ * Sesja wygasła (checkout.session.expired) albo płatność asynchroniczna się nie udała
+ * (checkout.session.async_payment_failed): zwalniamy trzymane terminy szkicu.
+ */
+export async function releaseCheckout(eventId: string, type: string, s: CheckoutSession): Promise<HandleResult> {
+  if (await seen(eventId)) return "duplicate";
+  const id = Number(s.metadata?.draft_id);
+  const stmts = [recordEvent(eventId, type)];
+  if (Number.isInteger(id) && id > 0) {
+    stmts.push(
+      releaseDraftStmt(id),
+      env.DB.prepare("UPDATE checkout_drafts SET status = 'expired' WHERE id = ? AND status = 'open'").bind(id),
+    );
+  }
+  await env.DB.batch(stmts);
+  return "processed";
+}
+
 export async function fulfillCheckout(eventId: string, type: string, s: CheckoutSession): Promise<HandleResult> {
   if (await seen(eventId)) return "duplicate";
-  // BLIK/P24 mogą być asynchroniczne: wtedy nadajemy dopiero przy async_payment_succeeded.
+  // BLIK/P24 mogą być asynchroniczne: wtedy nadajemy dopiero przy async_payment_succeeded,
+  // a terminy trzymamy do wyniku płatności (trzymanie bez daty wygaśnięcia).
   // no_payment_required: kod polecający pokrył całą kwotę (zakup za 0 zł) – nadajemy jak przy „paid”.
-  if (s.payment_status !== "paid" && s.payment_status !== "no_payment_required") return recordOnly(eventId, type);
+  if (s.payment_status !== "paid" && s.payment_status !== "no_payment_required") {
+    const id = Number(s.metadata?.draft_id);
+    if (Number.isInteger(id) && id > 0) {
+      await env.DB.prepare(
+        "UPDATE lesson_requests SET hold_expires_at = NULL, updated_at = unixepoch() WHERE draft_id = ? AND status = 'held'",
+      )
+        .bind(id)
+        .run();
+    }
+    return recordOnly(eventId, type);
+  }
 
   const exists = await env.DB.prepare("SELECT 1 FROM purchases WHERE stripe_session_id = ?").bind(s.id).first();
   if (exists) return recordOnly(eventId, type);
@@ -117,7 +162,7 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     console.error("[stripe] sesja z nieznaną ofertą", s.id);
     return recordOnly(eventId, type);
   }
-  const { podcastIds, lessons, picks, offerId } = grant;
+  const { podcastIds, lessons, offerId, draftId } = grant;
   const creditId = Number(s.metadata.referral_credit_id) || null;
   const consentAt = Number(s.metadata.digital_consent_at) || null;
   const consentKind = s.metadata.consent === "lessons" || s.metadata.consent === "podcast" ? s.metadata.consent : null;
@@ -150,14 +195,6 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
       ).bind(userId, podcastId, s.id),
     );
   }
-  if (picks > 0) {
-    stmts.push(
-      env.DB.prepare(
-        `INSERT INTO podcast_picks (purchase_id, user_id, picks_total, expires_at)
-         VALUES (${purchaseId}, ?, ?, ${expiresSql(grant.validityMonths)})`,
-      ).bind(s.id, userId, picks),
-    );
-  }
   if (lessons > 0) {
     stmts.push(
       env.DB.prepare(
@@ -171,6 +208,19 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
         `INSERT INTO lesson_grants (user_id, source, qty, expires_at, purchase_id)
          VALUES (?, 'purchase', ?, ${grant.lessonsExpireSql}, ${purchaseId})`,
       ).bind(userId, lessons, s.id),
+    );
+  }
+  if (draftId) {
+    // Trzymane terminy -> rezerwacje czekające na akceptację (24 h). Spóźniony webhook: trzymanie, które
+    // już się zwolniło, nie wraca (lekcja zostaje w saldzie do umówienia; admin dostaje e-mail).
+    const approvalSec = (await getSettings()).approval_hours * 3600;
+    stmts.push(
+      env.DB.prepare(
+        `UPDATE lesson_requests SET status = 'pending', purchase_id = ${purchaseId}, approval_deadline = unixepoch() + ?,
+           hold_expires_at = NULL, updated_at = unixepoch()
+         WHERE draft_id = ? AND status = 'held'`,
+      ).bind(s.id, approvalSec, draftId),
+      env.DB.prepare("UPDATE checkout_drafts SET status = 'paid' WHERE id = ?").bind(draftId),
     );
   }
   if (offerId) {
@@ -202,10 +252,14 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     throw e;
   }
 
+  const bookings = draftId ? await purchaseBookings(s.id) : [];
   waitUntil(
-    sendConfirmation(userId, product, s.amount_total ?? 0, podcastIds, consentKind ?? (lessons > 0 ? "lessons" : "podcast"), consentAt)
+    sendConfirmation(userId, product, s.amount_total ?? 0, podcastIds, consentKind ?? (lessons > 0 ? "lessons" : "podcast"), consentAt, bookings)
       .catch((e) => console.error("[stripe] e-mail", e)),
   );
+  if (draftId && lessons > 0) {
+    waitUntil(notifyBookings(userId, product, bookings, lessons).catch((e) => console.error("[calendar] admin e-mail", e)));
+  }
   waitUntil(
     notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons).catch((e) => console.error("[stripe] admin e-mail", e)),
   );
@@ -261,11 +315,14 @@ async function sendConfirmation(
   podcastIds: string[],
   consentKind: "podcast" | "lessons",
   consentAt: number | null,
+  bookings: Booking[],
 ) {
   const user = await getUser(userId);
   if (!user) return;
   const t = await getT(DEFAULT_LOCALE, { preview: false });
   await sendTemplateEmail("purchase.confirmation", user.email, {
+    // Terminy lekcji z zakupu (czekają na akceptację lektora w 24 h); pusty tekst, gdy ich nie ma.
+    bookings: bookings.length ? `\n${t("purchase.email.bookings")}\n${bookingLines(bookings)}\n` : "",
     consent: t(`purchase.consent.${consentKind}`),
     consentAt: consentAt ? formatDate(consentAt) : "",
     name: user.name,
@@ -295,6 +352,47 @@ async function notifyNewPurchase(userId: string, product: string, amount: number
       lessons,
       left: await lessonsLeft(userId),
       url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${userId}`,
+    },
+    undefined,
+    user.email,
+  );
+}
+
+type Booking = { id: number; meeting1_at: string; approval_deadline: number | null };
+
+/** Rezerwacje utworzone z zakupu (po sesji Stripe). */
+async function purchaseBookings(sessionId: string) {
+  const { results } = await env.DB.prepare(
+    `SELECT id, meeting1_at, approval_deadline FROM lesson_requests
+     WHERE purchase_id = (SELECT id FROM purchases WHERE stripe_session_id = ?) AND status = 'pending' ORDER BY start_ts`,
+  )
+    .bind(sessionId)
+    .all<Booking>();
+  return results;
+}
+
+export const bookingLines = (rows: { meeting1_at: string }[]) => rows.map((r) => `- ${formatMeeting(r.meeting1_at)}`).join("\n");
+
+/**
+ * Nowa rezerwacja z zakupu: e-mail do kontakt@ z terminami i czasem na decyzję. Jeśli części terminów nie udało się
+ * utrzymać (spóźniona płatność, termin zajęty), lekcje zostają w saldzie, a e-mail to mówi (umówić ręcznie albo zwrócić).
+ */
+async function notifyBookings(userId: string, product: string, bookings: Booking[], lessons: number) {
+  const user = await getUser(userId);
+  if (!user) return;
+  const deadline = bookings[0]?.approval_deadline;
+  await sendTemplateEmail(
+    bookings.length === lessons ? "admin.bookingPending" : "admin.bookingIncomplete",
+    env.CONTACT_EMAIL,
+    {
+      name: user.name,
+      email: user.email,
+      product: await productName(product),
+      dates: bookingLines(bookings) || "—",
+      n: bookings.length,
+      lessons,
+      deadline: deadline ? formatDateTime(deadline) : "",
+      url: `${env.BETTER_AUTH_URL}/admin/kalendarz`,
     },
     undefined,
     user.email,
@@ -341,7 +439,6 @@ export async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedSta
     ...extra,
     env.DB.prepare("UPDATE purchases SET status = 'refunded', refunded_at = unixepoch() WHERE id = ?").bind(purchase.id),
     env.DB.prepare("DELETE FROM entitlements WHERE purchase_id = ? AND source = 'purchase'").bind(purchase.id),
-    env.DB.prepare("DELETE FROM podcast_picks WHERE purchase_id = ?").bind(purchase.id),
     // Zwrot oferty indywidualnej: zapytanie wraca do „zamkniętych”; admin może je otworzyć i wysłać nową ofertę.
     env.DB.prepare(
       "UPDATE leads SET status = 'closed' WHERE id = (SELECT lead_id FROM offers WHERE purchase_id = ?)",
@@ -448,68 +545,4 @@ async function notifyDispute(purchase: PurchaseRow, d: Dispute) {
     reason: d.reason,
     url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${purchase.user_id}`,
   });
-}
-
-// --- Wybór podcastu z pakietu / Kontynuacji -----------------------------------------
-
-export async function picksLeft(userId: string) {
-  const row = await env.DB.prepare(
-    `SELECT COALESCE(SUM(k.picks_total - k.picks_used), 0) AS n FROM podcast_picks k
-     JOIN purchases p ON p.id = k.purchase_id
-     WHERE k.user_id = ? AND p.status = 'paid' AND k.expires_at > unixepoch()`,
-  )
-    .bind(userId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
-}
-
-export type PickResult = "done" | "none" | "owned" | "invalid";
-
-/**
- * Zużywa jeden wybór (z najwcześniej wygasającego opłaconego zakupu z wolnymi wyborami) i nadaje dostęp.
- * Jeden batch: wpis do entitlements powstaje tylko, jeśli udało się zużyć wybór,
- * więc podwójne kliknięcie nie zużyje dwóch wyborów ani nie nada dostępu za darmo.
- */
-export async function pickPodcast(userId: string, podcastId: string): Promise<PickResult> {
-  if (!(await getSellablePodcast(podcastId))) return "invalid";
-  const owned = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?")
-    .bind(userId, podcastId)
-    .first();
-  if (owned) return "owned";
-
-  const source = await env.DB.prepare(
-    `SELECT k.purchase_id FROM podcast_picks k JOIN purchases p ON p.id = k.purchase_id
-     WHERE k.user_id = ? AND p.status = 'paid' AND k.picks_used < k.picks_total AND k.expires_at > unixepoch()
-     ORDER BY k.expires_at ASC, p.created_at ASC LIMIT 1`,
-  )
-    .bind(userId)
-    .first<{ purchase_id: number }>();
-  if (!source) return "none";
-
-  const [update] = await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE podcast_picks SET picks_used = picks_used + 1
-       WHERE purchase_id = ? AND picks_used < picks_total AND expires_at > unixepoch()
-         AND NOT EXISTS (SELECT 1 FROM entitlements WHERE user_id = ? AND podcast_id = ?)`,
-    ).bind(source.purchase_id, userId, podcastId),
-    // changes() = wynik poprzedniego UPDATE w tej samej transakcji.
-    env.DB.prepare(
-      `INSERT INTO entitlements (user_id, podcast_id, source, purchase_id)
-       SELECT ?, ?, 'purchase', ? WHERE changes() = 1`,
-    ).bind(userId, podcastId, source.purchase_id),
-  ]);
-  return update.meta.changes === 1 ? "done" : "none";
-}
-
-/** Ważne wybory podcastów pogrupowane po dacie ważności (do „Moje konto”). */
-export async function picksByExpiry(userId: string) {
-  const { results } = await env.DB.prepare(
-    `SELECT k.expires_at AS expiresAt, SUM(k.picks_total - k.picks_used) AS n FROM podcast_picks k
-     JOIN purchases p ON p.id = k.purchase_id
-     WHERE k.user_id = ? AND p.status = 'paid' AND k.expires_at > unixepoch() AND k.picks_used < k.picks_total
-     GROUP BY k.expires_at ORDER BY k.expires_at`,
-  )
-    .bind(userId)
-    .all<{ expiresAt: number; n: number }>();
-  return results;
 }

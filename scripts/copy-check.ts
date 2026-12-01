@@ -20,8 +20,13 @@ walk("lib");
 
 // Klucze szablonów e-maili (osobne dokumenty emailTemplate) pomijamy.
 const sources = new Map(files.map((f) => [f, fs.readFileSync(f, "utf8")]));
+// Pierwszy argument wywołań wysyłki (także z warunkiem: a ? "x" : "y"); notifyStudent/notifyAdmin z lib/bookings.ts.
 const emailKeys = new Set(
-  [...sources.values()].flatMap((src) => [...src.matchAll(/(?:sendTemplateEmail|getEmailTemplate)\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => m[1])),
+  [...sources.values()].flatMap((src) =>
+    [...src.matchAll(/(?:sendTemplateEmail|getEmailTemplate|notifyStudent|notifyAdmin)\(\s*([^,]+),/g)].flatMap((m) =>
+      [...m[1].matchAll(/["'`]([a-zA-Z0-9_.]+)["'`]/g)].map((x) => x[1]),
+    ),
+  ),
 );
 
 const missing: string[] = [];
