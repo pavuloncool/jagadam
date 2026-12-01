@@ -68,7 +68,10 @@ export default async function AdminCalendar({ searchParams }: { searchParams: Pr
   return (
     <>
       <h1>{t("admin.calendar.title")}</h1>
-      <p className={status === "ok" ? "muted" : "error"}>{t(`admin.calendar.ics.${status}`)}</p>
+      <p className={status.status === "ok" ? "muted" : "error"}>
+        {t(`admin.calendar.ics.${status.status}`)}
+        {status.reason && <small className="muted"> ({status.reason})</small>}
+      </p>
       {ok && <p className="notice">{t(ok)}</p>}
       {error && (
         <p className="error" role="alert">

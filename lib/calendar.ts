@@ -59,14 +59,27 @@ async function loadIcs(): Promise<string | null> {
   }
   if (icsCache && Date.now() - icsCache.at < ICS_TTL_MS) return icsCache.text;
   let res: Response;
+  // Do diagnozy bez ujawniania sekretu: host i końcówka ścieżki (bez części tajnej).
+  let shape = "zły adres";
   try {
-    res = await fetch(url, { cf: { cacheTtl: 0 } } as RequestInit);
+    const u = new URL(url.trim());
+    shape = `${u.protocol}//${u.host}/…${u.pathname.slice(-11)}`;
   } catch {
-    throw new CalendarUnavailable("iCal: błąd sieci");
+    throw new CalendarUnavailable(`iCal: to nie jest adres URL (${url.length} znaków)`);
   }
-  if (!res.ok) throw new CalendarUnavailable(`iCal: HTTP ${res.status}`);
+  // cache: "no-store" omija pamięć danych vinext (podmieniony fetch), tak jak przy zapytaniach do Sanity.
+  try {
+    res = await fetch(url.trim(), { cache: "no-store" });
+  } catch (e) {
+    // Komunikat błędu bez sekretu: adres (także zakodowany) zamieniamy na skrót.
+    const msg = String((e as Error)?.message ?? "").replaceAll(url.trim(), shape).replaceAll(encodeURI(url.trim()), shape).slice(0, 200);
+    throw new CalendarUnavailable(`iCal: błąd sieci (${(e as Error)?.name ?? "?"}: ${msg}) · ${shape}`);
+  }
+  if (!res.ok) throw new CalendarUnavailable(`iCal: HTTP ${res.status} · ${shape}`);
   const text = await res.text();
-  if (!text.includes("BEGIN:VCALENDAR")) throw new CalendarUnavailable("iCal: nieprawidłowa odpowiedź");
+  if (!text.includes("BEGIN:VCALENDAR")) {
+    throw new CalendarUnavailable(`iCal: odpowiedź nie jest kalendarzem (${res.headers.get("content-type") ?? "?"}, ${text.length} B) · ${shape}`);
+  }
   icsCache = { at: Date.now(), text };
   return text;
 }
@@ -83,14 +96,16 @@ export async function googleBusy(from: number, to: number): Promise<Busy[]> {
   }
 }
 
-/** Stan kalendarza Google dla panelu: ok / brak sekretu / błąd. */
-export async function calendarStatus(): Promise<"ok" | "missing" | "error"> {
-  if (!env.GOOGLE_CALENDAR_ICS_URL) return "missing";
+/** Stan kalendarza Google dla panelu: ok / brak sekretu / błąd (z przyczyną techniczną, bez adresu). */
+export async function calendarStatus(): Promise<{ status: "ok" | "missing" | "error"; reason?: string }> {
+  if (!env.GOOGLE_CALENDAR_ICS_URL) return { status: "missing" };
   try {
     await loadIcs();
-    return "ok";
-  } catch {
-    return "error";
+    return { status: "ok" };
+  } catch (e) {
+    const reason = e instanceof CalendarUnavailable ? e.message : "nieznany błąd";
+    console.error("[calendar]", reason);
+    return { status: "error", reason };
   }
 }
 
