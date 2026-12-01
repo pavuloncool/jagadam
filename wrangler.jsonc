@@ -48,7 +48,7 @@
     "CART_DISCOUNT_K": "3",
     // Kalendarz Google jagadam.online, do którego platforma zapisuje lekcje (Calendar API, konto serwisowe
     // z kluczem w sekrecie GOOGLE_SERVICE_ACCOUNT_KEY). Pusty = zapis wyłączony. Ustawienia kalendarza → „Identyfikator kalendarza”.
-    "GOOGLE_CALENDAR_ID": "",
+    "GOOGLE_CALENDAR_ID": "c742d466e52fd5e83186adbfdd639e7cde6e102086eada56e33f3e13108e1378@group.calendar.google.com",
     // Sprawy techniczne (np. zakup do ręcznej weryfikacji).
     "ADMIN_EMAIL": "admin@jagadam.online",
     // Obsługa kursantów: nowy zakup, prośba o termin, wykorzystany kod za polecenie (reply-to = kursant).
