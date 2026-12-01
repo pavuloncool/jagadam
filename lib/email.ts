@@ -21,10 +21,23 @@ function textToHtml(text: string) {
     .join("\n");
 }
 
-export async function sendEmail(msg: { to: string; subject: string; text: string; replyTo?: string }) {
+/** Załącznik e-maila (np. zaproszenie kalendarzowe .ics). `content` jako tekst; kodujemy do base64. */
+export type Attachment = { filename: string; content: string; contentType: string };
+
+const base64 = (text: string) => {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+};
+
+export async function sendEmail(msg: { to: string; subject: string; text: string; replyTo?: string; attachments?: Attachment[] }) {
   if (!env.RESEND_API_KEY) {
     // Lokalnie bez klucza: wypisujemy wiadomość do logu zamiast wysyłać.
-    console.log(`[email:dev] od: ${from()}, do: ${msg.to}${msg.replyTo ? ` (odpowiedź do: ${msg.replyTo})` : ""}\ntemat: ${msg.subject}\n\n${msg.text}`);
+    console.log(
+      `[email:dev] od: ${from()}, do: ${msg.to}${msg.replyTo ? ` (odpowiedź do: ${msg.replyTo})` : ""}\ntemat: ${msg.subject}\n\n${msg.text}` +
+        (msg.attachments?.length ? `\n\n[załączniki: ${msg.attachments.map((a) => a.filename).join(", ")}]\n${msg.attachments[0].content}` : ""),
+    );
     return;
   }
   const res = await fetch("https://api.resend.com/emails", {
@@ -37,6 +50,15 @@ export async function sendEmail(msg: { to: string; subject: string; text: string
       text: msg.text,
       html: textToHtml(msg.text),
       ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
+      ...(msg.attachments?.length
+        ? {
+            attachments: msg.attachments.map((a) => ({
+              filename: a.filename,
+              content: base64(a.content),
+              content_type: a.contentType,
+            })),
+          }
+        : {}),
     }),
   });
   if (!res.ok) {
@@ -53,7 +75,8 @@ export async function sendTemplateEmail(
   vars: Record<string, string | number>,
   locale?: Locale,
   replyTo?: string,
+  attachments?: Attachment[],
 ) {
   const tpl = await getEmailTemplate(key, locale);
-  await sendEmail({ to, subject: interpolate(tpl.subject, vars), text: interpolate(tpl.body, vars), replyTo });
+  await sendEmail({ to, subject: interpolate(tpl.subject, vars), text: interpolate(tpl.body, vars), replyTo, attachments });
 }

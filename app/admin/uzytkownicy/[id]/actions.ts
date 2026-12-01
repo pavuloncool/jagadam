@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
 import { CAN_SCHEDULE_SQL, isMeetingTime } from "@/lib/lessons";
 import { fromWarsaw } from "@/lib/tz";
+import { syncSoon } from "@/lib/bookings";
 import { isLevel } from "@/lib/level";
 import { refundPurchase, type RefundResult } from "@/lib/refunds";
 import { getPodcast } from "@/lib/sanity";
@@ -121,6 +122,7 @@ export async function scheduleLesson(userId: string, requestId: number | null, f
       if (/UNIQUE|constraint/i.test(String(e))) redirect(back(userId, { error: "admin.schedule.errSlot" }));
       throw e;
     });
+  if (res.meta.changes) syncSoon();
   redirect(back(userId, res.meta.changes ? { ok: "admin.schedule.done" } : { error: "admin.schedule.errNoLessons" }));
 }
 
@@ -153,6 +155,7 @@ export async function cancelLessonRequest(userId: string, requestId: number) {
   )
     .bind(requestId, userId)
     .run();
+  syncSoon();
   redirect(back(userId, { ok: "admin.schedule.cancelled" }));
 }
 

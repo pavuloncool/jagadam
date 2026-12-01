@@ -46,6 +46,9 @@
     // Koszyk podcastów: rabat(n) = MAX × (1 − e^(−(n − 1) / K)); 2 szt. 5,67%, 4 szt. 12,64%, 8 szt. 18,06%, nie więcej niż MAX.
     "CART_DISCOUNT_MAX": "0.20",
     "CART_DISCOUNT_K": "3",
+    // Kalendarz Google jagadam.online, do którego platforma zapisuje lekcje (Calendar API, konto serwisowe
+    // z kluczem w sekrecie GOOGLE_SERVICE_ACCOUNT_KEY). Pusty = zapis wyłączony. Ustawienia kalendarza → „Identyfikator kalendarza”.
+    "GOOGLE_CALENDAR_ID": "",
     // Sprawy techniczne (np. zakup do ręcznej weryfikacji).
     "ADMIN_EMAIL": "admin@jagadam.online",
     // Obsługa kursantów: nowy zakup, prośba o termin, wykorzystany kod za polecenie (reply-to = kursant).

@@ -1,5 +1,6 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { CANCEL_NOTICE_SEC, releaseStaleHoldsStmt } from "@/lib/calendar";
+import { syncCalendars } from "@/lib/calendarSync";
 import { sendTemplateEmail } from "@/lib/email";
 import { formatMeeting } from "@/lib/lessons";
 import { getUser } from "@/lib/purchases";
@@ -31,6 +32,9 @@ export type BookingRow = {
 };
 
 const now = () => Math.floor(Date.now() / 1000);
+
+/** Po każdej zmianie terminu: kalendarz Google jagadam.online i zaproszenia kursanta (lib/calendarSync.ts). */
+export const syncSoon = () => waitUntil(syncCalendars().catch((e) => console.error("[calendar-sync]", e)));
 const url = (path: string) => `${env.BETTER_AUTH_URL}${path}`;
 
 /** Koniec okna na rezerwację lekcji z puli: najpóźniejsza ważna transza z wolnymi lekcjami. */
@@ -96,6 +100,7 @@ export async function cancelByStudent(userId: string, id: number): Promise<Cance
     if (res.meta.changes !== 1) return "none";
   }
   const result = early || b.status === "pending" ? "cancelled" : "forfeited";
+  syncSoon();
   // Anulowanie ≥ 24 h: lekcja wraca do puli; < 24 h: przepada (osobne szablony e-maili do admina).
   waitUntil(
     notifyAdmin(result === "cancelled" ? "admin.bookingCancelled" : "admin.bookingForfeited", b).catch((e) =>
@@ -110,6 +115,7 @@ export async function markNoShow(id: number) {
   const b = await getBooking(id);
   if (!b || b.status !== "scheduled") return false;
   const [res] = await env.DB.batch(forfeitStmts(b, "scheduled"));
+  syncSoon();
   return res.meta.changes === 1;
 }
 
@@ -127,6 +133,7 @@ export async function acceptBooking(id: number) {
     .bind(id, b.draft_id)
     .all<{ meeting1_at: string }>();
   if (results.length > 0) {
+    syncSoon();
     waitUntil(notifyStudent("booking.accepted", b, { dates: lines(results) }).catch((e) => console.error("[bookings]", e)));
   }
   return results.length;
@@ -150,6 +157,7 @@ export async function rejectBooking(id: number, reason: "rejected" | "timeout") 
       .first<{ left: number }>();
     const r = await fullRefund(b.purchase_id);
     if (r !== "done") return r;
+    syncSoon();
     waitUntil(
       notifyStudent(`booking.${reason}`, b, { dates: lines(dates.results), amount: formatPLN(paid?.left ?? 0) }).catch((e) =>
         console.error("[bookings]", e),
@@ -185,6 +193,7 @@ export async function decideReschedule(id: number, accept: boolean) {
     .bind(id)
     .run();
   if (res.meta.changes === 1) {
+    syncSoon();
     waitUntil(
       notifyStudent(accept ? "booking.rescheduleAccepted" : "booking.rescheduleRejected", b, {
         from: formatMeeting(b.meeting1_at),
@@ -235,7 +244,12 @@ export async function bookingsCron() {
   for (const b of forfeited.results) {
     await notifyStudent("booking.forfeited", b, { date: formatMeeting(b.meeting1_at) }).catch((e) => console.error("[bookings]", e));
   }
-  return { overdue: refunded, staleReschedules: stale.results.length, forfeitEmails: forfeited.results.length };
+  // Kalendarze: zaległe i hurtowe zmiany (zwroty, anulowania w SQL).
+  const calendars = await syncCalendars().catch((e) => {
+    console.error("[calendar-sync]", e);
+    return null;
+  });
+  return { overdue: refunded, staleReschedules: stale.results.length, forfeitEmails: forfeited.results.length, calendars };
 }
 
 // --- E-maile ------------------------------------------------------------------------------

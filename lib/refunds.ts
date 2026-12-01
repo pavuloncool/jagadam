@@ -13,6 +13,7 @@ import {
 } from "@/lib/purchases";
 import { formatPLN, getPrice, stripe } from "@/lib/stripe";
 import { allocateGrants } from "@/lib/validity";
+import { syncCalendars } from "@/lib/calendarSync";
 
 /**
  * Zwroty (regulamin, decyzje właściciela 30.11.2026):
@@ -174,6 +175,7 @@ export async function refundPurchase(
     console.error("[refund] zapis w D1 nieudany, dokończy webhook", purchaseId, refundId, e),
   );
   waitUntil(sendRefundEmail(p, opts.kind, amount, lessons, q).catch((e) => console.error("[refund] e-mail", e)));
+  if (lessons > 0) waitUntil(syncCalendars().catch((e) => console.error("[calendar-sync]", e)));
   return "done";
 }
 
@@ -232,6 +234,7 @@ export async function fullRefund(purchaseId: number): Promise<RefundResult> {
   await revokeFull(p, refundId, left).catch((e) =>
     console.error("[refund] cofnięcie w D1 nieudane, dokończy webhook", purchaseId, e),
   );
+  waitUntil(syncCalendars().catch((e) => console.error("[calendar-sync]", e)));
   return "done";
 }
 

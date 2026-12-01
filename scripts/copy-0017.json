@@ -1,0 +1,23 @@
+{
+  "_note": "Lekcje w kalendarzach (1.12.2026): kalendarz Google jagadam.online (API) i zaproszenia .ics dla kursanta.",
+  "copy": {
+    "copyCommon": {
+      "calendar.eventTitle": "Lekcja angielskiego – Jagadam (50 min)",
+      "calendar.eventDescription": "Lekcja 1:1 z lektorem, 50 minut. Zmiana terminu (najpóźniej 24 godziny przed) albo anulowanie: {url}",
+      "calendar.ownerTitle": "Lekcja: {name}",
+      "calendar.ownerDescription": "{name} ({email})\nKarta kursanta: {url}"
+    }
+  },
+  "email": {
+    "emailTemplate-booking-invite": {
+      "key": "booking.invite",
+      "subject": "Lekcja {date} – dodaj do kalendarza",
+      "body": "Cześć {name},\n\nw załączniku jest zaproszenie na lekcję {date} (50 min). Otwórz je, żeby dodać lekcję do swojego kalendarza (Google, Apple, Outlook). Jeśli termin się zmieni, dostaniesz nowe zaproszenie, które zaktualizuje wydarzenie.\n\nTwoje terminy:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-inviteCancel": {
+      "key": "booking.inviteCancel",
+      "subject": "Lekcja {date} odwołana – usuń z kalendarza",
+      "body": "Cześć {name},\n\nlekcja {date} nie odbędzie się w tym terminie. Załącznik usuwa ją z Twojego kalendarza.\n\nTwoje terminy:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    }
+  }
+}
