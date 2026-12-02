@@ -192,15 +192,15 @@ Są dwa rodzaje zwrotu. Którego użyć, zależy od tego, **kto chce zwrotu i dl
 Pakiet 8 za 940 zł: 940 × 640 ÷ 1032 = 582,95 zł. Lekcja, która przepadła (nieobecność, anulowanie < 24 h), liczy się jak odbyta. Odstąpić nie można od zakupów samych podcastów (podcast, koszyk) ani od ofert indywidualnych (tam tylko „Zwrot z mojej winy”).
 
 #### Kursant sam odstępuje od umowy (Magda)
-1. „Moje konto” → „Twoje podcasty”: przy podcaście z zakupu z lekcjami (w 14 dni) w tym samym wierszu co **Słuchaj i ćwicz → · Dokup lekcję do tego podcastu** jest link **Odstąp od umowy**. Pakiet ma ten link przy każdym swoim podcaście. To samo w katalogu `/podcasty` → „Twoje podcasty”. Stary zakup bez przypisanych podcastów ma link w sekcji „Lekcje”.
-2. Strona „Odstąpienie od umowy”: zakup i data, do kiedy można odstąpić, co odchodzi (nieodbyte lekcje i terminy do anulowania), co zostaje (podcasty), kwota z wyliczeniem.
-3. Zaznacz potwierdzenie → **Potwierdź odstąpienie od umowy** → „Moje konto” z komunikatem „Odstąpienie od umowy przyjęte…”.
-4. Sprawdź:
-   - Stripe → płatność: zwrot częściowy z metadanymi `kind: withdrawal`, `by: student`;
-   - saldo lekcji mniejsze, terminy z tego zakupu anulowane, podcasty dalej do słuchania;
+1. „Moje konto” → „Twoje podcasty”: przy podcaście z zakupu z lekcjami (w 14 dni) w tym samym wierszu co **Słuchaj i ćwicz → · Dokup lekcję do tego podcastu** jest link **Odstąp od umowy**. Pakiet ma ten link przy każdym swoim podcaście. To samo w katalogu `/podcasty` → „Twoje podcasty”. Stary zakup bez żadnego podcastu ma link w sekcji „Lekcje”.
+2. **Krok 1, „Od których lekcji odstępujesz?”:** lista nieodbytych lekcji z tego zakupu (termin · podcast) i ewentualnie liczba lekcji bez terminu. Zaznaczona jest tylko lekcja do podcastu, przy którym kliknięto link. Można dozaznaczyć inne albo odznaczyć. Pod listą: „Za każdą lekcję zwracamy …” (pakiet 4 za 490 zł: 75,97 zł) → **Dalej**.
+3. **Krok 2, podsumowanie:** „Odstępujesz od N z M nieodbytych lekcji”, terminy do anulowania, „Pozostałe lekcje (…) i ich terminy zostają bez zmian”, podcasty zostają, kwota z wyliczeniem (pakiet 4, jedna lekcja: 490 × 80 ÷ 516 = 75,97 zł). **← Zmień wybór lekcji** wraca do kroku 1.
+4. Zaznacz potwierdzenie → **Potwierdź odstąpienie od umowy** → „Moje konto” z komunikatem „Odstąpienie od umowy przyjęte…”.
+5. Sprawdź:
+   - Stripe → płatność: zwrot częściowy z metadanymi `kind: withdrawal`, `by: student`, `lessons`, `bookings` (numery anulowanych rezerwacji);
+   - anulowane są **tylko wybrane** terminy, pozostałe zostają; saldo mniejsze o liczbę wybranych lekcji; podcasty dalej do słuchania;
    - Magda dostaje e-mail „Zwrot za nieodbyte lekcje” z datą i godziną odstąpienia; `kontakt@` dostaje „Odstąpienie od umowy: Magda” (informacja, nic do zrobienia);
-   - link **Odstąp od umowy** zniknął, a ponowne wejście na adres strony daje „Od tego zakupu nie można już odstąpić…”;
-   - w panelu admina w karcie Magdy zakup ma mniejszą kwotę „do zwrotu zostało”.
+   - przy pozostałych podcastach pakietu link **Odstąp od umowy** nadal jest (do końca 14 dni); po odstąpieniu od wszystkich lekcji znika, a wejście na adres strony daje „Od tego zakupu nie można już odstąpić…”.
 
 #### Zwroty w panelu admina (Admin → Użytkownicy → kursant → „Zakupy” → „Zwrot”)
 Po rozwinięciu „Zwrot (do zwrotu zostało X zł)” są **dwa osobne formularze**, każdy z własnym polem „potwierdzam”. Zaznaczasz to, które stoi przy przycisku, którego używasz. X = zapłacone minus już zwrócone; więcej nie da się oddać.

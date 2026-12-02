@@ -136,6 +136,15 @@ export async function quoteRefund(userId: string, purchaseId: number): Promise<R
 
 export type RefundResult = "done" | "none" | "invalid" | "stripe";
 
+/** Wybór kursanta przy odstąpieniu: konkretne rezerwacje zakupu i liczba lekcji bez terminu. */
+export type LessonPick = { bookingIds: number[]; free: number };
+
+/** Kwota odstąpienia od `lessons` lekcji: zapłacone × (lekcje × wartość lekcji) ÷ wartość katalogowa (≤ do zwrotu). */
+export function withdrawalAmount(q: RefundQuote, lessons: number) {
+  if (!q.catalogValue) return 0;
+  return Math.min(q.left, Math.round((q.paid * lessons * q.lessonValue) / q.catalogValue));
+}
+
 /**
  * Zwrot z panelu admina. Limit kwoty i warunki sprawdzane tutaj (po stronie serwera).
  * withdrawal: kwota z wyliczenia, zabiera nieodbyte lekcje; fault: kwota od admina (1 … zapłacone − zwrócone).
@@ -143,17 +152,33 @@ export type RefundResult = "done" | "none" | "invalid" | "stripe";
 export async function refundPurchase(
   userId: string,
   purchaseId: number,
-  opts: { kind: "withdrawal"; by?: "admin" | "student" } | { kind: "fault"; amount: number; takeLessons: boolean },
+  opts:
+    | { kind: "withdrawal"; by?: "admin" | "student"; pick?: LessonPick }
+    | { kind: "fault"; amount: number; takeLessons: boolean },
 ): Promise<RefundResult> {
   const by = opts.kind === "withdrawal" ? (opts.by ?? "admin") : "admin";
   const q = await quoteRefund(userId, purchaseId);
   if (!q) return "none";
   let amount: number;
   let lessons: number;
+  let bookingIds: number[] | undefined;
   if (opts.kind === "withdrawal") {
     if (!q.canWithdraw || !q.proportional) return "none";
-    amount = q.proportional;
-    lessons = q.undone;
+    if (opts.pick) {
+      // Odstąpienie od wybranych lekcji: tylko otwarte rezerwacje tego zakupu i lekcje bez terminu z tego zakupu.
+      const open = await openBookingsOf(purchaseId);
+      const ids = [...new Set(opts.pick.bookingIds)];
+      const unbooked = Math.max(0, q.undone - open.length);
+      if (!ids.every((id) => open.some((b) => b.id === id))) return "invalid";
+      if (!Number.isInteger(opts.pick.free) || opts.pick.free < 0 || opts.pick.free > unbooked) return "invalid";
+      lessons = ids.length + opts.pick.free;
+      if (lessons < 1 || lessons > q.undone) return "invalid";
+      amount = withdrawalAmount(q, lessons);
+      bookingIds = ids.sort((a, b) => a - b);
+    } else {
+      amount = q.proportional;
+      lessons = q.undone;
+    }
   } else {
     if (!Number.isInteger(opts.amount) || opts.amount < 1 || opts.amount > q.left) return "invalid";
     amount = opts.amount;
@@ -169,17 +194,23 @@ export async function refundPurchase(
         payment_intent: p.stripe_payment_intent,
         amount,
         reason: "requested_by_customer",
-        metadata: { purchase_id: String(purchaseId), kind: opts.kind, lessons: String(lessons), by },
+        metadata: {
+          purchase_id: String(purchaseId),
+          kind: opts.kind,
+          lessons: String(lessons),
+          by,
+          ...(bookingIds ? { bookings: bookingIds.join(",") } : {}),
+        },
       },
       // Ten sam stan zakupu + ta sama decyzja = ten sam klucz (podwójne kliknięcie nie zwróci dwa razy).
-      `refund-${purchaseId}-${opts.kind}-${q.refunded}-${amount}`,
+      `refund-${purchaseId}-${opts.kind}-${q.refunded}-${amount}-${lessons}-${bookingIds?.join(".") ?? "all"}`,
     );
     refundId = refund.id;
   } catch (e) {
     console.error("[stripe] refund", purchaseId, e);
     return "stripe";
   }
-  await applyRefund(refundId, p, opts.kind, amount, lessons).catch((e) =>
+  await applyRefund(refundId, p, opts.kind, amount, lessons, bookingIds).catch((e) =>
     // Pieniądze wróciły; D1 dokończy webhook charge.refunded (metadane refundu).
     console.error("[refund] zapis w D1 nieudany, dokończy webhook", purchaseId, refundId, e),
   );
@@ -196,7 +227,14 @@ export async function refundPurchase(
  * Zapis zwrotu częściowego w D1: wpis purchase_refunds (klucz = refund_id, więc tylko raz), kwota przy zakupie,
  * zabranie `lessons` nieodbytych lekcji (umówione ponad saldo zostają anulowane). Zwraca false, gdy już zapisany.
  */
-async function applyRefund(refundId: string, p: PurchaseRow, kind: RefundKind | "manual", amount: number, lessons: number) {
+async function applyRefund(
+  refundId: string,
+  p: PurchaseRow,
+  kind: RefundKind | "manual",
+  amount: number,
+  lessons: number,
+  bookingIds?: number[],
+) {
   const done = await env.DB.prepare("SELECT 1 FROM purchase_refunds WHERE refund_id = ?").bind(refundId).first();
   if (done) return false;
   const stmts: D1PreparedStatement[] = [
@@ -205,7 +243,7 @@ async function applyRefund(refundId: string, p: PurchaseRow, kind: RefundKind | 
     ).bind(refundId, p.id, kind, amount, lessons),
     env.DB.prepare("UPDATE purchases SET refunded_amount = refunded_amount + ? WHERE id = ?").bind(amount, p.id),
   ];
-  if (lessons > 0) stmts.push(...lessonRemoval(p, lessons, await allocateGrants(env.DB, p.user_id)));
+  if (lessons > 0) stmts.push(...lessonRemoval(p, lessons, await allocateGrants(env.DB, p.user_id), bookingIds));
   try {
     await env.DB.batch(stmts);
   } catch (e) {
@@ -296,7 +334,8 @@ export async function refundCharge(eventId: string, type: string, charge: Charge
     const kind = r.metadata?.kind;
     if (kind === "full") await revokeFull(purchase, r.id, r.amount);
     else if (kind === "withdrawal" || kind === "fault") {
-      await applyRefund(r.id, purchase, kind, r.amount, Number(r.metadata.lessons) || 0);
+      const ids = r.metadata.bookings ? r.metadata.bookings.split(",").map(Number).filter(Number.isInteger) : undefined;
+      await applyRefund(r.id, purchase, kind, r.amount, Number(r.metadata.lessons) || 0, ids);
     } else {
       manual = true;
       await applyRefund(r.id, purchase, "manual", r.amount, 0);
@@ -360,8 +399,10 @@ export type Withdrawable = {
   quote: RefundQuote;
   productType: string;
   createdAt: number;
-  /** Podcasty, przy których pokazujemy „Odstąp od umowy” (nadane tym zakupem albo podcast dokupionej lekcji). */
+  /** Podcasty, przy których pokazujemy „Odstąp od umowy” (nadane tym zakupem, podcast dokupionej lekcji, podcasty rezerwacji). */
   podcastIds: string[];
+  /** Podcasty nadane tym zakupem (zostają po odstąpieniu). */
+  granted: string[];
 };
 
 /** Zakupy kursanta, od których może dziś odstąpić (14 dni, nieodbyte lekcje, kwota > 0; bez ofert indywidualnych). */
@@ -369,21 +410,25 @@ export async function listWithdrawable(userId: string): Promise<Withdrawable[]> 
   const since = Math.floor(Date.now() / 1000) - WITHDRAWAL_DAYS * 86400;
   const { results } = await env.DB.prepare(
     `SELECT p.id, p.product_type, p.created_at, p.podcast_id,
-            (SELECT group_concat(e.podcast_id, char(9)) FROM entitlements e WHERE e.purchase_id = p.id) AS ents
+            (SELECT group_concat(e.podcast_id, char(9)) FROM entitlements e WHERE e.purchase_id = p.id) AS ents,
+            (SELECT group_concat(r.podcast_id, char(9)) FROM lesson_requests r
+             WHERE r.purchase_id = p.id AND r.podcast_id IS NOT NULL AND r.${OPEN_LESSON_SQL}) AS booked
      FROM purchases p
      WHERE p.user_id = ? AND p.status = 'paid' AND p.dispute_status IS NULL AND p.lessons_granted > 0
        AND p.created_at > ? AND p.product_type != 'custom_offer'
      ORDER BY p.created_at`,
   )
     .bind(userId, since)
-    .all<{ id: number; product_type: string; created_at: number; podcast_id: string | null; ents: string | null }>();
+    .all<{ id: number; product_type: string; created_at: number; podcast_id: string | null; ents: string | null; booked: string | null }>();
   const out: Withdrawable[] = [];
   for (const r of results) {
     const quote = await quoteRefund(userId, r.id);
     if (!quote?.canWithdraw) continue;
-    const ids = new Set(r.ents ? r.ents.split("\t") : []);
+    // Podcasty zakupu i podcasty jego otwartych rezerwacji (stary pakiet bez przypisanych podcastów).
+    const ids = new Set([...(r.ents ? r.ents.split("\t") : []), ...(r.booked ? r.booked.split("\t") : [])]);
     if (r.podcast_id) ids.add(r.podcast_id);
-    out.push({ quote, productType: r.product_type, createdAt: r.created_at, podcastIds: [...ids] });
+    const granted = r.ents ? r.ents.split("\t") : [];
+    out.push({ quote, productType: r.product_type, createdAt: r.created_at, podcastIds: [...ids], granted });
   }
   return out;
 }
@@ -405,7 +450,7 @@ export async function withdrawLinks(userId: string, t: (key: string, vars?: Reco
     out.set(
       id,
       ws.map((w) => ({
-        href: `/konto/odstapienie/${w.quote.purchaseId}`,
+        href: `/konto/odstapienie/${w.quote.purchaseId}${id ? `?podcast=${encodeURIComponent(id)}` : ""}`,
         label:
           ws.length > 1 || id === ""
             ? t("account.withdraw.linkFor", { product: names.get(w.productType) ?? w.productType, date: formatDate(w.createdAt) })
@@ -416,13 +461,13 @@ export async function withdrawLinks(userId: string, t: (key: string, vars?: Reco
   return out;
 }
 
-/** Otwarte rezerwacje zakupu (anulowane przy odstąpieniu): start w czasie Warszawy i podcast. */
+/** Otwarte rezerwacje zakupu (do wyboru przy odstąpieniu): termin w czasie Warszawy (stara prośba: brak) i podcast. */
 export async function openBookingsOf(purchaseId: number) {
   const { results } = await env.DB.prepare(
-    `SELECT meeting1_at, podcast_id FROM lesson_requests
-     WHERE purchase_id = ? AND ${OPEN_LESSON_SQL} AND meeting1_at IS NOT NULL ORDER BY meeting1_at`,
+    `SELECT id, meeting1_at, podcast_id, status FROM lesson_requests
+     WHERE purchase_id = ? AND ${OPEN_LESSON_SQL} ORDER BY meeting1_at IS NULL, meeting1_at, id`,
   )
     .bind(purchaseId)
-    .all<{ meeting1_at: string; podcast_id: string | null }>();
+    .all<{ id: number; meeting1_at: string | null; podcast_id: string | null; status: string }>();
   return results;
 }

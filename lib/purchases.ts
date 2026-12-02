@@ -487,7 +487,23 @@ export async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedSta
 }
 
 /** Odjęcie n lekcji zakupu: transze, wpis w historii (przed zmianą salda) i saldo. */
-export function lessonRemoval(purchase: PurchaseRow, n: number, grants: Awaited<ReturnType<typeof allocateGrants>>) {
+export function lessonRemoval(
+  purchase: PurchaseRow,
+  n: number,
+  grants: Awaited<ReturnType<typeof allocateGrants>>,
+  /** Odstąpienie od wybranych lekcji: anulujemy dokładnie te rezerwacje (zamiast najpóźniejszych n z zakupu). */
+  bookingIds?: number[],
+) {
+  const cancelOwn = bookingIds
+    ? env.DB.prepare(
+        `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch()
+         WHERE purchase_id = ? AND ${OPEN_LESSON_SQL} AND id IN (SELECT value FROM json_each(?))`,
+      ).bind(purchase.id, JSON.stringify(bookingIds))
+    : env.DB.prepare(
+        `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch()
+         WHERE id IN (SELECT id FROM lesson_requests WHERE purchase_id = ? AND ${OPEN_LESSON_SQL}
+                      ORDER BY meeting1_at DESC, id DESC LIMIT ?)`,
+      ).bind(purchase.id, n);
   return [
     ...shrinkGrants(env.DB, grants, n, purchase.id),
     env.DB.prepare(
@@ -499,11 +515,7 @@ export function lessonRemoval(purchase: PurchaseRow, n: number, grants: Awaited<
        WHERE user_id = ? AND lessons_total - ? >= lessons_used`,
     ).bind(n, purchase.user_id, n),
     // Zabrane lekcje tego zakupu, które miały termin albo czekały na akceptację: rezerwacje anulujemy.
-    env.DB.prepare(
-      `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch()
-       WHERE id IN (SELECT id FROM lesson_requests WHERE purchase_id = ? AND ${OPEN_LESSON_SQL}
-                    ORDER BY meeting1_at DESC, id DESC LIMIT ?)`,
-    ).bind(purchase.id, n),
+    cancelOwn,
     cancelExcessBookings(purchase.user_id, purchase.id),
   ];
 }

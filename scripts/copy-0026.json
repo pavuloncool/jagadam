@@ -1,0 +1,18 @@
+{
+  "_note": "Odstąpienie od wybranych lekcji (pakiet: nie od razu od całego zakupu). 2.12.2026.",
+  "copy": {
+    "copyWithdraw": {
+      "account.withdraw.chooseTitle": "Od których lekcji odstępujesz?",
+      "account.withdraw.choose": "Z tego zakupu masz nieodbytych lekcji: {n}. Zaznaczyliśmy lekcję do podcastu, przy którym kliknąłeś(-aś) „Odstąp od umowy”. Możesz dozaznaczyć inne albo odznaczyć. Niezaznaczone lekcje i ich terminy zostają bez zmian.",
+      "account.withdraw.noDate": "Lekcja czekająca na termin",
+      "account.withdraw.free": "Lekcje bez terminu (masz {n}), od ilu odstępujesz:",
+      "account.withdraw.perLesson": "Za każdą lekcję zwracamy {amount}.",
+      "account.withdraw.next": "Dalej",
+      "account.withdraw.errSelect": "Zaznacz co najmniej jedną lekcję.",
+      "account.withdraw.lessons": "Odstępujesz od {n} z {total} nieodbytych lekcji.",
+      "account.withdraw.freePicked": "Lekcje bez terminu: {n}.",
+      "account.withdraw.change": "← Zmień wybór lekcji",
+      "account.withdraw.rest": "Pozostałe lekcje ({n}) i ich terminy zostają bez zmian."
+    }
+  }
+}
