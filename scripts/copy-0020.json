@@ -1,0 +1,11 @@
+{
+  "_note": "Katalog: podział według poziomu kursanta i ostrzeżenie przed zakupem z innego poziomu, 2.12.2026.",
+  "copy": {
+    "copyCatalog": {
+      "catalog.levelMine": "Na Twoim poziomie ({level})",
+      "catalog.levelOther": "Pozostałe poziomy",
+      "catalog.confirmOtherLevel": "Uwaga: chcesz kupić podcast z innego poziomu, niż zadeklarowany na Twoim koncie.",
+      "catalog.confirmBack": "Nie, wróć"
+    }
+  }
+}

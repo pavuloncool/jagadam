@@ -131,6 +131,12 @@ export const COPY_DOCS: CopyDoc[] = [
         f("catalog.cartLink", "Link: przejdź do koszyka · {n}"),
         f("catalog.cartAdded", "Komunikat: dodano do koszyka"),
       ]),
+      g("level", "Poziom kursanta", [
+        f("catalog.levelMine", "Nagłówek: podcasty na poziomie kursanta · {level}"),
+        f("catalog.levelOther", "Nagłówek: podcasty z pozostałych poziomów"),
+        f("catalog.confirmOtherLevel", "Ostrzeżenie przed zakupem podcastu z innego poziomu · {level} (podcastu), {mine} (kursanta)"),
+        f("catalog.confirmBack", "Przycisk w ostrzeżeniu: nie, wróć"),
+      ]),
     ],
   },
   {

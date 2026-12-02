@@ -7,11 +7,17 @@ import { getOnSaleIds, isSellable, packageAvailability, type PackageAvailability
 import PackageUnavailable from "../_components/PackageUnavailable";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
+import { getUserLevel, type Level } from "@/lib/level";
+import ConfirmBox from "../../_components/ConfirmBox";
+
+/** Cel przycisku przy podcaście z innego poziomu niż poziom kursanta (`?poziom=<id>&cel=…`). */
+const TARGETS = ["buy", "cart", "lesson"] as const;
+type Target = (typeof TARGETS)[number];
 
 export default async function CatalogPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; poziom?: string; cel?: string }>;
 }) {
   const params = await searchParams;
   const ok = messageKey(params.ok, ["catalog."]);
@@ -27,7 +33,9 @@ export default async function CatalogPage({
   const owned = new Set<string>();
   const avail: Record<string, PackageAvailability> = {};
   const inCart = new Set<string>();
+  let myLevel: Level | null = null;
   if (session) {
+    myLevel = (await getUserLevel(session.user.id)).level;
     const [ents] = await Promise.all([
       env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?")
         .bind(session.user.id)
@@ -45,6 +53,63 @@ export default async function CatalogPage({
   // W sprzedaży tylko podcasty wystawione przez admina (lib/sale.ts).
   const forSale = podcasts.filter((p) => isSellable(p, onSale) && !owned.has(p._id));
   const hasStuff = yours.length > 0;
+  // Najpierw podcasty z poziomu kursanta, potem pozostałe (kupić można każdy, z ostrzeżeniem).
+  const mine = myLevel ? forSale.filter((p) => p.level === myLevel) : forSale;
+  const other = myLevel ? forSale.filter((p) => p.level !== myLevel) : [];
+  const confirmTarget = TARGETS.find((x) => x === params.cel);
+  const confirmId = confirmTarget ? params.poziom : undefined;
+
+  const card = (p: (typeof forSale)[number], warn: boolean) => {
+    const id = encodeURIComponent(p._id);
+    const q = `?podcast=${id}`;
+    const href: Record<Target, string> = {
+      buy: `/zakup/podcast${q}`,
+      cart: "",
+      lesson: `/zakup/podcast_lesson${q}`,
+    };
+    const ask = (x: Target) => `/podcasty?poziom=${id}&cel=${x}#p-${id}`;
+    const cartLabel = t(inCart.has(p._id) ? "catalog.inCart" : "catalog.addToCart");
+    return (
+      <article key={p._id} id={`p-${p._id}`} className="card">
+        <h3>
+          {pick(p.title)} {p.level && <small className="muted">· {p.level}</small>}
+        </h3>
+        {p.topic && <p className="muted">{pick(p.topic)}</p>}
+        {p.description && <p>{pick(p.description)}</p>}
+        {warn && confirmId === p._id && confirmTarget ? (
+          <ConfirmBox
+            message={t("catalog.confirmOtherLevel", { level: p.level ?? "", mine: myLevel ?? "" })}
+            confirmLabel={t("common.confirm")}
+            cancelLabel={t("catalog.confirmBack")}
+            cancelHref={`/podcasty#p-${id}`}
+            {...(confirmTarget === "cart" ? { action: "/api/cart/add" } : { confirmHref: href[confirmTarget] })}
+          >
+            <input type="hidden" name="podcastId" value={p._id} />
+          </ConfirmBox>
+        ) : (
+          <div className="row">
+            <Link className="button" href={warn ? ask("buy") : href.buy}>
+              {t("catalog.buy", { price: catalog.podcast.price })}
+            </Link>
+            {session &&
+              (warn && !inCart.has(p._id) ? (
+                <Link className="button" href={ask("cart")}>
+                  {cartLabel}
+                </Link>
+              ) : (
+                <form method="post" action="/api/cart/add">
+                  <input type="hidden" name="podcastId" value={p._id} />
+                  <button type="submit">{cartLabel}</button>
+                </form>
+              ))}
+            <Link className="button" href={warn ? ask("lesson") : href.lesson}>
+              {t("catalog.buyWithLesson", { price: catalog.podcast_lesson.price })}
+            </Link>
+          </div>
+        )}
+      </article>
+    );
+  };
 
   return (
     <main>
@@ -109,32 +174,10 @@ export default async function CatalogPage({
         })}
 
         {forSale.length === 0 && <p className="muted">{t(yours.length > 0 ? "catalog.allOwned" : "catalog.empty")}</p>}
-        {forSale.map((p) => {
-          const q = `?podcast=${encodeURIComponent(p._id)}`;
-          return (
-            <article key={p._id} className="card">
-              <h3>
-                {pick(p.title)} {p.level && <small className="muted">· {p.level}</small>}
-              </h3>
-              {p.topic && <p className="muted">{pick(p.topic)}</p>}
-              {p.description && <p>{pick(p.description)}</p>}
-              <div className="row">
-                <Link className="button" href={`/zakup/podcast${q}`}>
-                  {t("catalog.buy", { price: catalog.podcast.price })}
-                </Link>
-                {session && (
-                  <form method="post" action="/api/cart/add">
-                    <input type="hidden" name="podcastId" value={p._id} />
-                    <button type="submit">{t(inCart.has(p._id) ? "catalog.inCart" : "catalog.addToCart")}</button>
-                  </form>
-                )}
-                <Link className="button" href={`/zakup/podcast_lesson${q}`}>
-                  {t("catalog.buyWithLesson", { price: catalog.podcast_lesson.price })}
-                </Link>
-              </div>
-            </article>
-          );
-        })}
+        {myLevel && mine.length > 0 && <h2>{t("catalog.levelMine", { level: myLevel })}</h2>}
+        {mine.map((p) => card(p, false))}
+        {other.length > 0 && <h2>{t("catalog.levelOther")}</h2>}
+        {other.map((p) => card(p, true))}
       </section>
     </main>
   );
