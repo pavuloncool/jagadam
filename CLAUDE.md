@@ -195,6 +195,10 @@ Migracje 0013–0016 zdalnie (`--remote`, po potwierdzeniu), wdrożenie Workera,
 ## 9. Poza zakresem prototypu
 wielu lektorów i Stripe Connect (prowizja), język ukraiński, B2B i dofinansowania z BUR, faktury i KSeF, praca nad wyglądem.
 
+**Po MVP (ważne): spójność danych Stripe z panelem admina** (zgłoszone 2.12.2026 przy teście 3.8).
+- Problem: w D1 zwrot ma tylko `purchase_refunds.kind` (`full` / `manual` / `withdrawal` / `fault`). Z panelu nie da się odróżnić, kto i dlaczego zwrócił pieniądze: automatyczny pełny zwrot po braku akceptacji w 24 h (cron), odrzucenie rezerwacji przez lektora, przycisk w panelu czy ręczny refund w Stripe Dashboard. Spór, który przyszedł przed zakupem, był gubiony (naprawione w `syncCharge`, `lib/purchases.ts`).
+- Do zbudowania: przy każdym zwrocie zapis źródła i powodu (np. `purchase_refunds.source`: `cron_approval` / `admin_reject` / `admin_panel` / `student` / `stripe_dashboard` / `dispute`) i metadane refundu w Stripe z tym samym źródłem; w karcie kursanta oś czasu zakupu z D1 i Stripe (płatność, zwroty z kwotą, źródłem i autorem, spory z terminem odpowiedzi, link do płatności w Dashboardzie); okresowe uzgadnianie (cron): płatności, zwroty i spory ze Stripe kontra `purchases` / `purchase_refunds`, rozbieżności → e-mail do `admin@` i lista w panelu.
+
 **Po prototypie: newsletter i zgoda marketingowa.**
 - Na listę trafiają wyłącznie osoby z wyraźną zgodą marketingową: dziś `users.marketingConsent = 1` (checkbox przy rejestracji). Konta bez zgody i leady z Flow 5 (ich zgoda dotyczy tylko przygotowania oferty) nie trafiają.
 - Zgoda zawsze przez osobny, **niezaznaczony** checkbox (RODO, motyw 32; TSUE C-673/17 Planet49; Prawo komunikacji elektronicznej). Nigdy domyślnie zaznaczona.

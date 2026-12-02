@@ -289,9 +289,19 @@ export async function fullRefund(purchaseId: number): Promise<RefundResult> {
   return "done";
 }
 
-async function revokeFull(p: Purchase | PurchaseRow, refundId: string | null, amount: number, extra: D1PreparedStatement[] = []) {
+/**
+ * Cofnięcie całego zakupu po pełnym zwrocie. insertRefund = false: wpis purchase_refunds już jest
+ * (ręczny refund w Stripe zapisany przez applyRefund); refundId służy wtedy tylko do dopisania lekcji.
+ */
+async function revokeFull(
+  p: Purchase | PurchaseRow,
+  refundId: string | null,
+  amount: number,
+  extra: D1PreparedStatement[] = [],
+  insertRefund = true,
+) {
   const stmts = [...extra];
-  if (refundId) {
+  if (refundId && insertRefund) {
     stmts.push(
       env.DB.prepare(
         "INSERT OR IGNORE INTO purchase_refunds (refund_id, purchase_id, kind, amount) VALUES (?, ?, 'full', ?)",
@@ -303,7 +313,7 @@ async function revokeFull(p: Purchase | PurchaseRow, refundId: string | null, am
     if (stmts.length) await env.DB.batch(stmts);
     return;
   }
-  await revokePurchase(p, stmts);
+  await revokePurchase(p, stmts, refundId);
 }
 
 // --- Webhook charge.refunded -----------------------------------------------------------
@@ -328,7 +338,7 @@ export async function refundCharge(eventId: string, type: string, charge: Charge
     return "ignored";
   }
   const { data: refunds } = await stripe<{ data: Refund[] }>("GET", "/refunds", { charge: charge.id, limit: 100 });
-  let manual = false;
+  let manual: string | null = null;
   for (const r of refunds) {
     if (r.status === "failed" || r.status === "canceled") continue;
     const kind = r.metadata?.kind;
@@ -337,11 +347,11 @@ export async function refundCharge(eventId: string, type: string, charge: Charge
       const ids = r.metadata.bookings ? r.metadata.bookings.split(",").map(Number).filter(Number.isInteger) : undefined;
       await applyRefund(r.id, purchase, kind, r.amount, Number(r.metadata.lessons) || 0, ids);
     } else {
-      manual = true;
+      manual ??= r.id; // Stripe zwraca najnowsze najpierw: lekcje przypisujemy refundowi, który domknął płatność.
       await applyRefund(r.id, purchase, "manual", r.amount, 0);
     }
   }
-  if (manual && charge.refunded) await revokeFull(purchase, null, 0, [recordEvent(eventId, type)]);
+  if (manual && charge.refunded) await revokeFull(purchase, manual, 0, [recordEvent(eventId, type)], false);
   else await env.DB.prepare("INSERT OR IGNORE INTO stripe_events (event_id, type) VALUES (?, ?)").bind(eventId, type).run();
   return "processed";
 }

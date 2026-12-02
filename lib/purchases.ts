@@ -477,7 +477,7 @@ export const findPurchase = (paymentIntent: string) =>
  * Cofnięcie całego zakupu (pełny zwrot albo przegrany spór): dostęp z tego zakupu (w tym podcasty
  * wybrane z pakietu), niewykorzystane wybory i nadane lekcje.
  */
-export async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedStatement[]) {
+export async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedStatement[], refundId?: string | null) {
   const stmts = [
     ...extra,
     env.DB.prepare("UPDATE purchases SET status = 'refunded', refunded_at = unixepoch() WHERE id = ?").bind(purchase.id),
@@ -504,6 +504,10 @@ export async function revokePurchase(purchase: PurchaseRow, extra: D1PreparedSta
     const left = own?.n ?? purchase.lessons_granted;
     const n = Math.max(0, Math.min(left, (balance?.lessons_total ?? 0) - (balance?.lessons_used ?? 0)));
     if (n > 0) stmts.push(...lessonRemoval(purchase, n, grants));
+    // Wpis zwrotu (pełny z panelu albo ręczny w Stripe) dostaje liczbę zabranych lekcji.
+    if (n > 0 && refundId) {
+      stmts.push(env.DB.prepare("UPDATE purchase_refunds SET lessons = ? WHERE refund_id = ?").bind(n, refundId));
+    }
   }
   await env.DB.batch(stmts);
 }

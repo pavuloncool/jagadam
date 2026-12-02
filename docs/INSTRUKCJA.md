@@ -169,7 +169,7 @@ Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę
 ### 3.7. Podwójne zdarzenie webhooka ✅
 Stripe → Workbench → Webhooks → endpoint → **Event deliveries** → zdarzenie `checkout.session.completed` Julii → **Resend**: odpowiedź `"result": "duplicate"`; w panelu nic się nie zmienia.
 
-### 3.8. Zwroty
+### 3.8. Zwroty ✅
 
 Są dwa rodzaje zwrotu. Którego użyć, zależy od tego, **kto chce zwrotu i dlaczego**:
 
