@@ -10,9 +10,11 @@ import { getCurrentLegal, getDemoPodcasts } from "@/lib/sanity";
 /**
  * Pola, które formularz rejestracji wysyła obok name/email/password.
  * Nie są polami użytkownika w Better Auth (te mają input: false), więc nie da się ich
- * ustawić ani zmienić bezpośrednio; zapisuje je hook przy tworzeniu konta.
+ * ustawić ani zmienić bezpośrednio; zapisuje je hook przy tworzeniu konta. Nazwy nie mogą
+ * pokrywać się z polami użytkownika (stąd `declaredLevel`, nie `level`): Better Auth odrzuca
+ * takie zapytanie kodem FIELD_NOT_ALLOWED.
  */
-export type SignupExtras = { acceptTerms?: string; acceptPrivacy?: string; marketing?: boolean; level?: string };
+export type SignupExtras = { acceptTerms?: string; acceptPrivacy?: string; marketing?: boolean; declaredLevel?: string };
 
 /** Limit jednoczesnych sesji na konto (CLAUDE.md, rozdz. 5). */
 const MAX_SESSIONS = 2;
@@ -93,7 +95,7 @@ function createAuth() {
             const body = (ctx?.body ?? {}) as SignupExtras;
             const legal = await checkLegalAcceptance(body);
             // Poziom deklaruje kursant przy rejestracji (na własną odpowiedzialność; potwierdza lektor).
-            if (!isLevel(body.level)) {
+            if (!isLevel(body.declaredLevel)) {
               throw new APIError("BAD_REQUEST", { code: SIGNUP_ERRORS.LEVEL_REQUIRED, message: "Level required" });
             }
             // Kod z linku polecającego (cookie 30 dni) przypinamy do konta tylko przy rejestracji.
@@ -107,7 +109,7 @@ function createAuth() {
                 privacyVersionAccepted: legal.privacy,
                 legalAcceptedAt: new Date(),
                 marketingConsent: body.marketing === true,
-                level: body.level,
+                level: body.declaredLevel,
                 levelDeclaredAt: new Date(),
                 ...(ambassadorId ? { referredByUserId: ambassadorId, referredAt: new Date() } : {}),
                 ...(ip ? { signupIp: ip, signupIpAt: new Date() } : {}),

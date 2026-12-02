@@ -65,7 +65,7 @@ export default function SignupForm({
           acceptTerms: termsVersion,
           acceptPrivacy: privacyVersion,
           marketing: f.get("marketing") === "on",
-          level: String(f.get("level")),
+          declaredLevel: String(f.get("level")),
         }),
       });
       if (res.ok) return setDoneEmail(email);

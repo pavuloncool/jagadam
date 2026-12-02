@@ -132,21 +132,21 @@ Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę
 ### 3.2. Podcast + lekcja 129 zł z rezerwacją (BLIK) ✅
 1. Przy „TEST 3” **Podcast z lekcją – 129 zł**. Krok 2: lista wolnych terminów (czas polski) w oknie 4 tygodni, najwcześniej 48 h od teraz. Zaznacz 1 termin → **Dalej**. 💡 Rozważyć w kwestii UI: kalendarz po kliknięciu na godzinę w danym dniu powinien zwijać listę wszystkich dostępnych godzin, pozostawiając na ekranie tylko tę wybraną i przycisk Dalej i Zmień – to ułatwi nawigację.💡
 2. Podsumowanie: podcast, termin, „Lektor potwierdzi terminy w ciągu 24 godzin…”, zgoda → BLIK `123456`.
-3. **Trzymanie 30 min:** zanim zapłacisz, w drugim oknie (np. jako Magda) otwórz zakup i sprawdź: wybrany termin i sąsiednie (z przerwą 40 min) są niedostępne. Po lekcji o 15:30 najbliższy wolny termin to 17:00.
+3. **Trzymanie 30 min:** zanim zapłacisz, w drugim oknie (jako Prospekt, konto z rozdz. 1) otwórz zakup i sprawdź: wybrany termin i sąsiednie (z przerwą 40 min) są niedostępne. Po lekcji o 15:30 najbliższy wolny termin to 17:00.
 4. Po płatności: Admin dostaje e-mail „Rezerwacja do akceptacji”; Julia w „Moje konto” → „Twoje terminy”: termin „czeka na potwierdzenie lektora (do …)”.
 5. Admin → **Kalendarz** → „Rezerwacje do akceptacji” (licznik czasu) → **Akceptuj**. Julia dostaje e-mail „Terminy lekcji potwierdzone”; termin bez dopisku.
 
-### 3.3. Pakiet 4 lekcji 490 zł (Przelewy24) i pakiet 8 lekcji 940 zł (Klarna)
+### 3.3. Pakiet 4 lekcji 490 zł (Przelewy24) i pakiet 8 lekcji 940 zł (Klarna) ✅
 1. Julia musi mieć ustawiony poziom (3.5a). **Kup pakiet – 490 zł** → krok 1: zaznacz 4 podcasty (najpierw z jej poziomu) → krok 2: zaznacz 4 terminy w ciągu 4 tygodni → podsumowanie → Przelewy24.
 2. **Tylko godziny niekolidujące:** po zaznaczeniu terminu (np. 10:00) godziny za blisko niego (9:00, 9:30, 10:30, 11:00) znikają; najbliższa widoczna to 11:30. Odznaczenie przywraca je. Po zaznaczeniu tylu lekcji w jednym dniu, ile wynosi limit dzienny, pozostałe godziny tego dnia znikają. To samo po przejściu do innego tygodnia i z powrotem. (Komunikat „Wybrane terminy są za blisko siebie…” pojawia się już tylko przy ręcznie sklejonym adresie.)
 3. Po płatności: 4 podcasty w „Moje konto”, saldo +4, 4 terminy czekają na akceptację. Admin akceptuje cały zakup jednym przyciskiem.
-4. Pakiet 8 (940 zł): to samo z 8 podcastami i 8 terminami w oknie **8 tygodni**.
+4. Pakiet 8 (940 zł): to samo z 8 podcastami i 8 terminami w oknie **8 tygodni**. ⛔️ nie testowałem z braku lekcji ⛔️
 
-### 3.4. Brak akceptacji, odrzucenie, porzucona płatność
+### 3.4. Brak akceptacji, odrzucenie, porzucona płatność ✅
 1. **Odrzucenie:** Julia kupuje „Podcast + lekcja”. Admin → Kalendarz → **Odrzuć** → w oknie z ostrzeżeniem (imię, terminy, „pełny zwrot”) **Potwierdzam**; „Nie, wróć” niczego nie zmienia. Stripe: pełny zwrot; Julia traci ten podcast i lekcję; e-mail „Nie mogę potwierdzić terminów – zwrot pieniędzy”; termin wolny.
 2. **Brak decyzji w 24 h:** to samo dzieje się samo (cron co 10 min). Test bez czekania: poproś Claude o cofnięcie `approval_deadline` rezerwacji w D1; po ≤ 10 min zakup jest zwrócony, e-mail „Terminy niepotwierdzone w 24 godziny…”.
 3. **Porzucona płatność:** wybierz termin, przejdź do Stripe i zamknij kartę. Po 30 min (wygaśnięcie sesji) termin znów jest wolny.
-4. **Wyścig:** Julia i Magda w dwóch oknach wybierają ten sam termin i klikają „Przejdź do płatności” prawie naraz: jedna trafia do Stripe, druga wraca do wyboru z komunikatem „Któryś z wybranych terminów właśnie się zajął”.
+4. **Wyścig:** Julia i Prospekt (konto z rozdz. 1; Magdy jeszcze nie ma) w dwóch oknach wybierają ten sam termin i klikają „Przejdź do płatności” prawie naraz: jedna osoba trafia do Stripe, druga wraca do wyboru z komunikatem „Któryś z wybranych terminów właśnie się zajął”. Nie płać: zamknij kartę Stripe, termin zwolni się po 30 min (jak w p. 3).
 
 ### 3.5. Katalog po zakupach i koszyk
 1. **Podcasty**: najpierw „Twoje podcasty” tylko z **Słuchaj**, niżej „Dokup” z pakietami 4 i 8 i wyłącznie podcastami, których Julia nie ma. Podcastu, który ma, nie da się kupić także jako „Podcast z lekcją” (`/zakup/podcast_lesson?podcast=<posiadany>` → komunikat „Masz już ten podcast”).
@@ -226,7 +226,9 @@ Stripe → Workbench → Webhooks → endpoint → **Event deliveries** → zdar
 3. **Anulowanie < 24 h:** przycisk „Anuluj (lekcja przepadnie)” → okno z ostrzeżeniem, że lekcja przepadnie → **Potwierdzam** → lekcja przepada (historia salda: „Przepadła”); 10 min po planowanym początku Julia dostaje e-mail.
 4. **Nieobecność:** Admin → Kalendarz → przy lekcji **Nieobecność** (od 3 h przed lekcją) → okno z ostrzeżeniem → **Potwierdzam** → lekcja przepada, e-mail jak wyżej.
 5. **Odbyta:** Admin → Julia → „Umawianie lekcji” → **Odbyta** → saldo: wykorzystane +1.
-6. **Lekcje bez rezerwacji przy zakupie** (prezent admina, oferta indywidualna): Julia → **Umów lekcję** w oknie (prezent: 4 tygodnie od otrzymania, oferta: okres z oferty); nieumówione po oknie przepadają (cron dzienny).
+6. **Lekcje bez rezerwacji przy zakupie** (prezent admina, oferta indywidualna): Julia → **Umów lekcję** w oknie (prezent: 4 tygodnie od otrzymania, oferta: okres z oferty); nieumówione po oknie przepadają (cron dzienny). Przy rezerwacji Julia wybiera **podcast z konta** (kupiony albo z prezentu, nie demo), którego dotyczy lekcja; bez takiego podcastu rezerwacja z puli jest niemożliwa (komunikat z linkiem do katalogu).
+7. **Lekcja do posiadanego podcastu (80 zł):** Julia (ma podcast kupiony albo z prezentu) → Podcasty → „Twoje podcasty” → **Dokup lekcję** (albo „Moje konto” → przy podcaście „Dokup lekcję do tego podcastu”) → termin w oknie 4 tygodni → zgoda → płatność 80 zł. Po płatności: saldo +1 lekcja, rezerwacja czeka na akceptację, **dostęp do podcastu bez zmian** (prezent zostaje prezentem). Admin → Kalendarz: przy rezerwacji „podcast: P-00x · tytuł”. Odrzucenie = zwrot 80 zł, podcast zostaje. Przy demo przycisku nie ma, a adres `/zakup/lesson_addon?podcast=<demo>` pokazuje komunikat.
+8. **Podcast przy każdej lekcji (Admin):** Kalendarz (do akceptacji, zmiany terminu, najbliższe), Panel (umówione lekcje), karta kursanta („Umawianie lekcji”, także rezerwacje czekające na akceptację), e-maile do kontakt@ (rezerwacja, zmiana, anulowanie, przepadek) i wydarzenie w Kalendarzu Google pokazują podcast lekcji. Pakiet 4/8: na podsumowaniu zakupu każdy termin dostaje jeden z wybranych podcastów (każdy podcast dokładnie raz). Ręczne umówienie lekcji przez admina wymaga wyboru podcastu kursanta. Stare rezerwacje sprzed zmiany mają „—”.
 
 ---
 
