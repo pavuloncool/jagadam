@@ -14,6 +14,7 @@ import { podcastLabels } from "@/lib/ownedPodcasts";
 import { getCurrentLegal, getPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
+import PhoneInput from "./PhoneInput";
 import ConfirmBox from "@/app/_components/ConfirmBox";
 
 export default async function AccountPage({
@@ -96,7 +97,7 @@ export default async function AccountPage({
             </label>
             <label>
               {t("account.levelRequest.phone")}
-              <input name="phone" type="tel" maxLength={40} autoComplete="tel" />
+              <PhoneInput errorText={t("account.levelRequest.errPhone")} />
             </label>
             <fieldset>
               <legend>{t("account.levelRequest.contact")}</legend>

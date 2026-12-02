@@ -19,11 +19,11 @@ export async function POST(request: Request) {
   const form = await request.formData();
 
   const message = text(form.get("message"), 2000);
-  const phone = text(form.get("phone"), 40);
+  const phone = text(form.get("phone"), 16);
   const pref = text(form.get("contact"), 10) as ContactPref;
   if (!CONTACT_PREFS.includes(pref)) return back("error=account.levelRequest.errRequired");
-  if (pref === "phone" && !/^[+0-9 ()-]{6,40}$/.test(phone)) return back("error=account.levelRequest.errPhone");
-  if (phone && !/^[+0-9 ()-]{6,40}$/.test(phone)) return back("error=account.levelRequest.errPhone");
+  // Ta sama reguła co PHONE_PATTERN w polu formularza (przeglądarka zatrzymuje błędny numer bez przeładowania).
+  if ((pref === "phone" || phone) && !/^\+?[0-9]{6,15}$/.test(phone)) return back("error=account.levelRequest.errPhone");
 
   const privacy = await getCurrentLegal("privacy", { fresh: true });
   if (!privacy) throw new Error("Brak aktualnej polityki prywatności w Sanity");

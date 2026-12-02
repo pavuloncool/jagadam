@@ -19,7 +19,7 @@
       "account.levelRequest.sent": "Dziękujemy. Zgłoszenie wysłane, odezwiemy się wkrótce.",
       "account.levelRequest.sentAt": "Zgłoszenie wysłane {date}. Odezwiemy się i wspólnie ustalimy Twój poziom.",
       "account.levelRequest.errRequired": "Wybierz, jak mamy się z Tobą skontaktować.",
-      "account.levelRequest.errPhone": "Podaj poprawny numer telefonu.",
+      "account.levelRequest.errPhone": "Podaj numer telefonu: same cyfry, na początku może być +, np. +48601234567.",
       "account.levelRequest.errPrivacy": "Zaznacz, że zapoznałeś(-aś) się z polityką prywatności.",
       "account.levelRequest.errExists": "Zgłoszenie jest już wysłane. Poziom ustalimy razem i ustawi go lektor."
     },
