@@ -1,3 +1,6 @@
+/* Atrybut hidden zawsze ukrywa, także elementy z display ustawionym w innych regułach (np. .form label). */
+[hidden] { display: none !important; }
+
 :root {
   color-scheme: light dark;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu, sans-serif;
