@@ -13,7 +13,7 @@ import { windowWeeks } from "@/lib/validity";
 import CreditOption from "../../_components/CreditOption";
 import SlotWeek, { weekOf } from "../../_components/SlotWeek";
 import PackageUnavailable from "../../_components/PackageUnavailable";
-import { getT, pick } from "@/lib/sanity";
+import { getPodcasts, getT, interpolate, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 
 /**
@@ -53,6 +53,9 @@ export default async function PurchasePage({
   const [t, catalog, session, rules] = await Promise.all([getT(), getCatalog(), getSession(), getRules()]);
   const workdays = new Set(rules.map((r) => r.weekday));
   const item = catalog[product];
+  // Lekcja do podcastu: opis z {podcast} = tytuł wybranego podcastu (tytuły są jawne; własność sprawdza krok 1).
+  const addonPodcast = cfg.ownedPodcast && podcastIds[0] ? (await getPodcasts([podcastIds[0]]))[0] : undefined;
+  const podcastVar = addonPodcast ? `„${pick(addonPodcast.title) ?? addonPodcast._id}”` : t("purchase.addonPodcastFallback");
   const self = query(product, podcastIds, starts);
 
   const header = (
@@ -60,7 +63,7 @@ export default async function PurchasePage({
       <h1>{t("purchase.title")}</h1>
       <article className="card">
         <h2>{item.name}</h2>
-        <p>{item.description}</p>
+        <p>{interpolate(item.description, { podcast: podcastVar })}</p>
         <p>
           <strong>{t("purchase.price", { price: item.price })}</strong>
         </p>

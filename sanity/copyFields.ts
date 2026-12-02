@@ -189,6 +189,7 @@ export const COPY_DOCS: CopyDoc[] = [
         f("purchase.step.slotsChosen", "Nagłówek: wybrane terminy"),
         f("purchase.slotLine", "Termin lekcji · {date}"),
         f("purchase.slotPodcast", "Pakiet: nagłówek przypisania podcastu do każdego terminu"),
+        f("purchase.addonPodcastFallback", "Lekcja do podcastu: zamiast tytułu, gdy podcastu nie znaleziono (opis produktu {podcast})"),
         l("purchase.approvalNote", "Notka: akceptacja lektora w 24 h, inaczej pełny zwrot"),
         f("purchase.changeSlots", "Link: zmień terminy"),
         l("purchase.holdNote", "Notka: terminy trzymamy 30 min na płatność"),

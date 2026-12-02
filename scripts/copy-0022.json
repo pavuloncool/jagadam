@@ -7,7 +7,8 @@
     "copyPurchase": {
       "purchase.slotPodcast": "Którego podcastu dotyczy każda lekcja",
       "purchase.errNotOwned": "Lekcję można dokupić tylko do podcastu, który masz na koncie (kupionego albo z prezentu, nie do demo).",
-      "purchase.errPairing": "Przypisz każdy podcast z pakietu do jednego terminu."
+      "purchase.errPairing": "Przypisz każdy podcast z pakietu do jednego terminu.",
+      "purchase.addonPodcastFallback": "z Twojego konta"
     },
     "copyAccount": {
       "account.lessons.podcast": "podcast: {podcast}",
@@ -55,7 +56,7 @@
     "product-lesson_addon": {
       "key": "lesson_addon",
       "name": "Lekcja do podcastu",
-      "description": "Lekcja 1:1 z lektorem (50 minut) do podcastu, który już masz na koncie. Termin wybierasz teraz, w ciągu 4 tygodni."
+      "description": "Lekcja 1:1 z lektorem (50 minut) do podcastu {podcast}."
     }
   }
 }
