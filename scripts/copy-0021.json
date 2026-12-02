@@ -1,0 +1,14 @@
+{
+  "_note": "Panel admina: pasek nowych spraw w otwartej karcie (puls co minutę), 2.12.2026.",
+  "copy": {
+    "copyAdmin": {
+      "admin.pulse.title": "Nowe od otwarcia strony:",
+      "admin.pulse.purchase": "Nowy zakup",
+      "admin.pulse.bookings": "Rezerwacje do akceptacji: {n}",
+      "admin.pulse.leads": "Nowe zapytania: {n}",
+      "admin.pulse.review": "Zakupy do weryfikacji: {n}",
+      "admin.pulse.disputes": "Otwarte spory: {n}",
+      "admin.pulse.refresh": "Odśwież"
+    }
+  }
+}

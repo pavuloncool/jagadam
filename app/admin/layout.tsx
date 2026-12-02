@@ -1,14 +1,26 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/lib/admin";
+import { getAdminPulse } from "@/lib/adminPulse";
 import { getT } from "@/lib/sanity";
 import { studioUrl } from "@/sanity/env";
+import { AdminPulse } from "./_components/AdminPulse";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
 
 export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await requireAdminPage();
-  const t = await getT();
+  const [t, pulse] = await Promise.all([getT(), getAdminPulse()]);
+  const pulseLabels = {
+    home: t("admin.nav.home"),
+    title: t("admin.pulse.title"),
+    purchase: t("admin.pulse.purchase"),
+    bookings: t("admin.pulse.bookings"),
+    leads: t("admin.pulse.leads"),
+    review: t("admin.pulse.review"),
+    disputes: t("admin.pulse.disputes"),
+    refresh: t("admin.pulse.refresh"),
+  };
   return (
     <>
       <header>
@@ -26,7 +38,10 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
           <Link href="/">{t("admin.nav.site")}</Link>
         </nav>
       </header>
-      <main className="wide">{children}</main>
+      <main className="wide">
+        <AdminPulse initial={pulse} labels={pulseLabels} />
+        {children}
+      </main>
     </>
   );
 }
