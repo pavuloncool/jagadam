@@ -285,23 +285,45 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
   waitUntil(
     notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons).catch((e) => console.error("[stripe] admin e-mail", e)),
   );
-  // Odcisk karty: sygnał do oceny polecenia samego siebie (panel /admin/polecenia).
+  // Odcisk karty (sygnał do oceny polecenia samego siebie) i spór otwarty, zanim zakup powstał.
   if (s.payment_intent) {
-    waitUntil(saveCardFingerprint(s.id, s.payment_intent).catch((e) => console.error("[stripe] fingerprint", e)));
+    waitUntil(syncCharge(s.id, s.payment_intent).catch((e) => console.error("[stripe] charge sync", e)));
   }
   return "processed";
 }
 
-/** payment_method.card.fingerprint z płatności (BLIK/P24 nie mają karty: pole zostaje puste). */
-async function saveCardFingerprint(sessionId: string, paymentIntent: string) {
-  const pi = await stripe<{ latest_charge: { payment_method_details?: { card?: { fingerprint?: string } } } | null }>(
-    "GET",
-    `/payment_intents/${paymentIntent}`,
-    { expand: ["latest_charge"] },
-  );
+/**
+ * Po zapisaniu zakupu: odcisk karty (BLIK/P24 nie mają karty: pole zostaje puste) i spór.
+ * Stripe potrafi wysłać charge.dispute.created przed checkout.session.completed (np. karta testowa
+ * 4000 0000 0000 0259); wtedy handleDispute nie znajduje zakupu, więc spór nadrabiamy tutaj.
+ */
+async function syncCharge(sessionId: string, paymentIntent: string) {
+  const pi = await stripe<{
+    latest_charge: { disputed?: boolean; payment_method_details?: { card?: { fingerprint?: string } } } | null;
+  }>("GET", `/payment_intents/${paymentIntent}`, { expand: ["latest_charge"] });
   const fp = pi.latest_charge?.payment_method_details?.card?.fingerprint;
-  if (!fp) return;
-  await env.DB.prepare("UPDATE purchases SET card_fingerprint = ? WHERE stripe_session_id = ?").bind(fp, sessionId).run();
+  if (fp) {
+    await env.DB.prepare("UPDATE purchases SET card_fingerprint = ? WHERE stripe_session_id = ?").bind(fp, sessionId).run();
+  }
+  if (!pi.latest_charge?.disputed) return;
+  const { data } = await stripe<{ data: Dispute[] }>("GET", "/disputes", { payment_intent: paymentIntent, limit: 1 });
+  const d = data[0];
+  if (!d) return;
+  const purchase = await env.DB.prepare(
+    "SELECT id, user_id, lessons_granted, product_type, created_at, status FROM purchases WHERE stripe_session_id = ?",
+  )
+    .bind(sessionId)
+    .first<PurchaseRow & { status: string }>();
+  if (!purchase) return;
+  if (d.status === "lost") {
+    if (purchase.status !== "refunded") await revokePurchase(purchase, [markDispute(purchase.id, "lost")]);
+    return;
+  }
+  if (d.status === "won") {
+    await markDispute(purchase.id, "won").run();
+    return;
+  }
+  if (await openDispute(purchase.id)) await notifyDispute(purchase, d);
 }
 
 export async function getUser(userId: string) {
@@ -550,12 +572,14 @@ export async function handleDispute(eventId: string, type: string, d: Dispute): 
     .first<PurchaseRow & { status: string }>();
   if (!purchase) return recordOnly(eventId, type);
 
-  const mark = (status: string) =>
-    env.DB.prepare("UPDATE purchases SET dispute_status = ? WHERE id = ?").bind(status, purchase.id);
+  const mark = (status: string) => markDispute(purchase.id, status);
   try {
     if (type === "charge.dispute.created") {
-      await env.DB.batch([recordEvent(eventId, type), mark("open")]);
-      waitUntil(notifyDispute(purchase, d).catch((e) => console.error("[stripe] dispute e-mail", e)));
+      // Spór mógł już oznaczyć syncCharge (zakup zapisany po sporze): wtedy bez drugiego e-maila.
+      // Najpierw znacznik, potem zapis eventu: ponowienie po błędzie nie zgubi znacznika ani nie zdubluje e-maila.
+      const opened = await openDispute(purchase.id);
+      await recordEvent(eventId, type).run();
+      if (opened) waitUntil(notifyDispute(purchase, d).catch((e) => console.error("[stripe] dispute e-mail", e)));
     } else if (d.status === "lost" && purchase.status !== "refunded") {
       await revokePurchase(purchase, [recordEvent(eventId, type), mark("lost")]);
     } else {
@@ -566,6 +590,17 @@ export async function handleDispute(eventId: string, type: string, d: Dispute): 
     throw e;
   }
   return "processed";
+}
+
+const markDispute = (purchaseId: number, status: string) =>
+  env.DB.prepare("UPDATE purchases SET dispute_status = ? WHERE id = ?").bind(status, purchaseId);
+
+/** Znacznik „otwarty” tylko na zakupie bez znacznika; true = to wywołanie go ustawiło (wtedy e-mail). */
+async function openDispute(purchaseId: number) {
+  const r = await env.DB.prepare("UPDATE purchases SET dispute_status = 'open' WHERE id = ? AND dispute_status IS NULL")
+    .bind(purchaseId)
+    .run();
+  return r.meta.changes > 0;
 }
 
 async function notifyDispute(purchase: PurchaseRow, d: Dispute) {
