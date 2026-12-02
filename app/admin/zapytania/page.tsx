@@ -5,7 +5,10 @@ import type { Lead } from "@/lib/offers";
 import { getT } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 
-/** Zapytania z formularza „Podcasty i lekcje specjalnie dla Ciebie” (Flow 5). */
+/**
+ * Zapytania z formularza „Podcasty i lekcje specjalnie dla Ciebie” (Flow 5) i zgłoszenia „ustalmy mój poziom”
+ * z „Moje konto” (`kind = 'level'`; obsługa w karcie kursanta).
+ */
 export default async function AdminLeads() {
   const t = await getT();
   const { results } = await env.DB.prepare(
@@ -32,10 +35,23 @@ export default async function AdminLeads() {
               <tr key={l.id}>
                 <td>{formatDate(l.created_at)}</td>
                 <td>
-                  <Link href={`/admin/zapytania/${l.id}`}>{l.name ?? l.email}</Link>
+                  <Link href={l.kind === "level" && l.user_id ? `/admin/uzytkownicy/${l.user_id}#poziom` : `/admin/zapytania/${l.id}`}>
+                    {l.name ?? l.email}
+                  </Link>
                   <br />
                   <small className="muted">{l.email}</small>
                 </td>
+                {l.kind === "level" ? (
+                  <td>
+                    <strong>{t("admin.leads.kindLevel")}</strong>
+                    {l.message && (
+                      <>
+                        <br />
+                        <small className="muted">{l.message.length > 120 ? `${l.message.slice(0, 120)}…` : l.message}</small>
+                      </>
+                    )}
+                  </td>
+                ) : (
                 <td>
                   {t("admin.leads.counts", { podcasts: l.podcasts_count ?? 0, lessons: l.lessons_count ?? 0 })}
                   {l.level && ` · ${t(`lead.level.${l.level}`)}`}
@@ -46,6 +62,7 @@ export default async function AdminLeads() {
                     </>
                   )}
                 </td>
+                )}
                 <td>
                   {t(`admin.leads.status.${l.status}`)}
                   {l.last_amount !== null && ` · ${formatPLN(l.last_amount)}`}

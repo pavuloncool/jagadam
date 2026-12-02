@@ -148,20 +148,25 @@ Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę
 3. **Porzucona płatność:** wybierz termin, przejdź do Stripe i zamknij kartę. Po 30 min (wygaśnięcie sesji) termin znów jest wolny.
 4. **Wyścig:** Julia i Prospekt (konto z rozdz. 1; Magdy jeszcze nie ma) w dwóch oknach wybierają ten sam termin i klikają „Przejdź do płatności” prawie naraz: jedna osoba trafia do Stripe, druga wraca do wyboru z komunikatem „Któryś z wybranych terminów właśnie się zajął”. Nie płać: zamknij kartę Stripe, termin zwolni się po 30 min (jak w p. 3).
 
-### 3.5. Katalog po zakupach i koszyk
+### 3.5. Katalog po zakupach i koszyk ✅
 1. **Podcasty**: najpierw „Twoje podcasty” tylko z **Słuchaj**, niżej „Dokup” z pakietami 4 i 8 i wyłącznie podcastami, których Julia nie ma. Podcastu, który ma, nie da się kupić także jako „Podcast z lekcją” (`/zakup/podcast_lesson?podcast=<posiadany>` → komunikat „Masz już ten podcast”).
 2. **Koszyk:** przy 3 podcastach **Do koszyka** → u góry „Koszyk: 3 podcastów…” → `/koszyk`: „3 × 49 zł = 147 zł”, „Rabat za ilość: 9,73% (−14,31 zł)”, „Do zapłaty: 132,69 zł (44,23 zł za podcast)”. Usuń jeden: 2 podcasty = 92,44 zł. Wzór: rabat(n) = 20% × (1 − e^(−(n−1)/3)); 4 szt. 171,22 zł, 8 szt. 321,20 zł.
 3. Zapłać kartą: kwota w Stripe równa tej z koszyka; po płatności wszystkie podcasty na koncie, koszyk pusty.
 
-### 3.5a. Poziom i dostępność pakietu
-1. Konto bez poziomu: „Moje konto” → „Twój poziom”; w katalogu zamiast pakietu „Pakiet dobieramy do Twojego poziomu…” z linkiem „Ustaw poziom”.
-2. Pakiet 4 (8) jest w sprzedaży tylko, gdy na poziomie kursanta są co najmniej 4 (8) wystawione podcasty, których jeszcze nie ma; inaczej „Na poziomie B1 jest teraz X podcastów…”. Admin → **Panel** → „Podcasty wg poziomu” pokazuje, gdzie nagrać kolejne.
-3. Admin → Julia → „Poziom” → **Zapisz i potwierdź**: w „Moje konto” „potwierdzony przez lektora”. Zmiana poziomu przez Julię kasuje potwierdzenie.
+### 3.5a. Poziom: „Zgłoś się do nas” i dostępność pakietu
+1. **Konto bez poziomu („Zgłoś się do nas”).** Nowy adres (np. `prospekt+poziom@…`) → **Załóż konto** → w polu poziomu ostatnia opcja „Zgłoś się do nas – wspólnie ustalimy poziom Twojej znajomości angielskiego.”; pod polem pojawia się „Po rejestracji w „Moje konto” wyślesz nam krótkie zgłoszenie…”. Potwierdź e-mail i zaloguj się.
+   - **Moje konto** → wyróżniona sekcja „Twój poziom”: „Nie podano jeszcze poziomu. Bez niego nie kupisz podcastów ani lekcji.” i formularz „Ustalmy Twój poziom” (wiadomość, telefon, „Jak się z Tobą skontaktować?”: E-mailem / Telefonicznie, checkbox polityki prywatności, niezaznaczony checkbox zgody marketingowej) oraz lista poziomów z **Zapisz poziom**.
+   - **Podcasty** → **Kup podcast**: zamiast płatności „Zakupy będą dostępne, gdy ustalimy Twój poziom.” i link **Ustaw poziom**. To samo w koszyku i na stronie oferty. Demo gra normalnie.
+   - Wypełnij formularz → **Wyślij zgłoszenie** → „Dziękujemy. Zgłoszenie wysłane, odezwiemy się wkrótce.”; formularz i lista poziomów znikają, zostaje „Zgłoszenie wysłane {data}. Odezwiemy się i wspólnie ustalimy Twój poziom.” Kursant dostaje e-mail „Dostaliśmy Twoje zgłoszenie – ustalimy Twój poziom”, `kontakt@` e-mail „Prośba o ustalenie poziomu: {imię}” (odpowiedź trafia do kursanta). Zgoda marketingowa zapisuje się tylko po zaznaczeniu (Admin → karta kursanta).
+   - Admin → **Panel**: „Zgłoszenia ustalenia poziomu: 1” → **Zapytania**: wiersz „Ustalenie poziomu” → karta kursanta, sekcja „Poziom”: „Brak poziomu” i ramka „Prośba o ustalenie poziomu z {data}” (kontakt, telefon, wiadomość). Wybierz poziom → **Zapisz i potwierdź** → „Poziom potwierdzony.”; zgłoszenie w „Zapytaniach” ma status zamknięte.
+   - Kursant: „Moje konto” → poziom „potwierdzony przez lektora”; zakupy działają.
+2. Pakiet 4 (8) jest w sprzedaży tylko, gdy na poziomie kursanta są co najmniej 4 (8) wystawione podcasty, których jeszcze nie ma; inaczej „Na poziomie B1 jest teraz X podcastów, których jeszcze nie masz, a do pakietu potrzeba 4 do wyboru…”. Admin → **Panel** → „Podcasty wg poziomu” pokazuje, gdzie nagrać kolejne.
+3. Admin → **Użytkownicy** → Julia → „Poziom” → **Zapisz i potwierdź** → „Poziom potwierdzony.”; w „Moje konto” Julii „potwierdzony przez lektora” z datą. Zmiana poziomu przez Julię (**Zapisz poziom**) kasuje potwierdzenie: znowu „zadeklarowany przez Ciebie”.
 
-### 3.6. Customer Portal
+### 3.6. Customer Portal ✅
 „Moje konto” → **Płatności (Stripe)**: historia płatności Julii.
 
-### 3.7. Podwójne zdarzenie webhooka
+### 3.7. Podwójne zdarzenie webhooka ✅
 Stripe → Workbench → Webhooks → endpoint → **Event deliveries** → zdarzenie `checkout.session.completed` Julii → **Resend**: odpowiedź `"result": "duplicate"`; w panelu nic się nie zmienia.
 
 ### 3.8. Zwroty (Admin → Użytkownicy → kursant → „Zakupy” → „Zwrot”)

@@ -4,6 +4,7 @@ import { APIError } from "better-auth/api";
 import { captcha } from "better-auth/plugins";
 import { sendTemplateEmail } from "@/lib/email";
 import { isLevel } from "@/lib/level";
+import { LEVEL_UNKNOWN } from "@/lib/levelList";
 import { REFERRAL_COOKIE, ensureReferralCode, findAmbassadorByCode, normalizeCode, readCookie } from "@/lib/referrals";
 import { getCurrentLegal, getDemoPodcasts } from "@/lib/sanity";
 
@@ -95,7 +96,9 @@ function createAuth() {
             const body = (ctx?.body ?? {}) as SignupExtras;
             const legal = await checkLegalAcceptance(body);
             // Poziom deklaruje kursant przy rejestracji (na własną odpowiedzialność; potwierdza lektor).
-            if (!isLevel(body.declaredLevel)) {
+            // „Zgłoś się do nas” (LEVEL_UNKNOWN): konto bez poziomu, poziom ustala lektor; do tego czasu bez zakupów.
+            const unknownLevel = body.declaredLevel === LEVEL_UNKNOWN;
+            if (!unknownLevel && !isLevel(body.declaredLevel)) {
               throw new APIError("BAD_REQUEST", { code: SIGNUP_ERRORS.LEVEL_REQUIRED, message: "Level required" });
             }
             // Kod z linku polecającego (cookie 30 dni) przypinamy do konta tylko przy rejestracji.
@@ -109,8 +112,7 @@ function createAuth() {
                 privacyVersionAccepted: legal.privacy,
                 legalAcceptedAt: new Date(),
                 marketingConsent: body.marketing === true,
-                level: body.declaredLevel,
-                levelDeclaredAt: new Date(),
+                ...(unknownLevel ? {} : { level: body.declaredLevel, levelDeclaredAt: new Date() }),
                 ...(ambassadorId ? { referredByUserId: ambassadorId, referredAt: new Date() } : {}),
                 ...(ip ? { signupIp: ip, signupIpAt: new Date() } : {}),
               },

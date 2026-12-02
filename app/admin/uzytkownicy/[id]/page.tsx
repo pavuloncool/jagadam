@@ -19,6 +19,7 @@ import {
   verifyLevel,
 } from "./actions";
 import { LEVELS } from "@/lib/level";
+import { getOpenLevelRequest } from "@/lib/levelRequests";
 import ConfirmBox from "@/app/_components/ConfirmBox";
 import { quoteRefund, type RefundQuote } from "@/lib/refunds";
 import { allocateGrants } from "@/lib/validity";
@@ -173,7 +174,7 @@ export default async function AdminUser({
     .first<User>();
   if (!user) notFound();
 
-  const [t, podcasts, ents, balance, purchases, ledger, lessons, grants] = await Promise.all([
+  const [t, podcasts, ents, balance, purchases, ledger, lessons, grants, levelRequest] = await Promise.all([
     getT(),
     getAllPodcasts(),
     env.DB.prepare("SELECT podcast_id, source, created_at FROM entitlements WHERE user_id = ? ORDER BY created_at")
@@ -218,6 +219,7 @@ export default async function AdminUser({
       }>(),
     getLessonState(id),
     allocateGrants(env.DB, id),
+    getOpenLevelRequest(id),
   ]);
   // Wycena „Zwrot za niewykorzystane” dla zakupów, przy których to możliwe.
   const quotes = new Map(
@@ -263,6 +265,19 @@ export default async function AdminUser({
                 : t("admin.level.self", { date: user.levelDeclaredAt ? isoDate(user.levelDeclaredAt) : "—" })
             }`}
         </p>
+        {levelRequest && (
+          <div className="notice">
+            <p>
+              <strong>{t("admin.levelRequest.title", { date: formatDate(levelRequest.created_at) })}</strong>
+            </p>
+            <p>
+              {t("admin.levelRequest.contact", { contact: t(`account.levelRequest.contact.${levelRequest.contact_pref ?? "email"}`) })}
+              {levelRequest.phone && ` · ${levelRequest.phone}`}
+            </p>
+            {levelRequest.message && <p style={{ whiteSpace: "pre-wrap" }}>{levelRequest.message}</p>}
+            <small className="muted">{t("admin.levelRequest.hint")}</small>
+          </div>
+        )}
         <form action={verifyLevel.bind(null, id)} className="row">
           <select name="level" required defaultValue={user.level ?? ""}>
             <option value="" disabled>—</option>

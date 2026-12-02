@@ -5,6 +5,8 @@ import { messageKey } from "@/lib/messages";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
+import { hasLevel } from "@/lib/level";
+import LevelRequired from "../_components/LevelRequired";
 import { formatPLN } from "@/lib/stripe";
 import CreditOption from "../_components/CreditOption";
 
@@ -12,8 +14,9 @@ import CreditOption from "../_components/CreditOption";
 export default async function CartPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/logowanie?next=%2Fkoszyk");
-  const error = messageKey((await searchParams).error, ["purchase."]);
-  const [t, cart] = await Promise.all([getT(), getCart(session.user.id)]);
+  const rawError = messageKey((await searchParams).error, ["purchase."]);
+  const error = rawError === "purchase.errNoLevel" ? undefined : rawError;
+  const [t, cart, levelOk] = await Promise.all([getT(), getCart(session.user.id), hasLevel(session.user.id)]);
   const numbers = await getPodcastNumbers(cart.podcasts.map((p) => p._id));
   const n = cart.podcasts.length;
 
@@ -59,14 +62,18 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
             </p>
             <p className="muted">{t("cart.hint")}</p>
           </article>
-          <form method="post" action="/api/cart/checkout" className="form">
-            <label className="check">
-              <input type="checkbox" name="consent" required />
-              <span>{t("purchase.consent.podcast")}</span>
-            </label>
-            <CreditOption userId={session.user.id} t={t} />
-            <button type="submit">{t("purchase.submit")}</button>
-          </form>
+          {levelOk ? (
+            <form method="post" action="/api/cart/checkout" className="form">
+              <label className="check">
+                <input type="checkbox" name="consent" required />
+                <span>{t("purchase.consent.podcast")}</span>
+              </label>
+              <CreditOption userId={session.user.id} t={t} />
+              <button type="submit">{t("purchase.submit")}</button>
+            </form>
+          ) : (
+            <LevelRequired t={t} />
+          )}
           <p>
             <Link href="/podcasty#dokup">{t("cart.continue")}</Link>
           </p>

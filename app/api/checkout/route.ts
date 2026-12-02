@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
+import { hasLevel } from "@/lib/level";
 import { holdSlots, releaseDraftStmt } from "@/lib/calendar";
 import { PRODUCTS, isProductKey, priceId } from "@/lib/products";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
 
   const session = await getAuth().api.getSession({ headers: request.headers });
   if (!session) return back(request, `/logowanie?next=${encodeURIComponent(retry())}`);
+  if (!(await hasLevel(session.user.id))) return back(request, retry("purchase.errNoLevel", false));
   if (form.get("consent") !== "on") return back(request, retry("purchase.errConsent"));
   const userId = session.user.id;
 

@@ -1,0 +1,50 @@
+{
+  "_note": "Rejestracja: opcja „Zgłoś się do nas” (konto bez poziomu, zgłoszenie z „Moje konto”, poziom ustala lektor); każdy zakup wymaga poziomu. 2.12.2026.",
+  "copy": {
+    "copySignup": {
+      "signup.levelUnknown": "Zgłoś się do nas – wspólnie ustalimy poziom Twojej znajomości angielskiego.",
+      "signup.levelUnknownNote": "Po rejestracji w „Moje konto” wyślesz nam krótkie zgłoszenie i razem ustalimy Twój poziom. Do tego czasu możesz słuchać podcastu demo; zakupy będą dostępne, gdy poziom zostanie ustalony."
+    },
+    "copyAccount": {
+      "account.level.missing": "Nie podano jeszcze poziomu. Bez niego nie kupisz podcastów ani lekcji.",
+      "account.levelRequest.title": "Ustalmy Twój poziom",
+      "account.levelRequest.intro": "Napisz kilka słów o sobie i swoim angielskim. Odezwiemy się i wspólnie ustalimy Twój poziom. Gdy go ustalimy, będziesz mieć dostęp do zakupów podcastów i lekcji.",
+      "account.levelRequest.message": "Wiadomość (opcjonalnie): po co Ci angielski, jak długo się uczysz, z czym masz trudność",
+      "account.levelRequest.phone": "Telefon (opcjonalnie)",
+      "account.levelRequest.contact": "Jak się z Tobą skontaktować?",
+      "account.levelRequest.contact.email": "E-mailem",
+      "account.levelRequest.contact.phone": "Telefonicznie",
+      "account.levelRequest.privacy": "Zapoznałem(-am) się z polityką prywatności. Dane ze zgłoszenia wykorzystamy, żeby skontaktować się z Tobą w sprawie Twojego poziomu.",
+      "account.levelRequest.submit": "Wyślij zgłoszenie",
+      "account.levelRequest.sent": "Dziękujemy. Zgłoszenie wysłane, odezwiemy się wkrótce.",
+      "account.levelRequest.sentAt": "Zgłoszenie wysłane {date}. Odezwiemy się i wspólnie ustalimy Twój poziom.",
+      "account.levelRequest.errRequired": "Wybierz, jak mamy się z Tobą skontaktować.",
+      "account.levelRequest.errPhone": "Podaj poprawny numer telefonu.",
+      "account.levelRequest.errPrivacy": "Zaznacz, że zapoznałeś(-aś) się z polityką prywatności.",
+      "account.levelRequest.errExists": "Zgłoszenie jest już wysłane. Poziom ustalimy razem i ustawi go lektor."
+    },
+    "copyCommon": {
+      "purchase.noLevel": "Zakupy będą dostępne, gdy ustalimy Twój poziom.",
+      "purchase.errNoLevel": "Zanim coś kupisz, musimy znać Twój poziom."
+    },
+    "copyAdmin": {
+      "admin.home.levelRequests": "Zgłoszenia ustalenia poziomu: {n}",
+      "admin.levelRequest.title": "Prośba o ustalenie poziomu z {date}",
+      "admin.levelRequest.contact": "Preferowany kontakt: {contact}",
+      "admin.levelRequest.hint": "Po ustaleniu poziomu wybierz go poniżej i kliknij „Zapisz i potwierdź” – zgłoszenie zostanie zamknięte, a kursant będzie mógł kupować.",
+      "admin.leads.kindLevel": "Ustalenie poziomu"
+    }
+  },
+  "email": {
+    "emailTemplate-admin-levelRequest": {
+      "key": "admin.levelRequest",
+      "subject": "Prośba o ustalenie poziomu: {name}",
+      "body": "{name} ({email}) prosi o wspólne ustalenie poziomu angielskiego.\n\nPreferowany kontakt: {contact}\nTelefon: {phone}\n\nWiadomość:\n{message}\n\nPo ustaleniu poziomu zapisz go w karcie kursanta („Zapisz i potwierdź”):\n{url}"
+    },
+    "emailTemplate-levelRequest-confirmation": {
+      "key": "level.requestConfirmation",
+      "subject": "Dostaliśmy Twoje zgłoszenie – ustalimy Twój poziom",
+      "body": "Cześć {name},\n\ndziękujemy za zgłoszenie. Odezwiemy się ({contact}) i wspólnie ustalimy Twój poziom angielskiego. Gdy go ustalimy, będziesz mieć dostęp do zakupów podcastów i lekcji. Do tego czasu możesz słuchać podcastu demo.\n\nTwoja wiadomość:\n{message}\n\nJagadam"
+    }
+  }
+}

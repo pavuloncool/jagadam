@@ -8,6 +8,7 @@ import { fromWarsaw } from "@/lib/tz";
 import { ownsPodcast } from "@/lib/ownedPodcasts";
 import { syncSoon } from "@/lib/bookings";
 import { isLevel } from "@/lib/level";
+import { closeLevelRequests } from "@/lib/levelRequests";
 import { refundPurchase, type RefundResult } from "@/lib/refunds";
 import { getPodcast } from "@/lib/sanity";
 import { allocateGrants, expiresWeeksSql, GIFT_WINDOW_WEEKS, shrinkGrants } from "@/lib/validity";
@@ -179,6 +180,7 @@ export async function verifyLevel(userId: string, form: FormData) {
   )
     .bind(level, now, now, userId)
     .run();
+  await closeLevelRequests(userId);
   redirect(back(userId, { ok: "admin.level.saved" }));
 }
 

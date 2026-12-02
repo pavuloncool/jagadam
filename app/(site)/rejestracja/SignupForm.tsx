@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import Turnstile, { type TurnstileHandle } from "../_components/Turnstile";
 import { authErrorKey, type AuthErrorKey } from "../_components/authErrors";
 import { LEVEL_KEYS, type LevelKey } from "../_components/levels";
+import { LEVEL_UNKNOWN } from "@/lib/levelList";
 
 export type SignupLabels = Record<
   | "signup.name"
@@ -13,6 +14,8 @@ export type SignupLabels = Record<
   | "signup.level"
   | "signup.levelChoose"
   | "signup.levelNote"
+  | "signup.levelUnknown"
+  | "signup.levelUnknownNote"
   | LevelKey
   | "signup.acceptTerms"
   | "signup.acceptPrivacy"
@@ -42,6 +45,7 @@ export default function SignupForm({
   const [error, setError] = useState<AuthErrorKey | null>(null);
   const [doneEmail, setDoneEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [levelUnknown, setLevelUnknown] = useState(false);
   const turnstile = useRef<TurnstileHandle>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -98,7 +102,7 @@ export default function SignupForm({
 
       <label>
         {labels["signup.level"]}
-        <select name="level" required defaultValue="">
+        <select name="level" required defaultValue="" onChange={(e) => setLevelUnknown(e.target.value === LEVEL_UNKNOWN)}>
           <option value="" disabled>
             {labels["signup.levelChoose"]}
           </option>
@@ -107,9 +111,10 @@ export default function SignupForm({
               {labels[k]}
             </option>
           ))}
+          <option value={LEVEL_UNKNOWN}>{labels["signup.levelUnknown"]}</option>
         </select>
       </label>
-      <p className="muted">{labels["signup.levelNote"]}</p>
+      <p className="muted">{labels[levelUnknown ? "signup.levelUnknownNote" : "signup.levelNote"]}</p>
 
       <label className="check">
         <input type="checkbox" name="terms" required />

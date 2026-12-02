@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
+import { hasLevel } from "@/lib/level";
 import { getOfferByToken, isOfferToken, OFFER_PRODUCT } from "@/lib/offers";
 import { getProduct, DEFAULT_LOCALE, getT, pick } from "@/lib/sanity";
 import { creditForCheckout } from "@/lib/referrals";
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
 
   const session = await getAuth().api.getSession({ headers: request.headers });
   if (!session) return back(request, `/logowanie?next=${encodeURIComponent(self)}`);
+  if (!(await hasLevel(session.user.id))) return back(request, `${self}?error=purchase.errNoLevel`);
   if (form.get("consent") !== "on") return back(request, `${self}?error=purchase.errConsent`);
 
   // Atomowo: oferta aktywna i wolna albo już przypięta do tego konta.

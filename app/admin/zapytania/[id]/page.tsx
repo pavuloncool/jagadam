@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { VALIDITY_MONTHS } from "@/lib/validity";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { formatDate } from "@/lib/format";
 import { DELIVERED_COUNT_SQL, offerItems, offerPodcastIds, offerUrl, suggestedMinimum, type Lead, type Offer } from "@/lib/offers";
 import { getOnSaleIds, isOfferable } from "@/lib/sale";
@@ -23,6 +23,8 @@ export default async function AdminLead({
   if (!Number.isInteger(id)) notFound();
   const lead = await env.DB.prepare("SELECT * FROM leads WHERE id = ?").bind(id).first<Lead>();
   if (!lead) notFound();
+  // Zgłoszenie „ustalmy mój poziom” obsługuje się w karcie kursanta (sekcja „Poziom”).
+  if (lead.kind === "level" && lead.user_id) redirect(`/admin/uzytkownicy/${lead.user_id}#poziom`);
 
   const [t, podcasts, onSale, offers, account] = await Promise.all([
     getT(),

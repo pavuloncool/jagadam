@@ -6,11 +6,12 @@ import { formatMeeting, getLessonState } from "@/lib/lessons";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getPendingOffer, listUserOffers } from "@/lib/offers";
 import { getUserLevel, LEVELS } from "@/lib/level";
+import { getOpenLevelRequest } from "@/lib/levelRequests";
 import { CANCEL_NOTICE_SEC } from "@/lib/calendar";
 import { formatDateTime } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { podcastLabels } from "@/lib/ownedPodcasts";
-import { getPodcasts, getT, pick } from "@/lib/sanity";
+import { getCurrentLegal, getPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
 import ConfirmBox from "@/app/_components/ConfirmBox";
@@ -27,20 +28,23 @@ export default async function AccountPage({
   const error = messageKey(params.error, ["account."], VERIFY_LINK_ERROR);
   // Komunikaty prośby o termin pokazujemy przy lekcjach, resztę na górze strony.
   const isLessonMsg = (k?: string) => !!k?.startsWith("account.request.") || !!k?.startsWith("account.booking.");
-  const isLevelMsg = (k?: string) => !!k?.startsWith("account.level.");
+  const isLevelMsg = (k?: string) => !!k?.startsWith("account.level.") || !!k?.startsWith("account.levelRequest.");
 
-  const [ents, lessons, hasCustomer, offers, pending, level] = await Promise.all([
+  const [ents, lessons, userRow, offers, pending, level, levelRequest] = await Promise.all([
     env.DB.prepare("SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at")
       .bind(session.user.id)
       .all<{ podcast_id: string; source: string }>(),
     getLessonState(session.user.id),
-    env.DB.prepare("SELECT stripeCustomerId FROM users WHERE id = ?")
+    env.DB.prepare("SELECT stripeCustomerId, marketingConsent FROM users WHERE id = ?")
       .bind(session.user.id)
-      .first<{ stripeCustomerId: string | null }>(),
+      .first<{ stripeCustomerId: string | null; marketingConsent: number }>(),
     listUserOffers(session.user.id),
     getPendingOffer(session.user.id, session.user.email),
     getUserLevel(session.user.id),
+    getOpenLevelRequest(session.user.id),
   ]);
+  // Formularz „ustalmy mój poziom”: tylko konto bez poziomu i bez otwartego zgłoszenia.
+  const privacy = !level.level && !levelRequest ? await getCurrentLegal("privacy", { fresh: true }) : null;
   const results = ents.results;
   const nowSec = Math.floor(Date.now() / 1000);
   const [t, podcasts] = await Promise.all([getT(), getPodcasts([...new Set([...results.map((r) => r.podcast_id), ...offers.flatMap((o) => o.ready)])])]);
@@ -77,9 +81,54 @@ export default async function AccountPage({
               ? t("account.level.verified", { date: formatDate(Date.parse(level.verifiedAt) / 1000) })
               : t("account.level.self")}
           </p>
+        ) : levelRequest ? (
+          <p>{t("account.levelRequest.sentAt", { date: formatDate(levelRequest.created_at) })}</p>
         ) : (
           <p>{t("account.level.missing")}</p>
         )}
+        {privacy && (
+          <form method="post" action="/api/account/level-request" className="form">
+            <h3>{t("account.levelRequest.title")}</h3>
+            <p>{t("account.levelRequest.intro")}</p>
+            <label>
+              {t("account.levelRequest.message")}
+              <textarea name="message" rows={4} maxLength={2000} />
+            </label>
+            <label>
+              {t("account.levelRequest.phone")}
+              <input name="phone" type="tel" maxLength={40} autoComplete="tel" />
+            </label>
+            <fieldset>
+              <legend>{t("account.levelRequest.contact")}</legend>
+              <label className="check">
+                <input type="radio" name="contact" value="email" required defaultChecked />
+                <span>{t("account.levelRequest.contact.email")}</span>
+              </label>
+              <label className="check">
+                <input type="radio" name="contact" value="phone" />
+                <span>{t("account.levelRequest.contact.phone")}</span>
+              </label>
+            </fieldset>
+            <label className="check">
+              <input type="checkbox" name="privacy" value={privacy.version} required />
+              <span>
+                {t("account.levelRequest.privacy")} (
+                <Link href="/polityka-prywatnosci" target="_blank">
+                  {t("signup.read")}
+                </Link>
+                )
+              </span>
+            </label>
+            {!userRow?.marketingConsent && (
+              <label className="check">
+                <input type="checkbox" name="marketing" />
+                <span>{t("signup.marketing")}</span>
+              </label>
+            )}
+            <button type="submit">{t("account.levelRequest.submit")}</button>
+          </form>
+        )}
+        {!levelRequest && (
         <form method="post" action="/api/account/level" className="row">
           <select name="level" required defaultValue={level.level ?? ""}>
             <option value="" disabled>
@@ -93,7 +142,8 @@ export default async function AccountPage({
           </select>
           <button type="submit">{t("account.level.change")}</button>
         </form>
-        <p className="muted">{t("account.level.note")}</p>
+        )}
+        {!levelRequest && <p className="muted">{t("account.level.note")}</p>}
       </section>
 
       {pending && (
@@ -232,7 +282,7 @@ export default async function AccountPage({
         <Link href="/podcasty#dokup">{t("account.browse")}</Link>
       </p>
 
-      {hasCustomer?.stripeCustomerId && (
+      {userRow?.stripeCustomerId && (
         <form method="post" action="/api/billing-portal">
           <button type="submit">{t("account.billing")}</button>
         </form>

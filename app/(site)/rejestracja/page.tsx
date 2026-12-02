@@ -16,6 +16,8 @@ const KEYS = [
   "signup.level",
   "signup.levelChoose",
   "signup.levelNote",
+  "signup.levelUnknown",
+  "signup.levelUnknownNote",
   ...LEVEL_KEYS,
   "signup.acceptTerms",
   "signup.acceptPrivacy",

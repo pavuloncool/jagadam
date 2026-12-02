@@ -37,6 +37,9 @@ export type Lead = {
   status: string;
   user_id: string | null;
   privacy_version: string | null;
+  kind: "offer" | "level";
+  phone: string | null;
+  contact_pref: string | null;
   created_at: number;
 };
 

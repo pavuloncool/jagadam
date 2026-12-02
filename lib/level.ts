@@ -17,3 +17,11 @@ export async function getUserLevel(userId: string): Promise<UserLevel> {
     .first<{ level: Level | null; levelDeclaredAt: string | null; levelVerifiedAt: string | null }>();
   return { level: row?.level ?? null, declaredAt: row?.levelDeclaredAt ?? null, verifiedAt: row?.levelVerifiedAt ?? null };
 }
+
+/**
+ * Każdy płatny zakup wymaga poziomu (konto „Zgłoś się do nas” czeka, aż poziom ustali lektor).
+ * Sprawdzają to trasy płatności (`/api/checkout`, `/api/cart/checkout`, `/api/offer/checkout`) i strony zakupu.
+ */
+export async function hasLevel(userId: string): Promise<boolean> {
+  return (await getUserLevel(userId)).level !== null;
+}

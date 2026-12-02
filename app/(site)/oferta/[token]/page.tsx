@@ -4,6 +4,8 @@ import { getOfferByToken, isOfferToken, offerItems, offerPodcastIds, OFFER_PRODU
 import { getPodcasts, getProduct, getT, pick } from "@/lib/sanity";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getSession } from "@/lib/session";
+import { hasLevel } from "@/lib/level";
+import LevelRequired from "../../_components/LevelRequired";
 import { formatPLN } from "@/lib/stripe";
 import CreditOption from "../../_components/CreditOption";
 
@@ -20,7 +22,8 @@ export default async function OfferPage({
 }) {
   const { token } = await params;
   const { error: rawError } = await searchParams;
-  const error = messageKey(rawError, ["purchase."], VERIFY_LINK_ERROR);
+  const msg = messageKey(rawError, ["purchase."], VERIFY_LINK_ERROR);
+  const error = msg === "purchase.errNoLevel" ? undefined : msg;
   if (!isOfferToken(token)) notFound();
   const offer = await getOfferByToken(token);
   if (!offer) notFound();
@@ -32,6 +35,7 @@ export default async function OfferPage({
     getPodcasts(offerPodcastIds(offer)),
   ]);
   const titles = new Map(podcasts.map((p) => [p._id, pick(p.title) ?? p._id]));
+  const levelOk = session ? await hasLevel(session.user.id) : true;
   const self = `/oferta/${token}`;
   const otherAccount = !!session && !!offer.user_id && offer.user_id !== session.user.id;
 
@@ -74,6 +78,8 @@ export default async function OfferPage({
         </>
       ) : otherAccount ? (
         <p className="error">{t("offer.errOtherAccount")}</p>
+      ) : !levelOk ? (
+        <LevelRequired t={t} />
       ) : (
         <form method="post" action="/api/offer/checkout" className="form">
           <input type="hidden" name="token" value={token} />

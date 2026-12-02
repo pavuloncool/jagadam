@@ -59,7 +59,7 @@ Ceny trzymamy w Stripe (Products/Prices, `scripts/stripe-setup.mjs`, `lookup_key
 
 ---
 
-## 4. Model danych D1 (stan po migracji 0018)
+## 4. Model danych D1 (stan po migracji 0020)
 
 - `users`: tabele Better Auth + `role`, `referralCode`, `referredByUserId`, `referredAt`, `marketingConsent`, wersje dokumentów, `lastLoginAt`, `level` / `levelDeclaredAt` / `levelVerifiedAt`, `signupIp` / `signupIpAt` (tylko do oceny polecenia samego siebie, kasowane po 60 dniach).
 - `purchases`: `stripe_session_id`, `stripe_payment_intent`, `product_type` (`podcast`, `podcast_lesson`, `lesson_addon`, `lesson_package`, `lesson_package8`, `podcast_cart`, `custom_offer`), `amount_pln`, `status` (`paid` | `refunded` | `needs_review`), `lessons_granted`, `refunded_amount`, `dispute_status`, `consent_kind`, `card_fingerprint`, `referral_credit_id`, `offer_id`.
@@ -70,7 +70,7 @@ Ceny trzymamy w Stripe (Products/Prices, `scripts/stripe-setup.mjs`, `lookup_key
 - `lesson_requests` = rezerwacje: `held` (trzymane na czas płatności) → `pending` (czeka na akceptację, `approval_deadline`) → `scheduled` → `done` / `forfeited` / `cancelled`; `start_ts` (UTC), `day` i `meeting1_at` (czas Warszawy), `purchase_id`, `draft_id`, `podcast_id` (podcast lekcji, migracja 0018; NULL tylko w starych wierszach), `reschedule_*`; unikalny indeks na początku aktywnej rezerwacji.
 - `schedule_settings`, `schedule_rules` (godziny pracy), `schedule_exceptions` (urlop); `batch_guard` (wycofanie batcha D1).
 - `cart_items`; `referral_credits` (kod 100 zł: held / issuing / issued / none); `referral_rewards` pusta (stare nagrody, zostaje przez klucze obce).
-- `exercises`, `exercise_attempts`, `playback_progress`, `leads`, `offers`, `podcast_sale`, `podcast_numbers`, `stripe_events` (idempotencja).
+- `exercises`, `exercise_attempts`, `playback_progress`, `leads` (`kind`: `offer` z Flow 5 albo `level` = zgłoszenie ustalenia poziomu, migracja 0020), `offers`, `podcast_sale`, `podcast_numbers`, `stripe_events` (idempotencja).
 
 **Retencja:** konto bez logowania przez 12 miesięcy jest usuwane (cron). Leady zostają.
 
@@ -170,6 +170,7 @@ Zgłoszone przez właściciela przy teście Flow 5. Kursant, który opłacił of
 
 ### Etap 7: poziom, okno na lekcje, zwroty, spory (zrealizowane 1.12.2026, migracje 0012–0014)
 - **Poziom kursanta** (`users.level`, `lib/level.ts`): wymagany przy rejestracji, zmiana w „Moje konto” kasuje potwierdzenie; lektor potwierdza w karcie kursanta. Reklamacje „za trudne / za łatwe” tylko przy poziomie potwierdzonym (regulamin).
+- **„Zgłoś się do nas”** (decyzja 2.12.2026): przy rejestracji ostatnia opcja poziomu (`LEVEL_UNKNOWN` w `lib/levelList.ts`) zakłada konto bez poziomu. W „Moje konto” kursant wysyła formularz „Ustalmy Twój poziom” (kontakt, polityka prywatności, niezaznaczona zgoda marketingowa) → `leads` z `kind = 'level'` (`lib/levelRequests.ts`, `/api/account/level-request`), e-maile `admin.levelRequest` (do `kontakt@`) i `level.requestConfirmation`. Po wysłaniu poziom ustawia tylko lektor (**Zapisz i potwierdź** zamyka zgłoszenie). **Każdy płatny zakup wymaga poziomu** (`hasLevel`: `/api/checkout`, `/api/cart/checkout`, `/api/offer/checkout` i ich strony); demo bez zmian.
 - **Okno na lekcje** (`lib/validity.ts`): transze `lesson_grants` z datą końca okna: zakup 4 tygodnie (pakiet 8: 8), prezent admina 4 tygodnie od otrzymania, oferta: `offers.validity_months`. Rezerwacje (oczekujące i umówione) chronią lekcje; cron 03:30 UTC zdejmuje nieumówione z wygasłych transz (`expired` w historii).
 - Zwroty i zgody: rozdz. 8, Flow 2.
 

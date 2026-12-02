@@ -13,10 +13,11 @@ export default async function AdminHome() {
     `SELECT (SELECT COUNT(*) FROM users) AS users,
             (SELECT COUNT(*) FROM exercises) AS exercises,
             (SELECT COUNT(*) FROM purchases WHERE status = 'paid') AS purchases,
-            (SELECT COUNT(*) FROM leads WHERE status = 'new') AS new_leads,
+            (SELECT COUNT(*) FROM leads WHERE status = 'new' AND kind = 'offer') AS new_leads,
+            (SELECT COUNT(*) FROM leads WHERE status = 'new' AND kind = 'level') AS level_requests,
             (SELECT COUNT(*) FROM lesson_requests WHERE status = 'pending'
                OR (status = 'scheduled' AND reschedule_ts IS NOT NULL)) AS pending_bookings`,
-  ).first<{ users: number; exercises: number; purchases: number; new_leads: number; pending_bookings: number }>();
+  ).first<{ users: number; exercises: number; purchases: number; new_leads: number; level_requests: number; pending_bookings: number }>();
   // Kto ma lekcje do umówienia i kto ostatnio o termin prosił.
   // Lekcje bez terminu (saldo minus umówione), prośby czekające na termin i najbliższe umówione.
   const [toBook, requests, scheduled, levelRows, podcasts, onSale] = await Promise.all([
@@ -80,6 +81,11 @@ export default async function AdminHome() {
             ))}
           </ul>
         </section>
+      )}
+      {(stats?.level_requests ?? 0) > 0 && (
+        <p className="notice">
+          <Link href="/admin/zapytania">{t("admin.home.levelRequests", { n: stats?.level_requests ?? 0 })}</Link>
+        </p>
       )}
       {(stats?.new_leads ?? 0) > 0 && (
         <p className="notice">

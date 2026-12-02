@@ -13,6 +13,8 @@ import { windowWeeks } from "@/lib/validity";
 import CreditOption from "../../_components/CreditOption";
 import SlotWeek, { weekOf } from "../../_components/SlotWeek";
 import PackageUnavailable from "../../_components/PackageUnavailable";
+import LevelRequired from "../../_components/LevelRequired";
+import { hasLevel } from "@/lib/level";
 import { getPodcasts, getT, interpolate, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 
@@ -48,7 +50,9 @@ export default async function PurchasePage({
   const cfg = PRODUCTS[product];
   const podcastIds = list(sp.podcast);
   const starts = parseStarts(list(sp.slot));
-  const error = messageKey(sp.error, ["purchase."]);
+  const rawError = messageKey(sp.error, ["purchase."]);
+  // Brak poziomu ma własny komunikat z linkiem (LevelRequired), bez powtórzenia błędu nad nim.
+  const error = rawError === "purchase.errNoLevel" ? undefined : rawError;
 
   const [t, catalog, session, rules] = await Promise.all([getT(), getCatalog(), getSession(), getRules()]);
   const workdays = new Set(rules.map((r) => r.weekday));
@@ -91,6 +95,14 @@ export default async function PurchasePage({
     );
   }
   const userId = session.user.id;
+  if (!(await hasLevel(userId))) {
+    return (
+      <main>
+        {header}
+        <LevelRequired t={t} />
+      </main>
+    );
+  }
 
   // Krok 1: podcasty.
   const choice = await choosePodcasts(userId, product, podcastIds);

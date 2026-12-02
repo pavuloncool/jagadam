@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
+import { hasLevel } from "@/lib/level";
 import { CART_PRODUCT, getCart } from "@/lib/cart";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { creditForCheckout } from "@/lib/referrals";
@@ -17,6 +18,7 @@ const CHECKOUT_TTL_SEC = 30 * 60 + 60;
 export async function POST(request: Request) {
   const session = await getAuth().api.getSession({ headers: request.headers });
   if (!session) return back(request, "/logowanie?next=%2Fkoszyk");
+  if (!(await hasLevel(session.user.id))) return back(request, "/koszyk?error=purchase.errNoLevel");
   const form = await request.formData();
   if (form.get("consent") !== "on") return back(request, "/koszyk?error=purchase.errConsent");
   const userId = session.user.id;
