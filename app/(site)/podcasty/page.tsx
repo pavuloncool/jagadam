@@ -8,6 +8,7 @@ import PackageUnavailable from "../_components/PackageUnavailable";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import { getUserLevel, type Level } from "@/lib/level";
+import { withdrawLinks } from "@/lib/refunds";
 import ConfirmBox from "../../_components/ConfirmBox";
 
 /** Cel przycisku przy podcaście z innego poziomu niż poziom kursanta (`?poziom=<id>&cel=…`). */
@@ -34,7 +35,9 @@ export default async function CatalogPage({
   const avail: Record<string, PackageAvailability> = {};
   const inCart = new Set<string>();
   let myLevel: Level | null = null;
+  let withdraw = new Map<string, { href: string; label: string }[]>();
   if (session) {
+    withdraw = await withdrawLinks(session.user.id, t);
     myLevel = (await getUserLevel(session.user.id)).level;
     const [ents] = await Promise.all([
       env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?")
@@ -144,6 +147,14 @@ export default async function CatalogPage({
                 <Link className="button" href={`/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}`}>
                   {t("catalog.addLesson")}
                 </Link>
+                {(withdraw.get(p._id) ?? []).map((w) => (
+                  <span key={w.href}>
+                    {" "}
+                    <Link className="button" href={w.href}>
+                      {w.label}
+                    </Link>
+                  </span>
+                ))}
               </p>
             </article>
           ))}

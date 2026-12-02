@@ -14,6 +14,7 @@ export default async function PodcastCard({
   player = false,
   number,
   addLessonHref,
+  withdraw = [],
 }: {
   podcast: Podcast;
   t: T;
@@ -23,6 +24,8 @@ export default async function PodcastCard({
   number?: string;
   /** „Dokup lekcję” do tego podcastu (tylko posiadany, nie demo). */
   addLessonHref?: string;
+  /** „Odstąp od umowy” (14 dni, nieodbyte lekcje): jeden link na zakup, którego dotyczy ten podcast. */
+  withdraw?: { href: string; label: string }[];
 }) {
   const href = `/podcast/${encodeURIComponent(podcast._id)}`;
   return (
@@ -49,6 +52,12 @@ export default async function PodcastCard({
             <Link href={addLessonHref}>{t("account.addLesson")}</Link>
           </>
         )}
+        {withdraw.map((w) => (
+          <span key={w.href}>
+            {" · "}
+            <Link href={w.href}>{w.label}</Link>
+          </span>
+        ))}
       </p>
     </article>
   );

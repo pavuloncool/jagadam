@@ -1,6 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { sendTemplateEmail } from "@/lib/email";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 import { priceId } from "@/lib/products";
 import {
   findPurchase,
@@ -102,16 +103,20 @@ export async function quoteRefund(userId: string, purchaseId: number): Promise<R
   if (!p || p.user_id !== userId || p.status !== "paid" || p.dispute_status || !p.stripe_payment_intent) return null;
   const left = p.amount_pln - p.refunded_amount;
   if (left <= 0) return null;
-  const [podcast, withLesson, grants, hasGrant] = await Promise.all([
+  const [podcast, withLesson, grants, hasGrant, taken] = await Promise.all([
     getPrice(priceId("podcast")),
     getPrice(priceId("podcast_lesson")),
     allocateGrants(env.DB, userId),
     env.DB.prepare("SELECT 1 FROM lesson_grants WHERE purchase_id = ? LIMIT 1").bind(p.id).first(),
+    env.DB.prepare("SELECT COALESCE(SUM(lessons), 0) AS n FROM purchase_refunds WHERE purchase_id = ?").bind(p.id).first<{ n: number }>(),
   ]);
   const lessonValue = withLesson.amount - podcast.amount;
   const own = grants.filter((g) => g.purchase_id === p.id);
-  // Zakup sprzed transz (przed migracją 0012) nie ma własnej transzy: liczymy wszystkie lekcje jako nieodbyte.
-  const undone = hasGrant ? own.reduce((s, g) => s + g.qty - g.expired - g.used, 0) : p.lessons_granted;
+  // Zakup sprzed transz (przed migracją 0012) nie ma własnej transzy: liczymy jego lekcje jako nieodbyte,
+  // bez tych, które zabrał już wcześniejszy zwrot.
+  const undone = hasGrant
+    ? own.reduce((s, g) => s + g.qty - g.expired - g.used, 0)
+    : Math.max(0, p.lessons_granted - (taken?.n ?? 0));
   const catalog = await catalogValue(p, podcast.amount, withLesson.amount);
   const proportional = catalog ? Math.min(left, Math.round((p.amount_pln * undone * lessonValue) / catalog)) : null;
   const withdrawalUntil = p.created_at + WITHDRAWAL_DAYS * 86400;
@@ -138,8 +143,9 @@ export type RefundResult = "done" | "none" | "invalid" | "stripe";
 export async function refundPurchase(
   userId: string,
   purchaseId: number,
-  opts: { kind: "withdrawal" } | { kind: "fault"; amount: number; takeLessons: boolean },
+  opts: { kind: "withdrawal"; by?: "admin" | "student" } | { kind: "fault"; amount: number; takeLessons: boolean },
 ): Promise<RefundResult> {
+  const by = opts.kind === "withdrawal" ? (opts.by ?? "admin") : "admin";
   const q = await quoteRefund(userId, purchaseId);
   if (!q) return "none";
   let amount: number;
@@ -163,7 +169,7 @@ export async function refundPurchase(
         payment_intent: p.stripe_payment_intent,
         amount,
         reason: "requested_by_customer",
-        metadata: { purchase_id: String(purchaseId), kind: opts.kind, lessons: String(lessons) },
+        metadata: { purchase_id: String(purchaseId), kind: opts.kind, lessons: String(lessons), by },
       },
       // Ten sam stan zakupu + ta sama decyzja = ten sam klucz (podwójne kliknięcie nie zwróci dwa razy).
       `refund-${purchaseId}-${opts.kind}-${q.refunded}-${amount}`,
@@ -177,7 +183,11 @@ export async function refundPurchase(
     // Pieniądze wróciły; D1 dokończy webhook charge.refunded (metadane refundu).
     console.error("[refund] zapis w D1 nieudany, dokończy webhook", purchaseId, refundId, e),
   );
-  waitUntil(sendRefundEmail(p, opts.kind, amount, lessons, q).catch((e) => console.error("[refund] e-mail", e)));
+  const at = Math.floor(Date.now() / 1000);
+  waitUntil(sendRefundEmail(p, opts.kind, amount, lessons, q, at).catch((e) => console.error("[refund] e-mail", e)));
+  if (by === "student") {
+    waitUntil(sendAdminWithdrawalEmail(p, amount, lessons, at).catch((e) => console.error("[refund] e-mail admin", e)));
+  }
   if (lessons > 0) waitUntil(syncCalendars().catch((e) => console.error("[calendar-sync]", e)));
   return "done";
 }
@@ -299,7 +309,14 @@ export async function refundCharge(eventId: string, type: string, charge: Charge
 
 // --- E-mail do kursanta ------------------------------------------------------------------
 
-async function sendRefundEmail(p: Purchase, kind: "withdrawal" | "fault", amount: number, lessons: number, q: RefundQuote) {
+async function sendRefundEmail(
+  p: Purchase,
+  kind: "withdrawal" | "fault",
+  amount: number,
+  lessons: number,
+  q: RefundQuote,
+  at: number,
+) {
   const user = await getUser(p.user_id);
   if (!user) return;
   await sendTemplateEmail(`refund.${kind}`, user.email, {
@@ -311,5 +328,101 @@ async function sendRefundEmail(p: Purchase, kind: "withdrawal" | "fault", amount
     lessonValue: formatPLN(q.lessonValue),
     catalogValue: q.catalogValue ? formatPLN(q.catalogValue) : "",
     amount: formatPLN(amount),
+    withdrawnAt: formatDateTime(at),
   });
+}
+
+/** Kursant sam odstąpił od umowy: informacja do kontakt@ (nic do zrobienia, zwrot już wykonany). */
+async function sendAdminWithdrawalEmail(p: Purchase, amount: number, lessons: number, at: number) {
+  const user = await getUser(p.user_id);
+  if (!user) return;
+  await sendTemplateEmail(
+    "admin.withdrawal",
+    env.CONTACT_EMAIL,
+    {
+      name: user.name,
+      email: user.email,
+      product: await productName(p.product_type),
+      date: formatDate(p.created_at),
+      lessons,
+      amount: formatPLN(amount),
+      withdrawnAt: formatDateTime(at),
+      url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${encodeURIComponent(p.user_id)}`,
+    },
+    undefined,
+    user.email,
+  );
+}
+
+// --- Odstąpienie przez kursanta ------------------------------------------------------------
+
+export type Withdrawable = {
+  quote: RefundQuote;
+  productType: string;
+  createdAt: number;
+  /** Podcasty, przy których pokazujemy „Odstąp od umowy” (nadane tym zakupem albo podcast dokupionej lekcji). */
+  podcastIds: string[];
+};
+
+/** Zakupy kursanta, od których może dziś odstąpić (14 dni, nieodbyte lekcje, kwota > 0; bez ofert indywidualnych). */
+export async function listWithdrawable(userId: string): Promise<Withdrawable[]> {
+  const since = Math.floor(Date.now() / 1000) - WITHDRAWAL_DAYS * 86400;
+  const { results } = await env.DB.prepare(
+    `SELECT p.id, p.product_type, p.created_at, p.podcast_id,
+            (SELECT group_concat(e.podcast_id, char(9)) FROM entitlements e WHERE e.purchase_id = p.id) AS ents
+     FROM purchases p
+     WHERE p.user_id = ? AND p.status = 'paid' AND p.dispute_status IS NULL AND p.lessons_granted > 0
+       AND p.created_at > ? AND p.product_type != 'custom_offer'
+     ORDER BY p.created_at`,
+  )
+    .bind(userId, since)
+    .all<{ id: number; product_type: string; created_at: number; podcast_id: string | null; ents: string | null }>();
+  const out: Withdrawable[] = [];
+  for (const r of results) {
+    const quote = await quoteRefund(userId, r.id);
+    if (!quote?.canWithdraw) continue;
+    const ids = new Set(r.ents ? r.ents.split("\t") : []);
+    if (r.podcast_id) ids.add(r.podcast_id);
+    out.push({ quote, productType: r.product_type, createdAt: r.created_at, podcastIds: [...ids] });
+  }
+  return out;
+}
+
+/**
+ * Linki „Odstąp od umowy” per podcast (na kartach „Twoje podcasty”). Gdy przy jednym podcaście są dwa zakupy
+ * (np. „Podcast + lekcja” i dokupiona lekcja), etykieta mówi, którego zakupu dotyczy.
+ */
+export async function withdrawLinks(userId: string, t: (key: string, vars?: Record<string, string | number>) => string) {
+  const list = await listWithdrawable(userId);
+  const byPodcast = new Map<string, Withdrawable[]>();
+  // Klucz "" = zakup bez podcastu (stare pakiety z wyborem po zakupie): link w sekcji „Lekcje”.
+  for (const w of list) {
+    for (const id of w.podcastIds.length ? w.podcastIds : [""]) byPodcast.set(id, [...(byPodcast.get(id) ?? []), w]);
+  }
+  const names = new Map(await Promise.all([...new Set(list.map((w) => w.productType))].map(async (k) => [k, await productName(k)] as const)));
+  const out = new Map<string, { href: string; label: string }[]>();
+  for (const [id, ws] of byPodcast) {
+    out.set(
+      id,
+      ws.map((w) => ({
+        href: `/konto/odstapienie/${w.quote.purchaseId}`,
+        label:
+          ws.length > 1 || id === ""
+            ? t("account.withdraw.linkFor", { product: names.get(w.productType) ?? w.productType, date: formatDate(w.createdAt) })
+            : t("account.withdraw.link"),
+      })),
+    );
+  }
+  return out;
+}
+
+/** Otwarte rezerwacje zakupu (anulowane przy odstąpieniu): start w czasie Warszawy i podcast. */
+export async function openBookingsOf(purchaseId: number) {
+  const { results } = await env.DB.prepare(
+    `SELECT meeting1_at, podcast_id FROM lesson_requests
+     WHERE purchase_id = ? AND ${OPEN_LESSON_SQL} AND meeting1_at IS NOT NULL ORDER BY meeting1_at`,
+  )
+    .bind(purchaseId)
+    .all<{ meeting1_at: string; podcast_id: string | null }>();
+  return results;
 }

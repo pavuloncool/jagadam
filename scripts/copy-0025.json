@@ -1,0 +1,43 @@
+{
+  "_note": "Odstąpienie od umowy przez kursanta (14 dni, nieodbyte lekcje), bez admina. 2.12.2026. Do sprawdzenia przez prawnika: treść potwierdzenia.",
+  "copy": {
+    "copyCommon": {
+      "account.withdraw.link": "Odstąp od umowy",
+      "account.withdraw.linkFor": "Odstąp od umowy: {product} z {date}"
+    },
+    "copyAccount": {
+      "account.withdraw.done": "Odstąpienie od umowy przyjęte. Zwrot jest w drodze, potwierdzenie wysłaliśmy e-mailem.",
+      "account.withdraw.errNone": "Od tego zakupu nie można już odstąpić: minęło 14 dni albo wszystkie lekcje się odbyły.",
+      "account.withdraw.errStripe": "Nie udało się wykonać zwrotu. Spróbuj za chwilę albo napisz na kontakt@jagadam.online."
+    },
+    "copyWithdraw": {
+      "account.withdraw.title": "Odstąpienie od umowy",
+      "account.withdraw.purchase": "Zakup: {product} z {date}, zapłacono {paid}.",
+      "account.withdraw.deadline": "Od umowy możesz odstąpić do {date}.",
+      "account.withdraw.lessonsTitle": "Co odchodzi",
+      "account.withdraw.lessons": "Nieodbyte lekcje z tego zakupu: {n}.",
+      "account.withdraw.bookings": "Te terminy zostaną anulowane:",
+      "account.withdraw.keepsTitle": "Co zostaje",
+      "account.withdraw.keeps": "Podcasty dostałeś(-aś) przy zakupie, więc zostają na Twoim koncie. Prawo odstąpienia od nich wygasło z chwilą dostarczenia (na to zgodziłeś(-aś) się przy zakupie).",
+      "account.withdraw.amountTitle": "Zwrot",
+      "account.withdraw.calc": "Wyliczenie (proporcjonalnie do ceny z umowy): zapłacone {paid} × ({lessons} nieodbytych lekcji × {lessonValue} wartości lekcji) ÷ {catalogValue} wartości katalogowej zakupu = {amount}",
+      "account.withdraw.refundNote": "Pieniądze wrócą na metodę płatności użytą przy zakupie, zwykle w ciągu kilku dni roboczych. Potwierdzenie odstąpienia z datą i godziną wyślemy e-mailem.",
+      "account.withdraw.confirm": "Odstępuję od umowy w zakresie nieodbytych lekcji ({lessons}) i proszę o zwrot {amount}.",
+      "account.withdraw.submit": "Potwierdź odstąpienie od umowy",
+      "account.withdraw.back": "← Wróć do konta",
+      "account.withdraw.errConfirm": "Zaznacz potwierdzenie odstąpienia."
+    }
+  },
+  "email": {
+    "emailTemplate-refund-withdrawal": {
+      "key": "refund.withdrawal",
+      "subject": "Zwrot za nieodbyte lekcje: {amount}",
+      "body": "Cześć {name},\n\nprzyjąłem odstąpienie od umowy w zakresie nieodbytych lekcji z zakupu: {product} z {date}.\nData i godzina odstąpienia: {withdrawnAt}.\n\nWyliczenie (proporcjonalnie do ceny z umowy):\nzapłacone {paid} × ({lessons} nieodbytych lekcji × {lessonValue} wartości lekcji) ÷ {catalogValue} wartości katalogowej zakupu = {amount}\n\nPodcasty zostały dostarczone przy zakupie, więc zostają na Twoim koncie. Kwota {amount} wróci na Twoją metodę płatności w ciągu kilku dni roboczych.\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-admin-withdrawal": {
+      "key": "admin.withdrawal",
+      "subject": "Odstąpienie od umowy: {name} ({amount})",
+      "body": "{name} ({email}) sam(a) odstąpił(a) od umowy {withdrawnAt}.\n\nZakup: {product} z {date}\nZabrane nieodbyte lekcje: {lessons} (ich terminy anulowane)\nZwrot: {amount} (wykonany automatycznie w Stripe)\n\nNic nie musisz robić. Karta kursanta:\n{url}"
+    }
+  }
+}

@@ -153,7 +153,7 @@ Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę
 2. **Koszyk:** przy 3 podcastach **Do koszyka** → u góry „Koszyk: 3 podcastów…” → `/koszyk`: „3 × 49 zł = 147 zł”, „Rabat za ilość: 9,73% (−14,31 zł)”, „Do zapłaty: 132,69 zł (44,23 zł za podcast)”. Usuń jeden: 2 podcasty = 92,44 zł. Wzór: rabat(n) = 20% × (1 − e^(−(n−1)/3)); 4 szt. 171,22 zł, 8 szt. 321,20 zł.
 3. Zapłać kartą: kwota w Stripe równa tej z koszyka; po płatności wszystkie podcasty na koncie, koszyk pusty.
 
-### 3.5a. Poziom: „Zgłoś się do nas” i dostępność pakietu
+### 3.5a. Poziom: „Zgłoś się do nas” i dostępność pakietu ✅
 1. **Konto bez poziomu („Zgłoś się do nas”).** Nowy adres (np. `prospekt+poziom@…`) → **Załóż konto** → w polu poziomu ostatnia opcja „Zgłoś się do nas – wspólnie ustalimy poziom Twojej znajomości angielskiego.”; pod polem pojawia się „Po rejestracji w „Moje konto” wyślesz nam krótkie zgłoszenie…”. Potwierdź e-mail i zaloguj się.
    - **Moje konto** → wyróżniona sekcja „Twój poziom”: „Nie podano jeszcze poziomu. Bez niego nie kupisz podcastów ani lekcji.” i formularz „Ustalmy Twój poziom” (wiadomość, telefon, „Jak się z Tobą skontaktować?”: E-mailem / Telefonicznie, checkbox polityki prywatności, niezaznaczony checkbox zgody marketingowej). Listy poziomów nie ma: konto bez poziomu sam poziomu nie ustawia (ustala go lektor); lista z **Zapisz poziom** jest tylko na kontach z poziomem.
    - **Podcasty** → **Kup podcast**: zamiast płatności „Zakupy będą dostępne, gdy ustalimy Twój poziom.” i link **Ustaw poziom**. To samo w koszyku i na stronie oferty. Demo gra normalnie.
@@ -169,11 +169,45 @@ Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę
 ### 3.7. Podwójne zdarzenie webhooka ✅
 Stripe → Workbench → Webhooks → endpoint → **Event deliveries** → zdarzenie `checkout.session.completed` Julii → **Resend**: odpowiedź `"result": "duplicate"`; w panelu nic się nie zmienia.
 
-### 3.8. Zwroty (Admin → Użytkownicy → kursant → „Zakupy” → „Zwrot”)
-1. **Odstąpienie (14 dni):** przy pakiecie 4 za 490 zł bez odbytych lekcji panel pokazuje „490 zł × (4 nieodbytych lekcji × 80 zł) ÷ 516 zł wartości katalogowej = 303,88 zł”. „potwierdzam” → **Odstąpienie…** → zwrot częściowy w Stripe, nieodbyte lekcje (także umówione) zabrane, ich terminy anulowane, podcasty zostają. Kursant dostaje e-mail z tym samym wyliczeniem. Pakiet 8 za 940 zł: 582,95 zł. Po 14 dniach od zakupu przycisku nie ma.
-2. **Zwrot z mojej winy:** wpisz kwotę (podpowiedź = kwota proporcjonalna; najwyżej „do zwrotu zostało”), wybierz „zabierz nieodbyte lekcje” albo „zostaw jako rekompensatę”, „potwierdzam”. Kwota ponad limit: „Kwota zwrotu musi być…” (sprawdza serwer).
-3. **Pełny zwrot w Stripe Dashboard** (Refund całości): dostęp, lekcje i terminy z tego zakupu znikają; status „zwrócony”.
-4. **Spór:** płatność kartą `4000 0000 0000 0259` → e-mail „SPÓR…” do admin@, w karcie „SPÓR otwarty”, bez przycisków zwrotu; przegrany spór cofa zakup.
+### 3.8. Zwroty
+
+Są dwa rodzaje zwrotu. Którego użyć, zależy od tego, **kto chce zwrotu i dlaczego**:
+
+| | Odstąpienie od umowy (14 dni) | Zwrot z mojej winy |
+|---|---|---|
+| Kiedy | Kursant się rozmyślił (prawo konsumenta) | Ty zawiniłeś: odwołana lekcja, coś nie zadziałało |
+| Kto klika | **Kursant sam** w „Moje konto” (admin też może w panelu) | Tylko admin w panelu |
+| Termin | 14 dni od zakupu | Zawsze |
+| Kwota | Liczy system, nie da się jej zmienić | Wpisujesz sam: od 1 zł do „do zwrotu zostało” |
+| Lekcje | Nieodbyte zawsze zabrane, ich terminy anulowane | Zabierasz albo zostawiasz jako rekompensatę |
+| Podcasty | Zostają u kursanta | Zostają u kursanta |
+
+**Skąd kwota odstąpienia (przykład: pakiet 4 za 490 zł, żadna lekcja się nie odbyła):**
+1. Wartość jednej lekcji = „Podcast + lekcja” 129 zł − podcast 49 zł = **80 zł**.
+2. Wartość katalogowa pakietu = 4 × 129 zł = **516 zł** (tyle kosztowałoby to wszystko kupione osobno).
+3. Nieodbyte lekcje = 4 × 80 zł = 320 zł, czyli 62% wartości katalogowej.
+4. Zwrot = 62% z tego, co kursant zapłacił: 490 zł × 320 ÷ 516 = **303,88 zł**.
+5. Reszta (186,12 zł) to zapłata za podcasty. Kursant dostał je przy zakupie i zgodził się na natychmiastowe dostarczenie, więc prawo odstąpienia od nich wygasło. Zostają na jego koncie.
+
+Pakiet 8 za 940 zł: 940 × 640 ÷ 1032 = 582,95 zł. Lekcja, która przepadła (nieobecność, anulowanie < 24 h), liczy się jak odbyta. Odstąpić nie można od zakupów samych podcastów (podcast, koszyk) ani od ofert indywidualnych (tam tylko „Zwrot z mojej winy”).
+
+#### Kursant sam odstępuje od umowy (Magda)
+1. „Moje konto” → „Twoje podcasty”: przy podcaście z zakupu z lekcjami (w 14 dni) w tym samym wierszu co **Słuchaj i ćwicz → · Dokup lekcję do tego podcastu** jest link **Odstąp od umowy**. Pakiet ma ten link przy każdym swoim podcaście. To samo w katalogu `/podcasty` → „Twoje podcasty”. Stary zakup bez przypisanych podcastów ma link w sekcji „Lekcje”.
+2. Strona „Odstąpienie od umowy”: zakup i data, do kiedy można odstąpić, co odchodzi (nieodbyte lekcje i terminy do anulowania), co zostaje (podcasty), kwota z wyliczeniem.
+3. Zaznacz potwierdzenie → **Potwierdź odstąpienie od umowy** → „Moje konto” z komunikatem „Odstąpienie od umowy przyjęte…”.
+4. Sprawdź:
+   - Stripe → płatność: zwrot częściowy z metadanymi `kind: withdrawal`, `by: student`;
+   - saldo lekcji mniejsze, terminy z tego zakupu anulowane, podcasty dalej do słuchania;
+   - Magda dostaje e-mail „Zwrot za nieodbyte lekcje” z datą i godziną odstąpienia; `kontakt@` dostaje „Odstąpienie od umowy: Magda” (informacja, nic do zrobienia);
+   - link **Odstąp od umowy** zniknął, a ponowne wejście na adres strony daje „Od tego zakupu nie można już odstąpić…”;
+   - w panelu admina w karcie Magdy zakup ma mniejszą kwotę „do zwrotu zostało”.
+
+#### Zwroty w panelu admina (Admin → Użytkownicy → kursant → „Zakupy” → „Zwrot”)
+Po rozwinięciu „Zwrot (do zwrotu zostało X zł)” są **dwa osobne formularze**, każdy z własnym polem „potwierdzam”. Zaznaczasz to, które stoi przy przycisku, którego używasz. X = zapłacone minus już zwrócone; więcej nie da się oddać.
+1. **Odstąpienie (14 dni, do …): zwróć … i zabierz nieodbyte lekcje.** Działa jak przycisk kursanta. Przydaje się, gdy kursant poprosi o odstąpienie mailem. Po 14 dniach od zakupu przycisku nie ma.
+2. **Zwrot z mojej winy:** wpisz kwotę (formularz podpowiada kwotę z wyliczenia), wybierz „zabierz nieodbyte lekcje” albo „zostaw nieodbyte lekcje jako rekompensatę”, zaznacz „potwierdzam” pod spodem → **Zwróć z mojej winy**. Kwotę ponad limit odrzuci serwer („Kwota zwrotu musi być…”). Kursant dostaje e-mail „Zwrot pieniędzy”.
+3. **Pełny zwrot w Stripe Dashboard** (Refund całości, poza panelem): webhook cofa cały zakup, czyli podcasty, lekcje i terminy; status „zwrócony”.
+4. **Spór:** płatność kartą `4000 0000 0000 0259` → e-mail „SPÓR…” do admin@, w karcie „SPÓR otwarty”, bez przycisków zwrotu (także bez „Odstąp od umowy” u kursanta); przegrany spór cofa zakup.
 5. „Historia salda”: każda zmiana ma wpis (zakup, zwrot, przepadła, odbyta).
 
 ✔ Testy: podwójne zdarzenie nie dubluje; zwroty cofają dostęp lub saldo; strona sukcesu niczego nie nadaje; zakup pakietu 4 = 4 podcasty + 4 lekcje w 4 tygodniach, pakiet 8 = 8 + 8 w 8 tygodniach; brak akceptacji w 24 h = pełny zwrot i wolne terminy; porzucona płatność zwalnia terminy; z dwóch równoległych rezerwacji przechodzi jedna.

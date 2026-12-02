@@ -11,6 +11,7 @@ import { CANCEL_NOTICE_SEC } from "@/lib/calendar";
 import { formatDateTime } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { podcastLabels } from "@/lib/ownedPodcasts";
+import { withdrawLinks } from "@/lib/refunds";
 import { getCurrentLegal, getPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
@@ -54,6 +55,7 @@ export default async function AccountPage({
   const { total, left } = lessons;
   const lessonPodcasts = await podcastLabels(lessons.booked.map((r) => r.podcast_id));
   const custom = new Set(offers.flatMap((o) => o.ready));
+  const withdraw = await withdrawLinks(session.user.id, t);
   const notice = (key: string | undefined, cls: "notice" | "error") =>
     key && (
       <p className={cls} role={cls === "error" ? "alert" : undefined}>
@@ -262,6 +264,11 @@ export default async function AccountPage({
               </p>
             </>
           )}
+          {(withdraw.get("") ?? []).map((w) => (
+            <p key={w.href}>
+              <Link href={w.href}>{w.label}</Link>
+            </p>
+          ))}
           <p className="muted">{t("account.lessonsHint")}</p>
         </section>
       )}
@@ -274,6 +281,7 @@ export default async function AccountPage({
         return (
           <PodcastCard key={p._id} podcast={p} t={t} number={numbers.get(r.podcast_id)}
             addLessonHref={r.source !== "demo" && !p.isDemo ? `/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}` : undefined}
+            withdraw={withdraw.get(r.podcast_id)}
             badge={
               r.source === "demo" ? t("account.demoBadge") : custom.has(r.podcast_id) ? t("account.customBadge") : undefined
             } />
