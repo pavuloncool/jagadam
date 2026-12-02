@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Slot } from "@/lib/calendar";
 import type { T } from "@/lib/sanity";
 import { addDays, toWarsaw } from "@/lib/tz";
+import SlotConflicts from "./SlotConflicts";
 
 /**
  * Wybór terminu w widoku tygodnia (pn–nd) z przełączaniem tygodni strzałkami. Bez JS i bez bibliotek:
@@ -21,6 +22,13 @@ type Props = {
   weekHref?: (week: number) => string;
   /** Ile terminów trzeba wybrać (licznik przy kilku lekcjach). */
   need?: number;
+  /**
+   * Wybór kilku terminów: odstęp lekcja + przerwa (s). Kolidujące godziny są ukrywane od razu w przeglądarce
+   * (SlotConflicts); `slots` przychodzą już przefiltrowane na serwerze względem `selected`.
+   */
+  spanSec?: number;
+  /** Wybrane terminy (także z innych tygodni) z dniem i limitem – do ukrytych pól. */
+  selectedSlots?: Slot[];
 };
 
 const dayNo = (date: string) => Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
@@ -33,7 +41,7 @@ export function weekOf(start: number, now = Math.floor(Date.now() / 1000)) {
   return Math.floor((dayNo(toWarsaw(start).date) - dayNo(monday)) / 7);
 }
 
-export default function SlotWeek({ slots, workdays, week, selected, type, t, weekHref, need }: Props) {
+export default function SlotWeek({ slots, workdays, week, selected, type, t, weekHref, need, spanSec, selectedSlots }: Props) {
   const now = Math.floor(Date.now() / 1000);
   const today = toWarsaw(now);
   const monday = addDays(today.date, 1 - today.weekday);
@@ -70,7 +78,15 @@ export default function SlotWeek({ slots, workdays, week, selected, type, t, wee
         <strong>{label}</strong>
         {nav(w + 1, `${t("slots.next")} ›`, w >= lastWeek)}
       </div>
-      {need !== undefined && <p className="muted">{t("slots.selected", { n: selected.length, need })}</p>}
+      {need !== undefined && (
+        <p className="muted">
+          {/* Liczba w osobnym elemencie, żeby SlotConflicts mogła ją podmienić po zaznaczeniu. */}
+          {t("slots.selected", { n: "\u0000", need })
+            .split("\u0000")
+            .flatMap((part, i) => (i === 0 ? [part] : [<span key={i} data-count>{selected.length}</span>, part]))}
+        </p>
+      )}
+      {spanSec !== undefined && type === "checkbox" && <SlotConflicts spanSec={spanSec} />}
       <div className="week-grid">
         {days.map((day) => {
           const weekday = new Date(`${day}T12:00:00Z`).getUTCDay() || 7;
@@ -82,15 +98,29 @@ export default function SlotWeek({ slots, workdays, week, selected, type, t, wee
                 <br />
                 {day.slice(8, 10)}.{day.slice(5, 7)}
               </div>
-              {list.length === 0 ? (
-                <p className="day-off">{t(workdays.has(weekday) ? "slots.none" : "slots.closed")}</p>
+              {list.length === 0 && !workdays.has(weekday) ? (
+                <p className="day-off">{t("slots.closed")}</p>
               ) : (
-                list.map((s) => (
+                <>
+                  <p className="day-off" data-none hidden={list.length > 0}>
+                    {t("slots.none")}
+                  </p>
+                  {list.map((s) => (
                   <label key={s.start} className="slot">
-                    <input type={type} name="slot" value={s.start} defaultChecked={chosen.has(s.start)} required={type === "radio"} />
+                    <input
+                      type={type}
+                      name="slot"
+                      value={s.start}
+                      defaultChecked={chosen.has(s.start)}
+                      required={type === "radio"}
+                      data-start={s.start}
+                      data-date={s.date}
+                      data-day-left={s.dayLeft}
+                    />
                     <span>{s.time}</span>
                   </label>
-                ))
+                  ))}
+                </>
               )}
             </div>
           );
@@ -100,7 +130,10 @@ export default function SlotWeek({ slots, workdays, week, selected, type, t, wee
       {type === "checkbox" &&
         selected
           .filter((s) => !days.includes(toWarsaw(s).date))
-          .map((s) => <input key={s} type="hidden" name="slot" value={s} />)}
+          .map((s) => {
+            const full = selectedSlots?.find((x) => x.start === s);
+            return <input key={s} type="hidden" name="slot" value={s} data-start={s} data-date={full?.date} data-day-left={full?.dayLeft} />;
+          })}
     </div>
   );
 }

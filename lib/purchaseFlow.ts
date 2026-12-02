@@ -4,6 +4,7 @@ import { getUserLevel } from "@/lib/level";
 import { PRODUCTS, type ProductKey } from "@/lib/products";
 import { getOnSaleIds, getSellablePodcast, isSellable, packageAvailability, type PackageAvailability } from "@/lib/sale";
 import { getAllPodcasts, type Podcast } from "@/lib/sanity";
+import { selectionOk } from "@/lib/slotConflicts";
 import { windowWeeks } from "@/lib/validity";
 
 /**
@@ -74,17 +75,16 @@ export async function chooseSlots(product: ProductKey, starts: number[]): Promis
   const byStart = new Map(free.map((s) => [s.start, s]));
   if (unique.some((s) => !byStart.has(s))) return { ok: false, reason: "taken", free };
   // Wybrane terminy nie mogą się nakładać między sobą (z przerwą) ani przekraczać limitu dziennego;
-  // to samo sprawdza SQL przy trzymaniu, tu tylko dla czytelnego komunikatu.
-  const s = await getSettings();
-  const span = (s.lesson_min + s.buffer_min) * 60;
+  // strona zakupu w ogóle ich nie pokazuje, to samo sprawdza SQL przy trzymaniu. Tu: czytelny komunikat.
   const sorted = unique.sort((a, b) => a - b).map((x) => byStart.get(x)!);
-  const perDay = new Map<string, number>();
-  for (const [i, slot] of sorted.entries()) {
-    perDay.set(slot.date, (perDay.get(slot.date) ?? 0) + 1);
-    if (i > 0 && slot.start - sorted[i - 1].start < span) return { ok: false, reason: "overlap", free };
-  }
-  if ([...perDay.values()].some((n) => n > s.max_per_day)) return { ok: false, reason: "overlap", free };
+  if (!selectionOk(sorted, await slotSpanSec())) return { ok: false, reason: "overlap", free };
   return { ok: true, slots: sorted, free };
+}
+
+/** Najmniejszy odstęp między początkami dwóch lekcji: lekcja + przerwa (s). */
+export async function slotSpanSec() {
+  const s = await getSettings();
+  return (s.lesson_min + s.buffer_min) * 60;
 }
 
 export const parseStarts = (values: (string | FormDataEntryValue)[]) =>

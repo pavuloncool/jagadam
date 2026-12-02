@@ -182,7 +182,8 @@ async function bookedSlots(from: number, to: number, excludeIds: number[] = []):
   return out;
 }
 
-export type Slot = { start: number; local: string; date: string; time: string };
+/** `dayLeft`: ile lekcji można jeszcze zarezerwować w tym dniu (limit dzienny − istniejące rezerwacje). */
+export type Slot = { start: number; local: string; date: string; time: string; dayLeft: number };
 
 /**
  * Wolne terminy od teraz + wyprzedzenie do `until` (UTC, s). `excludeIds`: rezerwacje pomijane
@@ -213,7 +214,8 @@ export async function freeSlots(until: number, opts: { excludeIds?: number[]; no
   const firstDay = toWarsaw(from).date;
   const lastDay = toWarsaw(until).date;
   for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
-    if ((perDay.get(day) ?? 0) >= s.max_per_day) continue;
+    const dayLeft = s.max_per_day - (perDay.get(day) ?? 0);
+    if (dayLeft <= 0) continue;
     const weekday = new Date(`${day}T12:00:00Z`).getUTCDay() || 7;
     for (const r of rules.filter((x) => x.weekday === weekday)) {
       for (let m = r.start_min; m + s.lesson_min <= r.end_min; m += s.step_min) {
@@ -222,7 +224,7 @@ export async function freeSlots(until: number, opts: { excludeIds?: number[]; no
         if (start < from || start + L > until + L) continue;
         if (start > until) continue;
         if (busy.some((b) => b.start < start + L && b.end > start)) continue;
-        slots.push({ start, local, date: day, time: minToHm(m) });
+        slots.push({ start, local, date: day, time: minToHm(m), dayLeft });
       }
     }
   }

@@ -7,7 +7,8 @@ import { formatMeeting } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
 import { PRODUCTS, isProductKey, type ProductKey } from "@/lib/products";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
-import { chooseSlots, choosePodcasts, parseStarts, podcastsNeeded, windowEnd } from "@/lib/purchaseFlow";
+import { chooseSlots, choosePodcasts, parseStarts, podcastsNeeded, slotSpanSec, windowEnd } from "@/lib/purchaseFlow";
+import { compatibleSlots } from "@/lib/slotConflicts";
 import { windowWeeks } from "@/lib/validity";
 import CreditOption from "../../_components/CreditOption";
 import SlotWeek, { weekOf } from "../../_components/SlotWeek";
@@ -148,7 +149,11 @@ export default async function PurchasePage({
     // Przełączanie tygodni (przycisk `tydzien`) zostawia kursanta w kroku 2, nawet gdy wybrał już komplet.
     const browsing = sp.tydzien !== undefined;
     if (!sc.ok || browsing) {
-      const free = sc.free;
+      // Kilka lekcji: pokazujemy tylko godziny niekolidujące z już wybranymi (te same reguły w przeglądarce).
+      const multi = cfg.lessons > 1;
+      const span = multi ? await slotSpanSec() : undefined;
+      const picked = sc.free.filter((f) => starts.includes(f.start));
+      const free = span !== undefined ? compatibleSlots(sc.free, picked, span) : sc.free;
       const week = browsing ? Number(sp.tydzien) || 0 : starts.length ? weekOf(Math.min(...starts)) : 0;
       return (
         <main>
@@ -165,7 +170,7 @@ export default async function PurchasePage({
             <p className="error" role="alert">
               {t("purchase.errCalendar")}
             </p>
-          ) : free.length < cfg.lessons ? (
+          ) : sc.free.length < cfg.lessons ? (
             <p className="notice">{t("purchase.errNoSlots", { n: cfg.lessons })}</p>
           ) : (
             <form method="get" action={`/zakup/${product}`} className="form">
@@ -185,7 +190,9 @@ export default async function PurchasePage({
                 slots={free}
                 workdays={workdays}
                 week={week}
-                selected={starts.filter((x) => free.some((f) => f.start === x))}
+                selected={picked.map((f) => f.start)}
+                selectedSlots={picked}
+                spanSec={span}
                 type={cfg.lessons === 1 ? "radio" : "checkbox"}
                 need={cfg.lessons > 1 ? cfg.lessons : undefined}
                 t={t}

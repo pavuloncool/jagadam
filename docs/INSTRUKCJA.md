@@ -114,7 +114,7 @@ afconvert -f m4af -d aac ~/Desktop/jagadam-test.aiff ~/Desktop/jagadam-test.m4a
 
 ## 3. Kalendarz i zakupy (Admin, Julia)
 
-### 3.0. Kalendarz: przygotowanie (Admin)
+### 3.0. Kalendarz: przygotowanie (Admin) ✅
 1. Prywatny adres iCal kalendarza Google: Google Calendar → ustawienia kalendarza → „Integracja kalendarza” → **Tajny adres w formacie iCal** → skopiuj do schowka i poproś Claude o zapisanie sekretu `GOOGLE_CALENDAR_ICS_URL` (skrypt ze schowka; adres nie trafia do repo ani do logów). Kolejne kalendarze (także z innego konta Google, np. osobisty „pawel”) to sekrety `GOOGLE_CALENDAR_ICS_URL_2` i `GOOGLE_CALENDAR_ICS_URL_3`: adres bierzesz z ustawień tego kalendarza na jego koncie. Termin blokuje wydarzenie „Zajęty” z dowolnego z nich; błąd pobrania któregokolwiek blokuje rezerwacje. Wydarzenia całodniowe Google domyślnie oznacza jako „Wolny”, więc nie blokują dnia.
 2. Admin → **Kalendarz**: na górze „Kalendarz Google: zajętość pobrana.” (bez sekretu: „nie jest podłączony”, a na produkcji rezerwacje są zablokowane).
 3. **Godziny pracy:** dodaj przedziały na dni tygodnia (np. pon–pt 9:00–20:00). Bez nich kursanci nie zobaczą terminów.
@@ -122,15 +122,15 @@ afconvert -f m4af -d aac ~/Desktop/jagadam-test.aiff ~/Desktop/jagadam-test.m4a
 5. **Wyjątek:** dodaj np. jutrzejszy dzień 0:00–24:00 („urlop”). W tym dniu nie ma terminów. Usuń wyjątek.
 6. **Wydarzenie w Google blokuje termin:** w Kalendarzu Google dodaj wydarzenie za 3 dni, 12:00–13:00. Po maks. 5 minutach na stronie zakupu (3.2) w tym dniu nie ma terminów od 11:00 do 13:30 (lekcja 50' + przerwa 40' przed i po wydarzeniu).
 
-### 3.1. Podcast 49 zł (karta)
+### 3.1. Podcast 49 zł (karta) ✅
 Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę (dla podcastu: na dostarczenie treści cyfrowej przed upływem 14 dni i utratę prawa odstąpienia; dla produktów z lekcjami dodatkowo żądanie rozpoczęcia lekcji przed upływem terminu i zasady odstąpienia od lekcji). Bez zgody: „Zaznacz zgodę…”.
 1. Julia → **Podcasty** → przy „TEST 2” **Kup podcast – 49 zł** → zgoda → karta `4242…`.
 2. Strona sukcesu: „Płatność przyjęta…”. Podcast jest w „Moje konto”.
 3. E-mail z potwierdzeniem na julia@ zawiera treść zgody i jej datę; na kontakt@ „Nowy zakup”.
-4. **Odśwież stronę sukcesu** kilka razy: w panelu nadal **jeden** zakup.
+4. **Odśwież stronę sukcesu** kilka razy: w panelu nadal **jeden** zakup. 
 
-### 3.2. Podcast + lekcja 129 zł z rezerwacją (BLIK)
-1. Przy „TEST 3” **Podcast z lekcją – 129 zł**. Krok 2: lista wolnych terminów (czas polski) w oknie 4 tygodni, najwcześniej 48 h od teraz. Zaznacz 1 termin → **Dalej**.
+### 3.2. Podcast + lekcja 129 zł z rezerwacją (BLIK) ✅
+1. Przy „TEST 3” **Podcast z lekcją – 129 zł**. Krok 2: lista wolnych terminów (czas polski) w oknie 4 tygodni, najwcześniej 48 h od teraz. Zaznacz 1 termin → **Dalej**. 💡 Rozważyć w kwestii UI: kalendarz po kliknięciu na godzinę w danym dniu powinien zwijać listę wszystkich dostępnych godzin, pozostawiając na ekranie tylko tę wybraną i przycisk Dalej i Zmień – to ułatwi nawigację.💡
 2. Podsumowanie: podcast, termin, „Lektor potwierdzi terminy w ciągu 24 godzin…”, zgoda → BLIK `123456`.
 3. **Trzymanie 30 min:** zanim zapłacisz, w drugim oknie (np. jako Magda) otwórz zakup i sprawdź: wybrany termin i sąsiednie (z przerwą 40 min) są niedostępne. Po lekcji o 15:30 najbliższy wolny termin to 17:00.
 4. Po płatności: Admin dostaje e-mail „Rezerwacja do akceptacji”; Julia w „Moje konto” → „Twoje terminy”: termin „czeka na potwierdzenie lektora (do …)”.
@@ -138,7 +138,7 @@ Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę
 
 ### 3.3. Pakiet 4 lekcji 490 zł (Przelewy24) i pakiet 8 lekcji 940 zł (Klarna)
 1. Julia musi mieć ustawiony poziom (3.5a). **Kup pakiet – 490 zł** → krok 1: zaznacz 4 podcasty (najpierw z jej poziomu) → krok 2: zaznacz 4 terminy w ciągu 4 tygodni → podsumowanie → Przelewy24.
-2. Dwa terminy za blisko siebie (np. 10:00 i 10:30 tego samego dnia): komunikat „Wybrane terminy są za blisko siebie…”.
+2. **Tylko godziny niekolidujące:** po zaznaczeniu terminu (np. 10:00) godziny za blisko niego (9:00, 9:30, 10:30, 11:00) znikają; najbliższa widoczna to 11:30. Odznaczenie przywraca je. Po zaznaczeniu tylu lekcji w jednym dniu, ile wynosi limit dzienny, pozostałe godziny tego dnia znikają. To samo po przejściu do innego tygodnia i z powrotem. (Komunikat „Wybrane terminy są za blisko siebie…” pojawia się już tylko przy ręcznie sklejonym adresie.)
 3. Po płatności: 4 podcasty w „Moje konto”, saldo +4, 4 terminy czekają na akceptację. Admin akceptuje cały zakup jednym przyciskiem.
 4. Pakiet 8 (940 zł): to samo z 8 podcastami i 8 terminami w oknie **8 tygodni**.
 
