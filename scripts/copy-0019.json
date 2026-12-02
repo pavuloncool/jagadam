@@ -1,0 +1,11 @@
+{
+  "_note": "Kilka kalendarzy Google (GOOGLE_CALENDAR_ICS_URL, _2, _3), 2.12.2026.",
+  "copy": {
+    "copyAdminCalendar": {
+      "admin.calendar.ics.ok": "Kalendarze Google: zajętość pobrana.",
+      "admin.calendar.ics.error": "Nie udało się pobrać co najmniej jednego kalendarza Google. Rezerwacje są zablokowane, dopóki pobranie się nie uda.",
+      "admin.calendar.icsSourceOk": "Kalendarz {n}: działa, wydarzeń w pliku: {events}, pobrany {date}",
+      "admin.calendar.icsSourceError": "Kalendarz {n}: błąd pobrania"
+    }
+  }
+}

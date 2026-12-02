@@ -77,6 +77,17 @@ export default async function AdminCalendar({
         {t(`admin.calendar.ics.${status.status}`)}
         {status.reason && <small className="muted"> ({status.reason})</small>}
       </p>
+      {status.sources.length > 1 && (
+        <ul>
+          {status.sources.map((s) => (
+            <li key={s.n} className={s.status === "ok" ? "muted" : "error"}>
+              {s.status === "ok"
+                ? t("admin.calendar.icsSourceOk", { n: s.n, events: s.events ?? 0, date: formatDateTime(s.fetchedAt ?? now) })
+                : t("admin.calendar.icsSourceError", { n: s.n })}
+            </li>
+          ))}
+        </ul>
+      )}
       {status.status === "ok" && (
         <details>
           <summary>

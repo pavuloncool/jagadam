@@ -823,6 +823,8 @@ export const COPY_DOCS: CopyDoc[] = [
         f("admin.calendar.ics.ok", "Kalendarz Google: działa"),
         l("admin.calendar.ics.missing", "Kalendarz Google: brak sekretu GOOGLE_CALENDAR_ICS_URL"),
         l("admin.calendar.ics.error", "Kalendarz Google: błąd pobrania (rezerwacje zablokowane)"),
+        f("admin.calendar.icsSourceOk", "Jeden z kilku kalendarzy: działa · {n} {events} {date}"),
+        f("admin.calendar.icsSourceError", "Jeden z kilku kalendarzy: błąd · {n}"),
         f("admin.calendar.googleSummary", "Zajętość z Google: rozwiń · {date} {events} {n}"),
         f("admin.calendar.googleRefresh", "Link: pobierz kalendarz teraz"),
         l("admin.calendar.googleHint", "Podpowiedź: opóźnienie Google przy pliku iCal"),

@@ -39,66 +39,89 @@ export async function getExceptions(fromTs = Math.floor(Date.now() / 1000) - 864
   return results;
 }
 
-// --- Google Calendar (prywatny adres iCal, tylko odczyt) -----------------------------------
+// --- Google Calendar (prywatne adresy iCal, tylko odczyt) ----------------------------------
 
 export class CalendarUnavailable extends Error {}
 
 const ICS_TTL_MS = 5 * 60_000;
-let icsCache: { at: number; text: string } | undefined;
+const icsCache = new Map<string, { at: number; text: string }>();
 
-/** Treść iCal z pamięci (5 min) albo z sieci. Adres jest sekretem: nie trafia do logów. */
-async function loadIcs({ fresh = false } = {}): Promise<string | null> {
-  const url = env.GOOGLE_CALENDAR_ICS_URL;
-  if (!url) {
-    // Lokalnie bez sekretu: kalendarz bez wydarzeń (z ostrzeżeniem). Na produkcji brak sekretu = blokada.
-    if (env.BETTER_AUTH_URL?.startsWith("http://localhost")) {
-      console.warn("[calendar] brak GOOGLE_CALENDAR_ICS_URL – lokalnie bez zajętości z Google");
-      return null;
-    }
-    throw new CalendarUnavailable("Brak GOOGLE_CALENDAR_ICS_URL");
+/**
+ * Adresy iCal z sekretów GOOGLE_CALENDAR_ICS_URL, _2, _3 (np. jagadam.online, pavulon.cool i kalendarz
+ * z innego konta Google). Zajętość = suma wydarzeń ze wszystkich. Adresy są sekretami: nie trafiają do logów.
+ */
+function icsUrls(): string[] {
+  const e = env as unknown as Record<string, string | undefined>;
+  return ["GOOGLE_CALENDAR_ICS_URL", "GOOGLE_CALENDAR_ICS_URL_2", "GOOGLE_CALENDAR_ICS_URL_3"]
+    .map((k) => e[k]?.trim())
+    .filter((u): u is string => !!u);
+}
+
+/** Bez sekretu lokalnie: kalendarz bez wydarzeń (z ostrzeżeniem). Na produkcji brak sekretu = blokada. */
+function noUrls(): never | null {
+  if (env.BETTER_AUTH_URL?.startsWith("http://localhost")) {
+    console.warn("[calendar] brak GOOGLE_CALENDAR_ICS_URL – lokalnie bez zajętości z Google");
+    return null;
   }
-  if (!fresh && icsCache && Date.now() - icsCache.at < ICS_TTL_MS) return icsCache.text;
+  throw new CalendarUnavailable("Brak GOOGLE_CALENDAR_ICS_URL");
+}
+
+/** Treść jednego pliku iCal z pamięci (5 min) albo z sieci. `n` = numer kalendarza w komunikatach błędów. */
+async function loadIcs(url: string, n: number, { fresh = false } = {}): Promise<{ at: number; text: string }> {
+  const cached = icsCache.get(url);
+  if (!fresh && cached && Date.now() - cached.at < ICS_TTL_MS) return cached;
   let res: Response;
   // Do diagnozy bez ujawniania sekretu: host i końcówka ścieżki (bez części tajnej).
   let shape = "zły adres";
   try {
-    const u = new URL(url.trim());
+    const u = new URL(url);
     shape = `${u.protocol}//${u.host}/…${u.pathname.slice(-11)}`;
   } catch {
-    throw new CalendarUnavailable(`iCal: to nie jest adres URL (${url.length} znaków)`);
+    throw new CalendarUnavailable(`iCal ${n}: to nie jest adres URL (${url.length} znaków)`);
   }
   // cache: "no-store" omija pamięć danych vinext (podmieniony fetch), tak jak przy zapytaniach do Sanity.
   try {
-    res = await fetch(url.trim(), { cache: "no-store" });
+    res = await fetch(url, { cache: "no-store" });
   } catch (e) {
     // Komunikat błędu bez sekretu: adres (także zakodowany) zamieniamy na skrót.
-    const msg = String((e as Error)?.message ?? "").replaceAll(url.trim(), shape).replaceAll(encodeURI(url.trim()), shape).slice(0, 200);
-    throw new CalendarUnavailable(`iCal: błąd sieci (${(e as Error)?.name ?? "?"}: ${msg}) · ${shape}`);
+    const msg = String((e as Error)?.message ?? "").replaceAll(url, shape).replaceAll(encodeURI(url), shape).slice(0, 200);
+    throw new CalendarUnavailable(`iCal ${n}: błąd sieci (${(e as Error)?.name ?? "?"}: ${msg}) · ${shape}`);
   }
-  if (!res.ok) throw new CalendarUnavailable(`iCal: HTTP ${res.status} · ${shape}`);
+  if (!res.ok) throw new CalendarUnavailable(`iCal ${n}: HTTP ${res.status} · ${shape}`);
   const text = await res.text();
   if (!text.includes("BEGIN:VCALENDAR")) {
-    throw new CalendarUnavailable(`iCal: odpowiedź nie jest kalendarzem (${res.headers.get("content-type") ?? "?"}, ${text.length} B) · ${shape}`);
+    throw new CalendarUnavailable(`iCal ${n}: odpowiedź nie jest kalendarzem (${res.headers.get("content-type") ?? "?"}, ${text.length} B) · ${shape}`);
   }
-  icsCache = { at: Date.now(), text };
-  return text;
+  const entry = { at: Date.now(), text };
+  icsCache.set(url, entry);
+  return entry;
 }
 
-/** Zajętość z Google w przedziale [from, to). Rzuca CalendarUnavailable przy błędzie. */
-export async function googleBusy(from: number, to: number): Promise<Busy[]> {
-  const ics = await loadIcs();
-  if (!ics) return [];
+function parseOrThrow(ics: string, n: number, from: number, to: number): Busy[] {
   try {
     return parseBusy(ics, from, to);
   } catch (e) {
-    console.error("[calendar] iCal: błąd parsowania", e);
-    throw new CalendarUnavailable("iCal: błąd parsowania");
+    console.error(`[calendar] iCal ${n}: błąd parsowania`, e);
+    throw new CalendarUnavailable(`iCal ${n}: błąd parsowania`);
   }
 }
 
+const sortBusy = (b: Busy[]) => b.sort((x, y) => x.start - y.start || x.end - y.end);
+
+/** Zajętość ze wszystkich kalendarzy Google w przedziale [from, to). Błąd któregokolwiek = CalendarUnavailable. */
+export async function googleBusy(from: number, to: number): Promise<Busy[]> {
+  const urls = icsUrls();
+  if (urls.length === 0) return noUrls() ?? [];
+  const files = await Promise.all(urls.map((u, i) => loadIcs(u, i + 1)));
+  return sortBusy(files.flatMap((f, i) => parseOrThrow(f.text, i + 1, from, to)));
+}
+
+export type CalendarSource = { n: number; status: "ok" | "error"; reason?: string; fetchedAt?: number; events?: number };
+
 /**
- * Stan kalendarza Google dla panelu: ok / brak sekretu / błąd (z przyczyną techniczną, bez adresu),
- * a przy ok: kiedy pobrano plik, ile ma wydarzeń i zajętość na najbliższe 14 dni (same godziny, bez tytułów).
+ * Stan kalendarzy Google dla panelu: ok / brak sekretu / błąd (gdy którykolwiek kalendarz ma błąd; przyczyna
+ * techniczna bez adresu), stan każdego kalendarza osobno, a przy ok: najstarsze pobranie, liczba wydarzeń
+ * i łączna zajętość na najbliższe 14 dni (same godziny, bez tytułów).
  * `fresh` pomija 5-minutową pamięć (przycisk „Pobierz teraz”).
  */
 export async function calendarStatus({ fresh = false } = {}): Promise<{
@@ -107,22 +130,35 @@ export async function calendarStatus({ fresh = false } = {}): Promise<{
   fetchedAt?: number;
   events?: number;
   busy?: Busy[];
+  sources: CalendarSource[];
 }> {
-  if (!env.GOOGLE_CALENDAR_ICS_URL) return { status: "missing" };
-  try {
-    const ics = await loadIcs({ fresh });
-    const now = Math.floor(Date.now() / 1000);
-    return {
-      status: "ok",
-      fetchedAt: Math.floor((icsCache?.at ?? Date.now()) / 1000),
-      events: ics ? (ics.match(/BEGIN:VEVENT/g) ?? []).length : 0,
-      busy: ics ? parseBusy(ics, now, now + 14 * 86400) : [],
-    };
-  } catch (e) {
-    const reason = e instanceof CalendarUnavailable ? e.message : "nieznany błąd";
-    console.error("[calendar]", reason);
-    return { status: "error", reason };
-  }
+  const urls = icsUrls();
+  if (urls.length === 0) return { status: "missing", sources: [] };
+  const now = Math.floor(Date.now() / 1000);
+  const busy: Busy[] = [];
+  const sources = await Promise.all(
+    urls.map(async (url, i): Promise<CalendarSource> => {
+      const n = i + 1;
+      try {
+        const f = await loadIcs(url, n, { fresh });
+        busy.push(...parseOrThrow(f.text, n, now, now + 14 * 86400));
+        return { n, status: "ok", fetchedAt: Math.floor(f.at / 1000), events: (f.text.match(/BEGIN:VEVENT/g) ?? []).length };
+      } catch (e) {
+        const reason = e instanceof CalendarUnavailable ? e.message : `iCal ${n}: nieznany błąd`;
+        console.error("[calendar]", reason);
+        return { n, status: "error", reason };
+      }
+    }),
+  );
+  const failed = sources.filter((s) => s.status === "error");
+  if (failed.length > 0) return { status: "error", reason: failed.map((s) => s.reason).join("; "), sources };
+  return {
+    status: "ok",
+    fetchedAt: Math.min(...sources.map((s) => s.fetchedAt ?? now)),
+    events: sources.reduce((a, s) => a + (s.events ?? 0), 0),
+    busy: sortBusy(busy),
+    sources,
+  };
 }
 
 // --- Wolne terminy -------------------------------------------------------------------------

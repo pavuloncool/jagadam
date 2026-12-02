@@ -115,7 +115,7 @@ afconvert -f m4af -d aac ~/Desktop/jagadam-test.aiff ~/Desktop/jagadam-test.m4a
 ## 3. Kalendarz i zakupy (Admin, Julia)
 
 ### 3.0. Kalendarz: przygotowanie (Admin)
-1. Prywatny adres iCal kalendarza Google: Google Calendar → ustawienia kalendarza → „Integracja kalendarza” → **Tajny adres w formacie iCal** → skopiuj do schowka i poproś Claude o zapisanie sekretu `GOOGLE_CALENDAR_ICS_URL` (skrypt ze schowka; adres nie trafia do repo ani do logów).
+1. Prywatny adres iCal kalendarza Google: Google Calendar → ustawienia kalendarza → „Integracja kalendarza” → **Tajny adres w formacie iCal** → skopiuj do schowka i poproś Claude o zapisanie sekretu `GOOGLE_CALENDAR_ICS_URL` (skrypt ze schowka; adres nie trafia do repo ani do logów). Kolejne kalendarze (także z innego konta Google, np. osobisty „pawel”) to sekrety `GOOGLE_CALENDAR_ICS_URL_2` i `GOOGLE_CALENDAR_ICS_URL_3`: adres bierzesz z ustawień tego kalendarza na jego koncie. Termin blokuje wydarzenie „Zajęty” z dowolnego z nich; błąd pobrania któregokolwiek blokuje rezerwacje. Wydarzenia całodniowe Google domyślnie oznacza jako „Wolny”, więc nie blokują dnia.
 2. Admin → **Kalendarz**: na górze „Kalendarz Google: zajętość pobrana.” (bez sekretu: „nie jest podłączony”, a na produkcji rezerwacje są zablokowane).
 3. **Godziny pracy:** dodaj przedziały na dni tygodnia (np. pon–pt 9:00–20:00). Bez nich kursanci nie zobaczą terminów.
 4. **Ustawienia:** krok siatki 30 min, przerwa 40 min, najwyżej 6 lekcji dziennie, wyprzedzenie 48 h (wartości startowe; zmieniasz w panelu).
