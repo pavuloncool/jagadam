@@ -40,6 +40,7 @@
     "STRIPE_PRICE_PODCAST_LESSON": "price_1UhdrjLp9AAd2dwiZxhPefpa",
     "STRIPE_PRICE_LESSON_PACKAGE": "price_1UhdrkLp9AAd2dwiQF3cNcHK",
     "STRIPE_PRICE_LESSON_PACKAGE8": "price_1UhdrkLp9AAd2dwi3SXJIekT",
+    "STRIPE_PRICE_LESSON_ADDON": "price_1UiDJvLp9AAd2dwihslduKAX",
     // Polecenia: polecony wyda w 30 dni co najmniej tyle (grosze, po zwrotach) → ambasador dostaje kod na REFERRAL_CREDIT.
     "REFERRAL_SPEND_THRESHOLD": "30000",
     "REFERRAL_CREDIT": "10000",

@@ -66,6 +66,9 @@ async function catalogValue(p: Purchase, podcast: number, withLesson: number) {
       return podcast;
     case "podcast_lesson":
       return withLesson;
+    case "lesson_addon":
+      // Sama lekcja (podcast był już na koncie): wartość katalogowa = wartość lekcji.
+      return withLesson - podcast;
     case "lesson_package":
       return 4 * withLesson;
     case "lesson_package8":

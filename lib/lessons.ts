@@ -19,6 +19,8 @@ export type LessonRow = {
   approval_deadline: number | null;
   reschedule_to: string | null;
   reschedule_count: number;
+  /** Podcast, którego dotyczy lekcja (NULL tylko w starych rezerwacjach). */
+  podcast_id: string | null;
   created_at: number;
 };
 

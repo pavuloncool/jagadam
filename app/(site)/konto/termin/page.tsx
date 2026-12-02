@@ -7,6 +7,7 @@ import { getBooking, poolWindowEnd, rescheduleWindowEnd } from "@/lib/bookings";
 import { formatDate } from "@/lib/format";
 import { formatMeeting, getLessonState } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
+import { listOwnedPodcasts, type OwnedPodcast } from "@/lib/ownedPodcasts";
 import { getT } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 
@@ -26,6 +27,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
 
   let until = 0;
   let current: string | null = null;
+  // Lekcja z puli zawsze dotyczy podcastu z konta (kupionego albo z prezentu, nie demo).
+  let owned: OwnedPodcast[] = [];
   if (rescheduleId) {
     const b = await getBooking(rescheduleId);
     if (!b || b.user_id !== userId || b.status !== "scheduled" || b.reschedule_count > 0 || b.reschedule_ts) {
@@ -36,6 +39,21 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
   } else {
     const state = await getLessonState(userId);
     if (state.free <= 0) redirect("/konto#lekcje");
+    owned = await listOwnedPodcasts(userId);
+    if (owned.length === 0) {
+      return (
+        <main>
+          <p>
+            <Link href="/konto#lekcje">{t("refer.back")}</Link>
+          </p>
+          <h1>{t("account.booking.title")}</h1>
+          <p className="notice">{t("account.booking.errNoPodcast")}</p>
+          <p>
+            <Link href="/podcasty">{t("account.browse")}</Link>
+          </p>
+        </main>
+      );
+    }
     until = await poolWindowEnd(userId);
   }
 
@@ -90,6 +108,19 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
           className="form"
         >
           {rescheduleId && <input type="hidden" name="zmiana" value={rescheduleId} />}
+          {!rescheduleId && (
+            <label>
+              {t("account.booking.pickPodcast")}
+              <select name="podcast" required defaultValue={owned.length === 1 ? owned[0].id : ""}>
+                {owned.length > 1 && <option value="">—</option>}
+                {owned.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.number} · {p.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <SlotWeek
             slots={slots}
             workdays={workdays}

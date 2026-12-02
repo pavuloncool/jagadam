@@ -9,6 +9,7 @@ import { getUserLevel, LEVELS } from "@/lib/level";
 import { CANCEL_NOTICE_SEC } from "@/lib/calendar";
 import { formatDateTime } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
+import { podcastLabels } from "@/lib/ownedPodcasts";
 import { getPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
@@ -46,6 +47,7 @@ export default async function AccountPage({
   const byId = new Map(podcasts.map((p) => [p._id, p]));
   const numbers = await getPodcastNumbers(results.filter((r) => r.source !== "demo").map((r) => r.podcast_id));
   const { total, left } = lessons;
+  const lessonPodcasts = await podcastLabels(lessons.booked.map((r) => r.podcast_id));
   const custom = new Set(offers.flatMap((o) => o.ready));
   const notice = (key: string | undefined, cls: "notice" | "error") =>
     key && (
@@ -142,6 +144,12 @@ export default async function AccountPage({
                   return (
                     <li key={r.id}>
                       {t("account.lessons.meeting1", { date: formatMeeting(r.meeting1_at ?? "") })}
+                      {r.podcast_id && (
+                        <small className="muted">
+                          {" "}
+                          · {t("account.lessons.podcast", { podcast: lessonPodcasts.get(r.podcast_id) ?? r.podcast_id })}
+                        </small>
+                      )}
                       {r.status === "pending" && (
                         <small className="muted">
                           {" "}
@@ -213,7 +221,9 @@ export default async function AccountPage({
         const p = byId.get(r.podcast_id);
         if (!p) return null;
         return (
-          <PodcastCard key={p._id} podcast={p} t={t} number={numbers.get(r.podcast_id)} badge={
+          <PodcastCard key={p._id} podcast={p} t={t} number={numbers.get(r.podcast_id)}
+            addLessonHref={r.source !== "demo" && !p.isDemo ? `/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}` : undefined}
+            badge={
               r.source === "demo" ? t("account.demoBadge") : custom.has(r.podcast_id) ? t("account.customBadge") : undefined
             } />
         );

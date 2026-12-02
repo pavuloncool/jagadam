@@ -22,9 +22,20 @@ import { LEVELS } from "@/lib/level";
 import ConfirmBox from "@/app/_components/ConfirmBox";
 import { quoteRefund, type RefundQuote } from "@/lib/refunds";
 import { allocateGrants } from "@/lib/validity";
+import { listOwnedPodcasts, type OwnedPodcast } from "@/lib/ownedPodcasts";
 
 /** Formularz terminu lekcji (jedno spotkanie 50'), czas lokalny. */
-function ScheduleForm({ userId, row, t }: { userId: string; row: LessonRow | null; t: (k: string) => string }) {
+function ScheduleForm({
+  userId,
+  row,
+  owned,
+  t,
+}: {
+  userId: string;
+  row: LessonRow | null;
+  owned: OwnedPodcast[];
+  t: (k: string) => string;
+}) {
   // Zmiana umówionego terminu idzie przez ostrzeżenie (GET na tę stronę z ?zmien=…&termin=…).
   if (row?.status === "scheduled") {
     return (
@@ -43,6 +54,18 @@ function ScheduleForm({ userId, row, t }: { userId: string; row: LessonRow | nul
       <label>
         {t("admin.schedule.meeting1")}
         <input type="datetime-local" name="meeting1" required defaultValue={row?.meeting1_at ?? undefined} />
+      </label>
+      {/* Każda lekcja dotyczy podcastu z konta kursanta (kupionego albo z prezentu). */}
+      <label>
+        {t("admin.schedule.podcast")}
+        <select name="podcast" required defaultValue={row?.podcast_id ?? (owned.length === 1 ? owned[0].id : "")}>
+          {owned.length !== 1 && <option value="">—</option>}
+          {owned.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.number} · {p.title}
+            </option>
+          ))}
+        </select>
       </label>
       <button type="submit">{t("admin.schedule.submit")}</button>
     </form>
@@ -203,6 +226,9 @@ export default async function AdminUser({
   const title = new Map(podcasts.map((p) => [p._id, pick(p.title) ?? p._id]));
   const numbers = await getPodcastNumbers(ents.results.map((e) => e.podcast_id));
   const owned = new Set(ents.results.map((e) => e.podcast_id));
+  const ownedPodcasts = await listOwnedPodcasts(id);
+  const podcastLabel = (pid: string | null) =>
+    pid ? `${numbers.get(pid) ?? pid} · ${title.get(pid) ?? pid}` : "—";
   const total = balance?.lessons_total ?? 0;
   const used = balance?.lessons_used ?? 0;
 
@@ -267,7 +293,7 @@ export default async function AdminUser({
             <p>
               <strong>{t("admin.schedule.request", { date: formatDate(r.created_at) })}</strong> {r.message ?? "—"}
             </p>
-            <ScheduleForm userId={id} row={r} t={t} />
+            <ScheduleForm userId={id} row={r} owned={ownedPodcasts} t={t} />
             {Number(anuluj) === r.id ? (
               <ConfirmBox
                 message={t("admin.schedule.confirmCancelRequest", { name: user.name })}
@@ -281,11 +307,23 @@ export default async function AdminUser({
             )}
           </article>
         ))}
+        {lessons.booked
+          .filter((r) => r.status === "pending")
+          .map((r) => (
+            <article key={r.id} className="card">
+              <p>
+                <strong>{t("admin.schedule.awaiting")}</strong> {formatMeeting(r.meeting1_at ?? "")} (50 min) ·{" "}
+                <Link href="/admin/kalendarz">{t("admin.nav.calendar")}</Link>
+              </p>
+              <p>{t("admin.schedule.podcastLine", { podcast: podcastLabel(r.podcast_id) })}</p>
+            </article>
+          ))}
         {lessons.scheduled.map((r) => (
           <article key={r.id} className="card">
             <p>
               <strong>{t("admin.schedule.scheduled")}</strong> {formatMeeting(r.meeting1_at ?? "")} (50 min)
             </p>
+            <p>{t("admin.schedule.podcastLine", { podcast: podcastLabel(r.podcast_id) })}</p>
             {r.message && <p className="muted">{r.message}</p>}
             {Number(zmien) === r.id && termin ? (
               <ConfirmBox
@@ -311,7 +349,7 @@ export default async function AdminUser({
               />
             ) : (
               <>
-                <ScheduleForm userId={id} row={r} t={t} />
+                <ScheduleForm userId={id} row={r} owned={ownedPodcasts} t={t} />
                 <div className="row">
                   <form action={completeLesson.bind(null, id, r.id)}>
                     <button type="submit">{t("admin.schedule.complete")}</button>
@@ -325,7 +363,7 @@ export default async function AdminUser({
         {total - used - lessons.scheduled.length > 0 && (
           <>
             <h3>{t("admin.schedule.newTitle")}</h3>
-            <ScheduleForm userId={id} row={null} t={t} />
+            <ScheduleForm userId={id} row={null} owned={ownedPodcasts} t={t} />
           </>
         )}
       </section>

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { CalendarUnavailable, freeSlots, getSettings, type Slot } from "@/lib/calendar";
 import { getUserLevel } from "@/lib/level";
+import { listOwnedPodcasts } from "@/lib/ownedPodcasts";
 import { PRODUCTS, type ProductKey } from "@/lib/products";
 import { getOnSaleIds, getSellablePodcast, isSellable, packageAvailability, type PackageAvailability } from "@/lib/sale";
 import { getAllPodcasts, type Podcast } from "@/lib/sanity";
@@ -20,7 +21,7 @@ export const windowEnd = (product: ProductKey, now = Math.floor(Date.now() / 100
 
 export type PodcastChoice =
   | { ok: true; podcasts: Podcast[] }
-  | { ok: false; reason: "count" | "invalid" | "owned"; options: Podcast[]; avail: PackageAvailability };
+  | { ok: false; reason: "count" | "invalid" | "owned" | "notOwned"; options: Podcast[]; avail: PackageAvailability };
 
 /** Podcasty do wyboru: wystawione, nieposiadane; najpierw poziom kursanta. */
 async function options(userId: string) {
@@ -40,6 +41,7 @@ async function options(userId: string) {
 }
 
 export async function choosePodcasts(userId: string, product: ProductKey, ids: string[]): Promise<PodcastChoice> {
+  if (PRODUCTS[product].ownedPodcast) return chooseOwnedPodcast(userId, ids);
   const need = podcastsNeeded(product);
   const [{ owned, list }, avail] = await Promise.all([
     options(userId),
@@ -54,6 +56,48 @@ export async function choosePodcasts(userId: string, product: ProductKey, ids: s
   const fresh = await Promise.all(unique.map((id) => getSellablePodcast(id)));
   if (fresh.some((p) => !p)) return { ok: false, reason: "invalid", options: list, avail };
   return { ok: true, podcasts: fresh as Podcast[] };
+}
+
+/**
+ * Lekcja do podcastu (`lesson_addon`): podcast musi być na koncie (kupiony albo z prezentu, nie demo).
+ * Nie sprawdzamy wystawienia do sprzedaży: podcast z oferty albo na zamówienie też się liczy.
+ */
+async function chooseOwnedPodcast(userId: string, ids: string[]): Promise<PodcastChoice> {
+  const owned = await listOwnedPodcasts(userId);
+  const unique = [...new Set(ids)];
+  const fail = (reason: "count" | "notOwned") =>
+    ({ ok: false, reason, options: owned.map((o) => o.podcast), avail: { ok: true } }) as PodcastChoice;
+  if (unique.length !== 1) return fail("count");
+  const hit = owned.find((o) => o.id === unique[0]);
+  return hit ? { ok: true, podcasts: [hit.podcast] } : fail("notOwned");
+}
+
+/**
+ * Przypisanie podcastów do terminów (każda lekcja dotyczy jednego podcastu z zakupu).
+ * `pairs`: start → podcast z formularza. Pakiet = n × (podcast + lekcja), więc każdy podcast dokładnie raz.
+ * Jeden podcast (Podcast + lekcja, lekcja do podcastu): przypisany do wszystkich terminów automatycznie.
+ */
+export function pairSlots(
+  podcastIds: string[],
+  starts: number[],
+  pairs: Map<number, string>,
+): { start: number; podcastId: string }[] | null {
+  if (podcastIds.length === 1) return starts.map((start) => ({ start, podcastId: podcastIds[0] }));
+  const out = starts.map((start) => ({ start, podcastId: pairs.get(start) ?? "" }));
+  const used = out.map((o) => o.podcastId);
+  if (used.some((id) => !podcastIds.includes(id))) return null;
+  if (new Set(used).size !== used.length || used.length !== podcastIds.length) return null;
+  return out;
+}
+
+/** Pary termin → podcast z formularza (pola `pair_<start>`). */
+export function parsePairs(entries: Iterable<[string, string | FormDataEntryValue]>) {
+  const m = new Map<number, string>();
+  for (const [k, v] of entries) {
+    const hit = /^pair_(\d+)$/.exec(k);
+    if (hit && typeof v === "string") m.set(Number(hit[1]), v);
+  }
+  return m;
 }
 
 export type SlotChoice =

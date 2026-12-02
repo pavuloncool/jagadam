@@ -2,6 +2,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { getBooking, notifyAdmin, poolWindowEnd, rescheduleWindowEnd } from "@/lib/bookings";
 import { bookFromPool, CalendarUnavailable, freeSlots, requestReschedule } from "@/lib/calendar";
+import { ownsPodcast } from "@/lib/ownedPodcasts";
 
 /**
  * Rezerwacja z „Moje konto” (lekcja z puli) albo prośba o zmianę terminu. Termin sprawdzany od nowa
@@ -19,6 +20,9 @@ export async function POST(request: Request) {
 
   const booking = rescheduleId ? await getBooking(rescheduleId) : null;
   if (rescheduleId && (!booking || booking.user_id !== userId)) return back("/konto#lekcje");
+  // Nowa rezerwacja z puli: podcast z konta, którego dotyczy lekcja (zmiana terminu zostawia podcast).
+  const podcastId = String(form.get("podcast") ?? "");
+  if (!booking && !(podcastId && (await ownsPodcast(userId, podcastId)))) return retry("account.booking.errPodcast");
   const until = booking ? await rescheduleWindowEnd(userId, booking) : await poolWindowEnd(userId);
   try {
     const free = await freeSlots(until, { excludeIds: rescheduleId ? [rescheduleId] : [] });
@@ -34,10 +38,10 @@ export async function POST(request: Request) {
     if (updated) waitUntil(notifyAdmin("admin.rescheduleRequest", updated).catch((e) => console.error("[bookings]", e)));
     return back("/konto?ok=account.booking.rescheduleSent#lekcje");
   }
-  if (!(await bookFromPool(userId, start))) return retry("account.booking.errTaken");
+  if (!(await bookFromPool(userId, start, podcastId))) return retry("account.booking.errTaken");
   const row = await env.DB.prepare("SELECT * FROM lesson_requests WHERE user_id = ? AND start_ts = ? AND status = 'pending'")
     .bind(userId, start)
-    .first<{ user_id: string; meeting1_at: string }>();
+    .first<{ user_id: string; meeting1_at: string; podcast_id: string | null }>();
   if (row) waitUntil(notifyAdmin("admin.bookingRequest", row).catch((e) => console.error("[bookings]", e)));
   return back("/konto?ok=account.booking.sent#lekcje");
 }

@@ -1,0 +1,61 @@
+{
+  "_note": "Lekcja do posiadanego podcastu (80 zł) i podcast przy każdej rezerwacji lekcji, 2.12.2026.",
+  "copy": {
+    "copyCatalog": {
+      "catalog.addLesson": "Dokup lekcję"
+    },
+    "copyPurchase": {
+      "purchase.slotPodcast": "Którego podcastu dotyczy każda lekcja",
+      "purchase.errNotOwned": "Lekcję można dokupić tylko do podcastu, który masz na koncie (kupionego albo z prezentu, nie do demo).",
+      "purchase.errPairing": "Przypisz każdy podcast z pakietu do jednego terminu."
+    },
+    "copyAccount": {
+      "account.lessons.podcast": "podcast: {podcast}",
+      "account.addLesson": "Dokup lekcję do tego podcastu"
+    },
+    "copyBook": {
+      "account.booking.pickPodcast": "Którego podcastu dotyczy lekcja",
+      "account.booking.errNoPodcast": "Lekcja zawsze dotyczy podcastu, a na Twoim koncie nie ma jeszcze podcastu (poza demo). Wybierz podcast w katalogu albo napisz do nas.",
+      "account.booking.errPodcast": "Wybierz podcast z Twojego konta."
+    },
+    "copyAdmin": {
+      "admin.product.lesson_addon": "Lekcja do podcastu",
+      "admin.schedule.podcast": "Podcast",
+      "admin.schedule.podcastLine": "Podcast: {podcast}",
+      "admin.schedule.awaiting": "Czeka na akceptację:",
+      "admin.schedule.errPodcast": "Wybierz podcast z konta kursanta."
+    },
+    "copyAdminCalendar": {
+      "admin.calendar.podcast": "podcast: {podcast}"
+    },
+    "copyCommon": {
+      "calendar.ownerTitle": "Lekcja: {name} ({podcast})",
+      "calendar.ownerDescription": "{name} ({email})\nPodcast: {podcast}\nKarta kursanta: {url}",
+      "calendar.eventDescription": "Lekcja 1:1 z lektorem, 50 minut. Podcast: {podcast}. Zmiana terminu (najpóźniej 24 godziny przed) albo anulowanie: {url}"
+    }
+  },
+  "email": {
+    "emailTemplate-admin-bookingRequest": {
+      "body": "{name} ({email}) zarezerwował(a) lekcję: {date}.\nPodcast: {podcast}\n\nDecyzja w ciągu 24 godzin (bez decyzji lekcja wraca do puli kursanta):\n{url}"
+    },
+    "emailTemplate-admin-rescheduleRequest": {
+      "body": "{name} ({email}) prosi o zmianę terminu lekcji: {date} → {to}. Do decyzji obowiązuje stary termin.\nPodcast: {podcast}\n\n{url}"
+    },
+    "emailTemplate-admin-bookingCancelled": {
+      "body": "{name} ({email}) anulował(a) lekcję {date} (podcast: {podcast}) co najmniej 24 godziny wcześniej. Lekcja wróciła do puli kursanta.\n\n{url}"
+    },
+    "emailTemplate-admin-bookingForfeited": {
+      "body": "{name} ({email}) anulował(a) lekcję {date} (podcast: {podcast}) na mniej niż 24 godziny przed terminem. Lekcja przepadła (zużyta z salda).\n\n{url}"
+    },
+    "emailTemplate-booking-invite": {
+      "body": "Cześć {name},\n\nw załączniku jest zaproszenie na lekcję {date} (50 min), podcast: {podcast}. Otwórz je, żeby dodać lekcję do swojego kalendarza (Google, Apple, Outlook). Jeśli termin się zmieni, dostaniesz nowe zaproszenie, które zaktualizuje wydarzenie.\n\nTwoje terminy:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    }
+  },
+  "product": {
+    "product-lesson_addon": {
+      "key": "lesson_addon",
+      "name": "Lekcja do podcastu",
+      "description": "Lekcja 1:1 z lektorem (50 minut) do podcastu, który już masz na koncie. Termin wybierasz teraz, w ciągu 4 tygodni."
+    }
+  }
+}

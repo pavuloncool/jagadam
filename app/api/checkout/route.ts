@@ -3,7 +3,7 @@ import { getAuth } from "@/lib/auth";
 import { holdSlots, releaseDraftStmt } from "@/lib/calendar";
 import { PRODUCTS, isProductKey, priceId } from "@/lib/products";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
-import { chooseSlots, choosePodcasts, parseStarts } from "@/lib/purchaseFlow";
+import { chooseSlots, choosePodcasts, pairSlots, parsePairs, parseStarts } from "@/lib/purchaseFlow";
 import { creditForCheckout } from "@/lib/referrals";
 import { DEFAULT_LOCALE, getT, pick } from "@/lib/sanity";
 import { getOrCreateCustomer, stripe } from "@/lib/stripe";
@@ -24,9 +24,11 @@ export async function POST(request: Request) {
   const cfg = PRODUCTS[product];
   const podcastIds = form.getAll("podcast").map(String);
   const starts = parseStarts(form.getAll("slot"));
+  const pairs = parsePairs(form.entries());
   const q = new URLSearchParams();
   podcastIds.forEach((p) => q.append("podcast", p));
   starts.forEach((s) => q.append("slot", String(s)));
+  pairs.forEach((v, k) => q.set(`pair_${k}`, v));
   const retry = (error?: string, withSlots = true) => {
     const r = new URLSearchParams(q);
     if (!withSlots) r.delete("slot");
@@ -40,16 +42,23 @@ export async function POST(request: Request) {
   const userId = session.user.id;
 
   const choice = await choosePodcasts(userId, product, podcastIds);
-  if (!choice.ok) return back(request, cfg.picks > 0 ? `/zakup/${product}` : "/podcasty?error=purchase.errNotForSale");
+  if (!choice.ok) {
+    if (cfg.ownedPodcast) return back(request, "/podcasty?error=purchase.errNotOwned");
+    return back(request, cfg.picks > 0 ? `/zakup/${product}` : "/podcasty?error=purchase.errNotForSale");
+  }
   const slots = cfg.lessons > 0 ? await chooseSlots(product, starts) : ({ ok: true, slots: [] } as const);
   if (!slots.ok) {
     const err = slots.reason === "calendar" ? "purchase.errCalendar" : slots.reason === "overlap" ? "purchase.errSlotOverlap" : "purchase.errSlotTaken";
     return back(request, retry(err, false));
   }
 
+  const ids = choice.podcasts.map((p) => p._id);
+  // Każda lekcja dotyczy jednego podcastu z zakupu (lektor widzi go przy rezerwacji).
+  const paired = pairSlots(ids, slots.slots.map((x) => x.start), pairs);
+  if (!paired) return back(request, retry("purchase.errPairing"));
+
   const now = Math.floor(Date.now() / 1000);
   const expiresAt = now + CHECKOUT_TTL_SEC;
-  const ids = choice.podcasts.map((p) => p._id);
   const draft = await env.DB.prepare(
     `INSERT INTO checkout_drafts (user_id, product, podcast_ids, lessons, expires_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
   )
@@ -58,7 +67,7 @@ export async function POST(request: Request) {
   if (!draft) throw new Error("Nie udało się zapisać szkicu zakupu");
 
   // Terminy trzymane na czas płatności; dwie równoległe próby tego samego terminu: przechodzi jedna.
-  if (slots.slots.length > 0 && !(await holdSlots(userId, draft.id, slots.slots.map((s) => s.start), expiresAt))) {
+  if (paired.length > 0 && !(await holdSlots(userId, draft.id, paired, expiresAt))) {
     await env.DB.prepare("UPDATE checkout_drafts SET status = 'cancelled' WHERE id = ?").bind(draft.id).run();
     return back(request, retry("purchase.errSlotTaken", false));
   }

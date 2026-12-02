@@ -19,6 +19,7 @@ const PRODUCTS = [
   { lookup: "jagadam_podcast_lesson_129", env: "STRIPE_PRICE_PODCAST_LESSON", name: "Podcast + lekcja 50'", amount: 12900 },
   { lookup: "jagadam_lesson_package_490", env: "STRIPE_PRICE_LESSON_PACKAGE", name: "Pakiet 4 × (podcast + lekcja 50')", amount: 49000 },
   { lookup: "jagadam_lesson_package8_940", env: "STRIPE_PRICE_LESSON_PACKAGE8", name: "Pakiet 8 × (podcast + lekcja 50')", amount: 94000 },
+  { lookup: "jagadam_lesson_addon_80", env: "STRIPE_PRICE_LESSON_ADDON", name: "Lekcja 50' do podcastu", amount: 8000 },
 ];
 
 // Ceny wycofane z oferty: archiwizowane (active=false), żeby nie dało się ich użyć.

@@ -273,22 +273,27 @@ export const releaseStaleHoldsStmt = () =>
  * Trzymanie wszystkich terminów szkicu zakupu na czas płatności, w jednym batchu: albo wszystkie, albo żaden.
  * Zwraca false przy konflikcie (ktoś zajął termin chwilę wcześniej).
  */
-export async function holdSlots(userId: string, draftId: number, starts: number[], holdUntil: number): Promise<boolean> {
+export async function holdSlots(
+  userId: string,
+  draftId: number,
+  slots: { start: number; podcastId: string }[],
+  holdUntil: number,
+): Promise<boolean> {
   const s = await getSettings();
   const stmts: D1PreparedStatement[] = [releaseStaleHoldsStmt()];
-  for (const start of starts) {
+  for (const { start, podcastId } of slots) {
     const w = toWarsaw(start);
     stmts.push(
       env.DB.prepare(
-        `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, draft_id, hold_expires_at, updated_at)
-         SELECT ?, 'held', ?, ?, ?, ?, ?, unixepoch() WHERE ${bindFree(freeSql(s), start, w.date)}`,
-      ).bind(userId, w.local, start, w.date, draftId, holdUntil),
+        `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, draft_id, hold_expires_at, podcast_id, updated_at)
+         SELECT ?, 'held', ?, ?, ?, ?, ?, ?, unixepoch() WHERE ${bindFree(freeSql(s), start, w.date)}`,
+      ).bind(userId, w.local, start, w.date, draftId, holdUntil, podcastId),
     );
   }
   stmts.push(
     env.DB.prepare(
       "INSERT INTO batch_guard (ok) SELECT (SELECT COUNT(*) FROM lesson_requests WHERE draft_id = ? AND status = 'held') = ?",
-    ).bind(draftId, starts.length),
+    ).bind(draftId, slots.length),
     env.DB.prepare("DELETE FROM batch_guard"),
   );
   try {
@@ -310,17 +315,17 @@ export const releaseDraftStmt = (draftId: number) =>
  * Rezerwacja lekcji z puli (prezent, oferta, lekcja zwolniona anulowaniem ≥ 24 h): czeka na akceptację.
  * Warunek salda: wolna lekcja (saldo − otwarte wpisy > 0) sprawdzany w tym samym zapytaniu.
  */
-export async function bookFromPool(userId: string, start: number): Promise<boolean> {
+export async function bookFromPool(userId: string, start: number, podcastId: string): Promise<boolean> {
   const s = await getSettings();
   const w = toWarsaw(start);
   const res = await env.DB.prepare(
-    `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, approval_deadline, updated_at)
-     SELECT ?1, 'pending', ?2, ?3, ?4, unixepoch() + ?5, unixepoch()
+    `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, approval_deadline, podcast_id, updated_at)
+     SELECT ?1, 'pending', ?2, ?3, ?4, unixepoch() + ?5, ?6, unixepoch()
      WHERE ${bindFree(freeSql(s), start, w.date)}
        AND (SELECT lessons_total - lessons_used FROM lesson_balance WHERE user_id = ?1)
            > (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ?1 AND status IN ('new', 'pending', 'scheduled'))`,
   )
-    .bind(userId, w.local, start, w.date, s.approval_hours * 3600)
+    .bind(userId, w.local, start, w.date, s.approval_hours * 3600, podcastId)
     .run()
     .catch((e) => {
       if (/UNIQUE|constraint/i.test(String(e))) return { meta: { changes: 0 } };

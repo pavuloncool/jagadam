@@ -13,6 +13,7 @@ export default async function PodcastCard({
   badge,
   player = false,
   number,
+  addLessonHref,
 }: {
   podcast: Podcast;
   t: T;
@@ -20,6 +21,8 @@ export default async function PodcastCard({
   player?: boolean;
   /** Krótki numer podcastu (np. P-007, do reklamacji): na „Moje konto”. */
   number?: string;
+  /** „Dokup lekcję” do tego podcastu (tylko posiadany, nie demo). */
+  addLessonHref?: string;
 }) {
   const href = `/podcast/${encodeURIComponent(podcast._id)}`;
   return (
@@ -40,6 +43,12 @@ export default async function PodcastCard({
       )}
       <p>
         <Link href={href}>{t("podcast.open")}</Link>
+        {addLessonHref && (
+          <>
+            {" · "}
+            <Link href={addLessonHref}>{t("account.addLesson")}</Link>
+          </>
+        )}
       </p>
     </article>
   );

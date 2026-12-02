@@ -4,6 +4,7 @@ import { calendarStatus, getExceptions, getRules, getSettings } from "@/lib/cale
 import { formatDateTime } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
+import { podcastLabels } from "@/lib/ownedPodcasts";
 import { getT } from "@/lib/sanity";
 import { minToHm, toWarsaw } from "@/lib/tz";
 import ConfirmBox from "@/app/_components/ConfirmBox";
@@ -30,6 +31,7 @@ type Row = {
   product_type: string | null;
   approval_deadline: number | null;
   reschedule_to: string | null;
+  podcast_id: string | null;
 };
 
 /** Kalendarz: rezerwacje do akceptacji (24 h), prośby o zmianę terminu, najbliższe lekcje, grafik, wyjątki, ustawienia. */
@@ -49,13 +51,16 @@ export default async function AdminCalendar({
     calendarStatus({ fresh: sp.pobierz === "1" }),
     env.DB.prepare(
       `SELECT r.id, r.user_id, u.name, r.meeting1_at, r.start_ts, r.draft_id, r.purchase_id, p.product_type,
-              r.approval_deadline, r.reschedule_to, r.status
+              r.approval_deadline, r.reschedule_to, r.status, r.podcast_id
        FROM lesson_requests r JOIN users u ON u.id = r.user_id LEFT JOIN purchases p ON p.id = r.purchase_id
        WHERE r.status IN ('pending', 'scheduled') AND r.start_ts > unixepoch() - 86400
        ORDER BY r.start_ts`,
     ).all<Row & { status: string }>(),
   ]);
   const now = Math.floor(Date.now() / 1000);
+  // Którego podcastu dotyczy lekcja: „P-007 · Tytuł” („—” w starych rezerwacjach bez podcastu).
+  const labels = await podcastLabels(rows.results.map((r) => r.podcast_id));
+  const podcast = (r: Row) => (r.podcast_id ? (labels.get(r.podcast_id) ?? r.podcast_id) : "—");
   // Rezerwacje z jednego zakupu decydujemy razem (akceptacja/odrzucenie całego zakupu).
   const pending = new Map<string, (Row & { status: string })[]>();
   for (const r of rows.results.filter((x) => x.status === "pending")) {
@@ -135,7 +140,9 @@ export default async function AdminCalendar({
               </p>
               <ul>
                 {group.map((r) => (
-                  <li key={r.id}>{formatMeeting(r.meeting1_at)}</li>
+                  <li key={r.id}>
+                    {formatMeeting(r.meeting1_at)} · {t("admin.calendar.podcast", { podcast: podcast(r) })}
+                  </li>
                 ))}
               </ul>
               <p className="muted">
@@ -147,7 +154,7 @@ export default async function AdminCalendar({
                 <ConfirmBox
                   message={t(first.draft_id ? "admin.calendar.confirmRejectRefund" : "admin.calendar.confirmRejectPool", {
                     name: first.name,
-                    dates: group.map((r) => formatMeeting(r.meeting1_at)).join(", "),
+                    dates: group.map((r) => `${formatMeeting(r.meeting1_at)} (${podcast(r)})`).join(", "),
                   })}
                   confirmLabel={t("admin.common.confirm")}
                   cancelLabel={t("admin.common.dismiss")}
@@ -179,6 +186,7 @@ export default async function AdminCalendar({
                 <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link>:{" "}
                 {t("admin.calendar.rescheduleLine", { from: formatMeeting(r.meeting1_at), to: formatMeeting(r.reschedule_to ?? "") })}
               </p>
+              <p className="muted">{t("admin.calendar.podcast", { podcast: podcast(r) })}</p>
               <div className="row">
                 <form action={reschedule.bind(null, r.id, true)}>
                   <button type="submit">{t("admin.calendar.accept")}</button>
@@ -198,7 +206,8 @@ export default async function AdminCalendar({
         <ul>
           {upcoming.map((r) => (
             <li key={r.id}>
-              {formatMeeting(r.meeting1_at)} · <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link>
+              {formatMeeting(r.meeting1_at)} · <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link> ·{" "}
+              {t("admin.calendar.podcast", { podcast: podcast(r) })}
               {r.start_ts <= now + 3600 * 3 && r.start_ts > now - 86400 &&
                 (Number(sp.nieobecnosc) === r.id ? (
                   <ConfirmBox

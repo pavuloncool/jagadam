@@ -9,6 +9,7 @@ import { redeemCreditStmt } from "@/lib/referrals";
 import { DEFAULT_LOCALE, getPodcasts, getProduct, getT, pick } from "@/lib/sanity";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
+import { bookingLines } from "@/lib/ownedPodcasts";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { getSellablePodcast } from "@/lib/sale";
 import { formatPLN, getPrice, stripe } from "@/lib/stripe";
@@ -100,7 +101,9 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
   // Podcasty ze szkicu (wybrane przy zakupie); starsze sesje bez szkicu: jeden podcast z metadanych.
   const podcastIds = draft ? draft.podcastIds : s.metadata.podcast_id ? [s.metadata.podcast_id] : [];
   return {
-    podcastIds,
+    // Lekcja do podcastu: podcast już jest na koncie (np. z prezentu). Nie nadajemy go ponownie, żeby zwrot
+    // tego zakupu (revokePurchase kasuje entitlements z purchase_id) nie zabrał podcastu. Zostaje w purchases.podcast_id.
+    podcastIds: cfg.ownedPodcast ? [] : podcastIds,
     podcastIdCol: podcastIds.length === 1 ? podcastIds[0] : null,
     lessons: cfg.lessons,
     offerId: null,
@@ -273,7 +276,7 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
 
   const bookings = draftId ? await purchaseBookings(s.id) : [];
   waitUntil(
-    sendConfirmation(userId, product, s.amount_total ?? 0, podcastIds, consentKind ?? (lessons > 0 ? "lessons" : "podcast"), consentAt, bookings)
+    sendConfirmation(userId, product, s.amount_total ?? 0, podcastIds.length ? podcastIds : grant.podcastIdCol ? [grant.podcastIdCol] : [], consentKind ?? (lessons > 0 ? "lessons" : "podcast"), consentAt, bookings)
       .catch((e) => console.error("[stripe] e-mail", e)),
   );
   if (draftId && lessons > 0) {
@@ -341,7 +344,7 @@ async function sendConfirmation(
   const t = await getT(DEFAULT_LOCALE, { preview: false });
   await sendTemplateEmail("purchase.confirmation", user.email, {
     // Terminy lekcji z zakupu (czekają na akceptację lektora w 24 h); pusty tekst, gdy ich nie ma.
-    bookings: bookings.length ? `\n${t("purchase.email.bookings")}\n${bookingLines(bookings)}\n` : "",
+    bookings: bookings.length ? `\n${t("purchase.email.bookings")}\n${await bookingLines(bookings)}\n` : "",
     consent: t(`purchase.consent.${consentKind}`),
     consentAt: consentAt ? formatDate(consentAt) : "",
     name: user.name,
@@ -377,12 +380,12 @@ async function notifyNewPurchase(userId: string, product: string, amount: number
   );
 }
 
-type Booking = { id: number; meeting1_at: string; approval_deadline: number | null };
+type Booking = { id: number; meeting1_at: string; approval_deadline: number | null; podcast_id: string | null };
 
 /** Rezerwacje utworzone z zakupu (po sesji Stripe). */
 async function purchaseBookings(sessionId: string) {
   const { results } = await env.DB.prepare(
-    `SELECT id, meeting1_at, approval_deadline FROM lesson_requests
+    `SELECT id, meeting1_at, approval_deadline, podcast_id FROM lesson_requests
      WHERE purchase_id = (SELECT id FROM purchases WHERE stripe_session_id = ?) AND status = 'pending' ORDER BY start_ts`,
   )
     .bind(sessionId)
@@ -390,7 +393,6 @@ async function purchaseBookings(sessionId: string) {
   return results;
 }
 
-export const bookingLines = (rows: { meeting1_at: string }[]) => rows.map((r) => `- ${formatMeeting(r.meeting1_at)}`).join("\n");
 
 /**
  * Nowa rezerwacja z zakupu: e-mail do kontakt@ z terminami i czasem na decyzję. Jeśli części terminów nie udało się
@@ -407,7 +409,7 @@ async function notifyBookings(userId: string, product: string, bookings: Booking
       name: user.name,
       email: user.email,
       product: await productName(product),
-      dates: bookingLines(bookings) || "—",
+      dates: (await bookingLines(bookings)) || "—",
       n: bookings.length,
       lessons,
       deadline: deadline ? formatDateTime(deadline) : "",

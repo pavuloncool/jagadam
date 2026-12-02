@@ -140,6 +140,9 @@ export default async function CatalogPage({
               <p>
                 <Link className="button" href={`/podcast/${encodeURIComponent(p._id)}`}>
                   {t("catalog.listen")}
+                </Link>{" "}
+                <Link className="button" href={`/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}`}>
+                  {t("catalog.addLesson")}
                 </Link>
               </p>
             </article>

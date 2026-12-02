@@ -47,26 +47,27 @@ Sekrety (wpisuje właściciel, nie Claude): `RESEND_API_KEY` (tylko wysyłka), `
 | Podcast z biblioteki | 49 zł | Dostęp do jednego podcastu z ćwiczeniami |
 | Koszyk podcastów | n × 49 zł × (1 − rabat(n)) | Kilka podcastów jednym zakupem; rabat(n) = 20% × (1 − e^(−(n−1)/3)) (2 szt. 92,44 zł, 4 szt. 171,22 zł, 8 szt. 321,20 zł; nigdy ponad 20%). Parametry `CART_DISCOUNT_MAX`, `CART_DISCOUNT_K` w `wrangler.jsonc`. |
 | Podcast + lekcja | 129 zł | Podcast + 1 lekcja 50'. To też „lekcja próbna” za pełną cenę. |
+| Lekcja do podcastu | 80 zł | 1 lekcja 50' do podcastu, który kursant już ma (kupiony albo z prezentu, nie demo); bez limitu na podcast; termin przy zakupie, okno 4 tygodnie (decyzja 2.12.2026) |
 | Pakiet 4 | 490 zł | 4 × (podcast + lekcja 50'): podcasty i terminy wybierane przy zakupie, lekcje w 4 tygodniach |
 | Pakiet 8 | 940 zł | 8 × (podcast + lekcja 50'), lekcje w 8 tygodniach |
 | „Podcasty i lekcje specjalnie dla Ciebie” | od 99 zł / podcast; od 199 zł / podcast z lekcją; albo oferta indywidualna | Zamówienie przez formularz (Flow 5) |
 | Demo | 0 zł | Jeden darmowy podcast demo. Żadna pełna treść nie jest za darmo. |
 
-**Lekcja = jedno spotkanie z lektorem, 50 minut** (spotkania 30' nie ma; `lesson_requests.meeting2_at` nieużywane). Nie ma lekcji bez podcastu. **Kontynuacji nie ma** (lekcja próbna za pełną cenę, potem lekcje na sztuki albo tańszy pakiet; bez odliczeń).
+**Lekcja = jedno spotkanie z lektorem, 50 minut** (spotkania 30' nie ma; `lesson_requests.meeting2_at` nieużywane). Nie ma lekcji bez podcastu: każda rezerwacja ma `lesson_requests.podcast_id`, a samodzielnego produktu „lekcja” nie ma (tylko „Lekcja do podcastu”). **Kontynuacji nie ma** (lekcja próbna za pełną cenę, potem lekcje na sztuki albo tańszy pakiet; bez odliczeń).
 
-Ceny trzymamy w Stripe (Products/Prices, `scripts/stripe-setup.mjs`, `lookup_key`: `jagadam_podcast`, `jagadam_podcast_lesson_129`, `jagadam_lesson_package_490`, `jagadam_lesson_package8_940`; stare 149/549/400 zarchiwizowane); w kodzie tylko `price_id` w `wrangler.jsonc`. Koszyk i oferta: `price_data` liczone na serwerze. Opisy produktów w Sanity.
+Ceny trzymamy w Stripe (Products/Prices, `scripts/stripe-setup.mjs`, `lookup_key`: `jagadam_podcast`, `jagadam_podcast_lesson_129`, `jagadam_lesson_package_490`, `jagadam_lesson_package8_940`, `jagadam_lesson_addon_80`; stare 149/549/400 zarchiwizowane); w kodzie tylko `price_id` w `wrangler.jsonc`. Koszyk i oferta: `price_data` liczone na serwerze. Opisy produktów w Sanity.
 
 ---
 
-## 4. Model danych D1 (stan po migracji 0016)
+## 4. Model danych D1 (stan po migracji 0018)
 
 - `users`: tabele Better Auth + `role`, `referralCode`, `referredByUserId`, `referredAt`, `marketingConsent`, wersje dokumentów, `lastLoginAt`, `level` / `levelDeclaredAt` / `levelVerifiedAt`, `signupIp` / `signupIpAt` (tylko do oceny polecenia samego siebie, kasowane po 60 dniach).
-- `purchases`: `stripe_session_id`, `stripe_payment_intent`, `product_type` (`podcast`, `podcast_lesson`, `lesson_package`, `lesson_package8`, `podcast_cart`, `custom_offer`), `amount_pln`, `status` (`paid` | `refunded` | `needs_review`), `lessons_granted`, `refunded_amount`, `dispute_status`, `consent_kind`, `card_fingerprint`, `referral_credit_id`, `offer_id`.
+- `purchases`: `stripe_session_id`, `stripe_payment_intent`, `product_type` (`podcast`, `podcast_lesson`, `lesson_addon`, `lesson_package`, `lesson_package8`, `podcast_cart`, `custom_offer`), `amount_pln`, `status` (`paid` | `refunded` | `needs_review`), `lessons_granted`, `refunded_amount`, `dispute_status`, `consent_kind`, `card_fingerprint`, `referral_credit_id`, `offer_id`.
 - `purchase_refunds`: każdy refund Stripe raz (`refund_id`, `kind`: withdrawal / fault / full / manual, kwota, zabrane lekcje).
 - `checkout_drafts`: szkic zakupu przed Stripe (podcasty, liczba lekcji, kwota i wartość katalogowa koszyka); metadane Checkout niosą tylko `draft_id`.
 - `entitlements`: `user_id`, `podcast_id` (= `_id` w Sanity), `source` (`purchase` | `gift` | `demo`), `purchase_id`.
 - `lesson_balance` + `lesson_ledger` (historia: purchase, refund, gift, used, forfeited, expired, opening) + `lesson_grants` (transze z datą końca okna; suma `qty − expired` = `lessons_total`; `scripts/check-lessons.sql` sprawdza spójność).
-- `lesson_requests` = rezerwacje: `held` (trzymane na czas płatności) → `pending` (czeka na akceptację, `approval_deadline`) → `scheduled` → `done` / `forfeited` / `cancelled`; `start_ts` (UTC), `day` i `meeting1_at` (czas Warszawy), `purchase_id`, `draft_id`, `reschedule_*`; unikalny indeks na początku aktywnej rezerwacji.
+- `lesson_requests` = rezerwacje: `held` (trzymane na czas płatności) → `pending` (czeka na akceptację, `approval_deadline`) → `scheduled` → `done` / `forfeited` / `cancelled`; `start_ts` (UTC), `day` i `meeting1_at` (czas Warszawy), `purchase_id`, `draft_id`, `podcast_id` (podcast lekcji, migracja 0018; NULL tylko w starych wierszach), `reschedule_*`; unikalny indeks na początku aktywnej rezerwacji.
 - `schedule_settings`, `schedule_rules` (godziny pracy), `schedule_exceptions` (urlop); `batch_guard` (wycofanie batcha D1).
 - `cart_items`; `referral_credits` (kod 100 zł: held / issuing / issued / none); `referral_rewards` pusta (stare nagrody, zostaje przez klucze obce).
 - `exercises`, `exercise_attempts`, `playback_progress`, `leads`, `offers`, `podcast_sale`, `podcast_numbers`, `stripe_events` (idempotencja).
@@ -177,6 +178,10 @@ Decyzje właściciela: własna logika (bez Cal.com i Google API); zajętość z 
 - **Zakup = wybór + rezerwacja + płatność** (`/zakup/[product]`, `lib/purchaseFlow.ts`): wszystkie lekcje rezerwowane przy zakupie w oknie 4 tygodni (pakiet 8: 8). Terminy trzymane 30 min (`held`, `hold_expires_at` = `expires_at` sesji Stripe); BLIK/P24 trzymane do wyniku płatności; `checkout.session.expired` / `async_payment_failed` i cron zwalniają. Bez podwójnej rezerwacji: warunek nakładania (z przerwą) i limit dzienny w SQL + unikalny indeks + strażnik batcha (`lib/calendar.ts`).
 - **Akceptacja w 24 h** (`lib/bookings.ts`): opłacona rezerwacja czeka; e-mail do `kontakt@`; odrzucenie albo brak decyzji (cron co 10 min) = automatyczny pełny zwrot zakupu z winy lektora (z podcastami). Rezerwacja z puli (bez zakupu) przy odrzuceniu wraca do puli.
 - **Moje konto:** terminy ze statusem; zmiana terminu ≥ 24 h przed, raz na lekcję, w oknie zakupu, za akceptacją (do decyzji stary termin; bez decyzji do starego terminu → zostaje stary); anulowanie ≥ 24 h → lekcja wraca do puli, < 24 h → przepada (`forfeited`); nieobecność (admin) → przepada; e-mail o przepadku 10 min po planowanym początku. Lekcje bez rezerwacji przy zakupie (prezent, oferta, zwolnione anulowaniem) kursant rezerwuje sam (`/konto/termin`).
+
+### Etap 10: lekcja do podcastu i podcast przy rezerwacji (zrealizowane 2.12.2026, migracja 0018)
+- **Lekcja do podcastu** (`lesson_addon`, `lib/products.ts` z `ownedPodcast: true`, cena `STRIPE_PRICE_LESSON_ADDON`): przycisk „Dokup lekcję” w „Twoje podcasty” i na „Moje konto” (bez demo) → `/zakup/lesson_addon?podcast=<id>` → termin → płatność. `chooseOwnedPodcast` (`lib/purchaseFlow.ts`) wymaga podcastu w `entitlements` z `source` purchase/gift, bez sprawdzania wystawienia. Webhook nie nadaje `entitlements` (podcast tylko w `purchases.podcast_id`), więc zwrot nie zabiera podcastu. Zwrot przy odstąpieniu = wartość lekcji (`catalogValue`).
+- **Podcast przy każdej rezerwacji** (`lesson_requests.podcast_id`; `lib/ownedPodcasts.ts`: `listOwnedPodcasts`, `podcastLabels`, `bookingLines`): zakup jednego podcastu przypisuje go sam; pakiet: select przy każdym terminie na podsumowaniu (`pair_<start>`, `pairSlots`: każdy podcast dokładnie raz); rezerwacja z puli (`/konto/termin`) i ręczne umówienie admina: wymagany podcast z konta (bez podcastu poza demo rezerwacji z puli nie ma). Zmiana terminu zostawia podcast. Podcast widać w `/admin/kalendarz`, `/admin`, karcie kursanta, e-mailach do `kontakt@`, wydarzeniu Google i zaproszeniu `.ics`, na „Moje konto”.
 
 ### Etap 9: koszyk podcastów (zrealizowane 1.12.2026, migracja 0016)
 `cart_items`, `/koszyk`, `lib/cart.ts`; „Do koszyka” obok „Kup podcast”. Cena liczona na serwerze (rozdz. 3), Checkout z `price_data` bez kuponu, `product_type = podcast_cart`; webhook nadaje wszystkie podcasty ze szkicu i czyści koszyk.

@@ -3,6 +3,7 @@ import { CANCEL_NOTICE_SEC, releaseStaleHoldsStmt } from "@/lib/calendar";
 import { syncCalendars } from "@/lib/calendarSync";
 import { sendTemplateEmail } from "@/lib/email";
 import { formatMeeting } from "@/lib/lessons";
+import { bookingLines, podcastLabels } from "@/lib/ownedPodcasts";
 import { getUser } from "@/lib/purchases";
 import { fullRefund } from "@/lib/refunds";
 import { formatPLN } from "@/lib/stripe";
@@ -29,6 +30,7 @@ export type BookingRow = {
   reschedule_to: string | null;
   reschedule_ts: number | null;
   reschedule_count: number;
+  podcast_id: string | null;
 };
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -128,13 +130,13 @@ export async function acceptBooking(id: number) {
   const { results } = await env.DB.prepare(
     `UPDATE lesson_requests SET status = 'scheduled', approval_deadline = NULL, decided_at = unixepoch(), updated_at = unixepoch()
      WHERE status = 'pending' AND (id = ?1 OR (?2 IS NOT NULL AND draft_id = ?2))
-     RETURNING meeting1_at`,
+     RETURNING meeting1_at, podcast_id`,
   )
     .bind(id, b.draft_id)
-    .all<{ meeting1_at: string }>();
+    .all<{ meeting1_at: string; podcast_id: string | null }>();
   if (results.length > 0) {
     syncSoon();
-    waitUntil(notifyStudent("booking.accepted", b, { dates: lines(results) }).catch((e) => console.error("[bookings]", e)));
+    waitUntil(notifyStudent("booking.accepted", b, { dates: await bookingLines(results) }).catch((e) => console.error("[bookings]", e)));
   }
   return results.length;
 }
@@ -148,10 +150,11 @@ export async function rejectBooking(id: number, reason: "rejected" | "timeout") 
   if (!b || b.status !== "pending") return "none" as const;
   if (b.draft_id && b.purchase_id) {
     const dates = await env.DB.prepare(
-      "SELECT meeting1_at FROM lesson_requests WHERE draft_id = ? AND status IN ('pending', 'scheduled') ORDER BY start_ts",
+      "SELECT meeting1_at, podcast_id FROM lesson_requests WHERE draft_id = ? AND status IN ('pending', 'scheduled') ORDER BY start_ts",
     )
       .bind(b.draft_id)
-      .all<{ meeting1_at: string }>();
+      .all<{ meeting1_at: string; podcast_id: string | null }>();
+    const dateLines = await bookingLines(dates.results);
     const paid = await env.DB.prepare("SELECT amount_pln - refunded_amount AS left FROM purchases WHERE id = ?")
       .bind(b.purchase_id)
       .first<{ left: number }>();
@@ -159,7 +162,7 @@ export async function rejectBooking(id: number, reason: "rejected" | "timeout") 
     if (r !== "done") return r;
     syncSoon();
     waitUntil(
-      notifyStudent(`booking.${reason}`, b, { dates: lines(dates.results), amount: formatPLN(paid?.left ?? 0) }).catch((e) =>
+      notifyStudent(`booking.${reason}`, b, { dates: dateLines, amount: formatPLN(paid?.left ?? 0) }).catch((e) =>
         console.error("[bookings]", e),
       ),
     );
@@ -254,17 +257,21 @@ export async function bookingsCron() {
 
 // --- E-maile ------------------------------------------------------------------------------
 
-const lines = (rows: { meeting1_at: string }[]) => rows.map((r) => `- ${formatMeeting(r.meeting1_at)}`).join("\n");
-
 async function notifyStudent(key: string, b: { user_id: string }, vars: Record<string, string>) {
   const user = await getUser(b.user_id);
   if (!user) return;
   await sendTemplateEmail(key, user.email, { name: user.name, url: url("/konto#lekcje"), ...vars });
 }
 
-export async function notifyAdmin(key: string, b: { user_id: string; meeting1_at: string; reschedule_to?: string | null }, vars: Record<string, string> = {}) {
+export async function notifyAdmin(
+  key: string,
+  b: { user_id: string; meeting1_at: string; reschedule_to?: string | null; podcast_id?: string | null },
+  vars: Record<string, string> = {},
+) {
   const user = await getUser(b.user_id);
   if (!user) return;
+  // Którego podcastu dotyczy lekcja („P-007 · Tytuł”); „—” w starych rezerwacjach bez podcastu.
+  const podcast = b.podcast_id ? ((await podcastLabels([b.podcast_id])).get(b.podcast_id) ?? b.podcast_id) : "—";
   await sendTemplateEmail(
     key,
     env.CONTACT_EMAIL,
@@ -273,6 +280,7 @@ export async function notifyAdmin(key: string, b: { user_id: string; meeting1_at
       email: user.email,
       date: formatMeeting(b.meeting1_at),
       to: b.reschedule_to ? formatMeeting(b.reschedule_to) : "",
+      podcast,
       url: url("/admin/kalendarz"),
       ...vars,
     },

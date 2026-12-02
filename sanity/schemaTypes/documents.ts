@@ -137,6 +137,7 @@ export const product = defineType({
           { title: "Podcast + lekcja 50'", value: "podcast_lesson" },
           { title: "Pakiet 4 × (podcast + lekcja)", value: "lesson_package" },
           { title: "Pakiet 8 × (podcast + lekcja)", value: "lesson_package8" },
+          { title: "Lekcja 50' do posiadanego podcastu", value: "lesson_addon" },
           { title: "Koszyk podcastów (cena z rabatem liczona w aplikacji)", value: "podcast_cart" },
           { title: "Podcasty i lekcje specjalnie dla Ciebie", value: "custom_offer" },
         ],

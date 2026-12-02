@@ -1,3 +1,4 @@
+import { podcastLabels } from "@/lib/ownedPodcasts";
 import { env } from "cloudflare:workers";
 import { getSettings } from "@/lib/calendar";
 import { sendTemplateEmail } from "@/lib/email";
@@ -28,6 +29,7 @@ type Row = {
   name: string;
   email: string;
   product_type: string | null;
+  podcast_id: string | null;
 };
 
 const ACTIVE_OR_GONE = `(
@@ -39,14 +41,20 @@ const ACTIVE_OR_GONE = `(
 export async function syncCalendars() {
   const { results } = await env.DB.prepare(
     `SELECT r.id, r.status, r.start_ts, r.meeting1_at, r.gcal_synced_start, r.ics_sent_start, r.ics_seq,
-            r.user_id, u.name, u.email, p.product_type
+            r.user_id, u.name, u.email, p.product_type, r.podcast_id
      FROM lesson_requests r JOIN users u ON u.id = r.user_id LEFT JOIN purchases p ON p.id = r.purchase_id
      WHERE r.start_ts IS NOT NULL AND ${ACTIVE_OR_GONE}
      ORDER BY r.start_ts LIMIT 50`,
   ).all<Row>();
   if (results.length === 0) return { google: 0, invites: 0, errors: 0 };
 
-  const [t, settings] = await Promise.all([getT(DEFAULT_LOCALE, { preview: false }), getSettings()]);
+  const [t, settings, labels] = await Promise.all([
+    getT(DEFAULT_LOCALE, { preview: false }),
+    getSettings(),
+    podcastLabels(results.map((r) => r.podcast_id)),
+  ]);
+  // Którego podcastu dotyczy lekcja (w opisie wydarzenia i w zaproszeniu); „—” w starych rezerwacjach.
+  const podcastOf = (r: Row) => (r.podcast_id ? (labels.get(r.podcast_id) ?? r.podcast_id) : "—");
   const L = settings.lesson_min * 60;
   const gcal = gcalConfigured();
   let google = 0;
@@ -63,9 +71,10 @@ export async function syncCalendars() {
             id: r.id,
             start: r.start_ts,
             end: r.start_ts + L,
-            title: t("calendar.ownerTitle", { name: r.name }),
+            title: t("calendar.ownerTitle", { name: r.name, podcast: podcastOf(r) }),
             description: t("calendar.ownerDescription", {
               name: r.name,
+              podcast: podcastOf(r),
               email: r.email,
               url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${r.user_id}#lekcje`,
             }),
@@ -99,7 +108,7 @@ export async function syncCalendars() {
           start: r.start_ts,
           end: r.start_ts + L,
           title: t("calendar.eventTitle"),
-          description: t("calendar.eventDescription", { url: `${env.BETTER_AUTH_URL}/konto#lekcje` }),
+          description: t("calendar.eventDescription", { url: `${env.BETTER_AUTH_URL}/konto#lekcje`, podcast: podcastOf(r) }),
           organizer: env.CONTACT_EMAIL,
           organizerName: "Jagadam",
           attendee: r.email,
@@ -109,7 +118,7 @@ export async function syncCalendars() {
         await sendTemplateEmail(
           active ? "booking.invite" : "booking.inviteCancel",
           r.email,
-          { name: r.name, date: formatMeeting(r.meeting1_at), url: `${env.BETTER_AUTH_URL}/konto#lekcje` },
+          { name: r.name, date: formatMeeting(r.meeting1_at), podcast: podcastOf(r), url: `${env.BETTER_AUTH_URL}/konto#lekcje` },
           undefined,
           undefined,
           [

@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
+import { podcastLabels } from "@/lib/ownedPodcasts";
 import { formatDate } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
 import { LEVELS } from "@/lib/level";
@@ -32,9 +33,9 @@ export default async function AdminHome() {
        WHERE r.status = 'new' ORDER BY r.created_at DESC LIMIT 50`,
     ).all<{ id: number; created_at: number; message: string | null; user_id: string; name: string }>(),
     env.DB.prepare(
-      `SELECT r.id, r.meeting1_at, u.id AS user_id, u.name FROM lesson_requests r JOIN users u ON u.id = r.user_id
+      `SELECT r.id, r.meeting1_at, r.podcast_id, u.id AS user_id, u.name FROM lesson_requests r JOIN users u ON u.id = r.user_id
        WHERE r.status = 'scheduled' AND r.start_ts > unixepoch() - 3600 ORDER BY r.start_ts LIMIT 50`,
-    ).all<{ id: number; meeting1_at: string; user_id: string; name: string }>(),
+    ).all<{ id: number; meeting1_at: string; podcast_id: string | null; user_id: string; name: string }>(),
     // Zapotrzebowanie na podcasty: kursanci wg poziomu (pakiet 8 potrzebuje 8 nieposiadanych podcastów z poziomu).
     env.DB.prepare(
       `SELECT u.level, COUNT(*) AS students FROM users u
@@ -44,6 +45,7 @@ export default async function AdminHome() {
     getOnSaleIds(),
   ]);
   const byLevel = new Map(levelRows.results.map((r) => [r.level, r]));
+  const labels = await podcastLabels(scheduled.results.map((r) => r.podcast_id));
 
   return (
     <>
@@ -72,7 +74,8 @@ export default async function AdminHome() {
             {scheduled.results.map((r) => (
               <li key={r.id}>
                 {formatMeeting(r.meeting1_at)} (50 min) ·{" "}
-                <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link>
+                <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link> ·{" "}
+                {t("admin.calendar.podcast", { podcast: (r.podcast_id && labels.get(r.podcast_id)) || "—" })}
               </li>
             ))}
           </ul>

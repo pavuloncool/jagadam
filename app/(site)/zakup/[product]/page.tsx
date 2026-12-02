@@ -7,7 +7,7 @@ import { formatMeeting } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
 import { PRODUCTS, isProductKey, type ProductKey } from "@/lib/products";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
-import { chooseSlots, choosePodcasts, parseStarts, podcastsNeeded, slotSpanSec, windowEnd } from "@/lib/purchaseFlow";
+import { chooseSlots, choosePodcasts, parsePairs, parseStarts, podcastsNeeded, slotSpanSec, windowEnd } from "@/lib/purchaseFlow";
 import { compatibleSlots } from "@/lib/slotConflicts";
 import { windowWeeks } from "@/lib/validity";
 import CreditOption from "../../_components/CreditOption";
@@ -21,7 +21,10 @@ import { getSession } from "@/lib/session";
  * 2) terminy wszystkich lekcji (50'), 3) podsumowanie, zgoda i płatność. Stan kroków w adresie (GET),
  * każdy krok sprawdzany po stronie serwera; /api/checkout sprawdza wszystko jeszcze raz.
  */
-type Search = { podcast?: string | string[]; slot?: string | string[]; error?: string; tydzien?: string };
+type Search = { podcast?: string | string[]; slot?: string | string[]; error?: string; tydzien?: string } & Record<
+  string,
+  string | string[] | undefined
+>;
 const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 
 function query(product: ProductKey, podcasts: string[], slots: number[], extra: Record<string, string> = {}) {
@@ -98,11 +101,13 @@ export default async function PurchasePage({
       );
     }
     // Pojedynczy podcast wybiera się w katalogu: nieprawidłowy albo posiadany → katalog.
+    // Lekcja do podcastu: podcast musi być na koncie (przycisk „Dokup lekcję” w katalogu i na koncie).
     if (cfg.picks === 0) {
+      const msg = cfg.ownedPodcast ? "purchase.errNotOwned" : choice.reason === "owned" ? "purchase.errOwned" : "purchase.errNotForSale";
       return (
         <main>
           {header}
-          <p className="notice">{t(choice.reason === "owned" ? "purchase.errOwned" : "purchase.errNotForSale")}</p>
+          <p className="notice">{t(msg)}</p>
           <p>
             <Link href="/podcasty">{t("purchase.backToCatalog")}</Link>
           </p>
@@ -132,6 +137,8 @@ export default async function PurchasePage({
   }
   const chosen = choice.podcasts;
   const numbers = await getPodcastNumbers(chosen.map((p) => p._id));
+  const podcastLabel = (p: (typeof chosen)[number]) => `${numbers.get(p._id) ?? p._id} · ${pick(p.title) ?? p._id}`;
+  const pairs = parsePairs(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string"));
   const podcastsList = (
     <ul>
       {chosen.map((p) => (
@@ -217,7 +224,10 @@ export default async function PurchasePage({
           <h2>{t("purchase.step.slotsChosen")}</h2>
           <ul>
             {slots.map((s) => (
-              <li key={s.start}>{t("purchase.slotLine", { date: formatMeeting(s.local) })}</li>
+              <li key={s.start}>
+                {t("purchase.slotLine", { date: formatMeeting(s.local) })}
+                {chosen.length === 1 && <small className="muted"> · {podcastLabel(chosen[0])}</small>}
+              </li>
             ))}
           </ul>
           <p className="muted">{t("purchase.approvalNote")}</p>
@@ -234,6 +244,23 @@ export default async function PurchasePage({
         {slots.map((s) => (
           <input key={s.start} type="hidden" name="slot" value={s.start} />
         ))}
+        {chosen.length > 1 && slots.length > 0 && (
+          <fieldset>
+            <legend>{t("purchase.slotPodcast")}</legend>
+            {slots.map((s, i) => (
+              <label key={s.start}>
+                {formatMeeting(s.local)}{" "}
+                <select name={`pair_${s.start}`} required defaultValue={pairs.get(s.start) ?? chosen[i]?._id}>
+                  {chosen.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {podcastLabel(p)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <label className="check">
           <input type="checkbox" name="consent" required />
           <span>{t(cfg.lessons > 0 ? "purchase.consent.lessons" : "purchase.consent.podcast")}</span>

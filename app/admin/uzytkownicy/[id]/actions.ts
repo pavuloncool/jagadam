@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
 import { CAN_SCHEDULE_SQL, isMeetingTime } from "@/lib/lessons";
 import { fromWarsaw } from "@/lib/tz";
+import { ownsPodcast } from "@/lib/ownedPodcasts";
 import { syncSoon } from "@/lib/bookings";
 import { isLevel } from "@/lib/level";
 import { refundPurchase, type RefundResult } from "@/lib/refunds";
@@ -103,18 +104,26 @@ export async function scheduleLesson(userId: string, requestId: number | null, f
   if (!isMeetingTime(m1)) {
     redirect(back(userId, { error: "admin.schedule.errDate" }));
   }
+  // Lekcja dotyczy podcastu z konta kursanta. Zmiana samego terminu (potwierdzenie bez pola) zostawia podcast.
+  const podcast = form.get("podcast");
+  const podcastId = typeof podcast === "string" && podcast ? podcast : null;
+  const podcastOk = podcastId
+    ? await ownsPodcast(userId, podcastId)
+    : !form.has("podcast") && requestId !== null; // potwierdzenie zmiany terminu umówionej lekcji
+  if (!podcastOk) redirect(back(userId, { error: "admin.schedule.errPodcast" }));
   // Termin wpisany przez admina: bez akceptacji (od razu umówiony), w kalendarzu jak każda rezerwacja.
   const start = fromWarsaw(m1);
   const day = m1.slice(0, 10);
   const res = await (requestId === null
       ? env.DB.prepare(
-          `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, updated_at)
-           SELECT ?, 'scheduled', ?, ?, ?, unixepoch() WHERE ${CAN_SCHEDULE_SQL}`,
-        ).bind(userId, m1, start, day, userId, userId)
+          `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, podcast_id, updated_at)
+           SELECT ?, 'scheduled', ?, ?, ?, ?, unixepoch() WHERE ${CAN_SCHEDULE_SQL}`,
+        ).bind(userId, m1, start, day, podcastId, userId, userId)
       : env.DB.prepare(
-          `UPDATE lesson_requests SET status = 'scheduled', meeting1_at = ?, start_ts = ?, day = ?, updated_at = unixepoch()
+          `UPDATE lesson_requests SET status = 'scheduled', meeting1_at = ?, start_ts = ?, day = ?,
+             podcast_id = COALESCE(?, podcast_id), updated_at = unixepoch()
            WHERE id = ? AND user_id = ? AND (status = 'scheduled' OR (status = 'new' AND ${CAN_SCHEDULE_SQL}))`,
-        ).bind(m1, start, day, requestId, userId, userId, userId)
+        ).bind(m1, start, day, podcastId, requestId, userId, userId, userId)
     )
     .run()
     .catch((e) => {
