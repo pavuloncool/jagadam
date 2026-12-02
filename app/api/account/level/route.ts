@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
 import { isLevel } from "@/lib/level";
-import { getOpenLevelRequest } from "@/lib/levelRequests";
 
 /**
  * Kursant deklaruje albo zmienia poziom w „Moje konto”. Zmiana poziomu kasuje potwierdzenie lektora
  * (deklaracja znów jest na odpowiedzialność kursanta); ten sam poziom niczego nie zmienia.
+ * Tylko konto z poziomem: brak poziomu ustala lektor (zgłoszenie z „Moje konto”).
  */
 export async function POST(request: Request) {
   const session = await getAuth().api.getSession({ headers: request.headers });
@@ -13,11 +13,10 @@ export async function POST(request: Request) {
   const back = (param: string) => Response.redirect(new URL(`/konto?${param}#poziom`, request.url), 303);
   const level = (await request.formData()).get("level");
   if (!isLevel(level)) return back("error=account.level.errInvalid");
-  // Po zgłoszeniu „ustalmy mój poziom” poziom ustawia wyłącznie lektor.
-  if (await getOpenLevelRequest(session.user.id)) return back("error=account.levelRequest.errExists");
+  // Konto bez poziomu („Zgłoś się do nas”) poziomu sam nie ustawia: robi to lektor po zgłoszeniu.
   await env.DB.prepare(
     `UPDATE users SET level = ?, levelDeclaredAt = ?, levelVerifiedAt = NULL
-     WHERE id = ? AND (level IS NULL OR level != ?)`,
+     WHERE id = ? AND level IS NOT NULL AND level != ?`,
   )
     .bind(level, new Date().toISOString(), session.user.id, level)
     .run();

@@ -128,7 +128,7 @@ export default async function AccountPage({
             <button type="submit">{t("account.levelRequest.submit")}</button>
           </form>
         )}
-        {!levelRequest && (
+        {level.level && (
         <form method="post" action="/api/account/level" className="row">
           <select name="level" required defaultValue={level.level ?? ""}>
             <option value="" disabled>
@@ -143,7 +143,7 @@ export default async function AccountPage({
           <button type="submit">{t("account.level.change")}</button>
         </form>
         )}
-        {!levelRequest && <p className="muted">{t("account.level.note")}</p>}
+        {level.level && <p className="muted">{t("account.level.note")}</p>}
       </section>
 
       {pending && (
