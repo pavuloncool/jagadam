@@ -160,22 +160,33 @@ export async function rejectBooking(id: number, reason: "rejected" | "timeout") 
       .first<{ left: number }>();
     const r = await fullRefund(b.purchase_id);
     if (r !== "done") return r;
+    // Powód anulowania (panel kalendarza: „Lekcje niepotwierdzone – suma … zwrócona …”).
+    await env.DB.prepare(
+      `UPDATE lesson_requests SET cancel_reason = ?, decided_at = COALESCE(decided_at, unixepoch())
+       WHERE draft_id = ? AND status = 'cancelled' AND cancel_reason IS NULL`,
+    )
+      .bind(reason, b.draft_id)
+      .run();
     syncSoon();
-    waitUntil(
-      notifyStudent(`booking.${reason}`, b, { dates: dateLines, amount: formatPLN(paid?.left ?? 0) }).catch((e) =>
-        console.error("[bookings]", e),
-      ),
-    );
+    const amount = formatPLN(paid?.left ?? 0);
+    waitUntil(notifyStudent(`booking.${reason}`, b, { dates: dateLines, amount }).catch((e) => console.error("[bookings]", e)));
+    // Brak decyzji: lektor nic nie kliknął, więc musi się dowiedzieć o zwrocie z e-maila.
+    if (reason === "timeout") {
+      waitUntil(notifyAdmin("admin.bookingTimeout", b, { dates: dateLines, amount }).catch((e) => console.error("[bookings]", e)));
+    }
     return "refunded" as const;
   }
   const res = await env.DB.prepare(
-    `UPDATE lesson_requests SET status = 'cancelled', decided_at = unixepoch(), updated_at = unixepoch()
+    `UPDATE lesson_requests SET status = 'cancelled', cancel_reason = ?, decided_at = unixepoch(), updated_at = unixepoch()
      WHERE id = ? AND status = 'pending'`,
   )
-    .bind(id)
+    .bind(reason, id)
     .run();
   if (res.meta.changes === 1) {
     waitUntil(notifyStudent("booking.rejectedPool", b, { date: formatMeeting(b.meeting1_at) }).catch((e) => console.error("[bookings]", e)));
+    if (reason === "timeout") {
+      waitUntil(notifyAdmin("admin.bookingTimeoutPool", b).catch((e) => console.error("[bookings]", e)));
+    }
   }
   return "cancelled" as const;
 }

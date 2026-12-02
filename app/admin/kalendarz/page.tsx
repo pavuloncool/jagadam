@@ -6,6 +6,7 @@ import { formatMeeting } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
 import { podcastLabels } from "@/lib/ownedPodcasts";
 import { getT } from "@/lib/sanity";
+import { formatPLN } from "@/lib/stripe";
 import { minToHm, toWarsaw } from "@/lib/tz";
 import ConfirmBox from "@/app/_components/ConfirmBox";
 import {
@@ -43,7 +44,7 @@ export default async function AdminCalendar({
   const sp = await searchParams;
   const ok = messageKey(sp.ok, ["admin.calendar."]);
   const error = messageKey(sp.error, ["admin.calendar.", "admin.refund."]);
-  const [t, settings, rules, exceptions, status, rows] = await Promise.all([
+  const [t, settings, rules, exceptions, status, rows, timeouts] = await Promise.all([
     getT(),
     getSettings(),
     getRules(),
@@ -56,16 +57,39 @@ export default async function AdminCalendar({
        WHERE r.status IN ('pending', 'scheduled') AND r.start_ts > unixepoch() - 86400
        ORDER BY r.start_ts`,
     ).all<Row & { status: string }>(),
+    // Rezerwacje bez decyzji w 24 h z ostatnich 14 dni (cron zwrócił zakup albo lekcja wróciła do puli).
+    env.DB.prepare(
+      `SELECT r.id, r.user_id, u.name, r.meeting1_at, r.draft_id, r.purchase_id, r.podcast_id, r.decided_at,
+              (SELECT SUM(f.amount) FROM purchase_refunds f WHERE f.purchase_id = r.purchase_id AND f.kind = 'full') AS refunded
+       FROM lesson_requests r JOIN users u ON u.id = r.user_id
+       WHERE r.cancel_reason = 'timeout' AND r.decided_at > unixepoch() - 14 * 86400
+       ORDER BY r.decided_at DESC, r.start_ts`,
+    ).all<{
+      id: number;
+      user_id: string;
+      name: string;
+      meeting1_at: string;
+      draft_id: number | null;
+      purchase_id: number | null;
+      podcast_id: string | null;
+      decided_at: number;
+      refunded: number | null;
+    }>(),
   ]);
   const now = Math.floor(Date.now() / 1000);
   // Którego podcastu dotyczy lekcja: „P-007 · Tytuł” („—” w starych rezerwacjach bez podcastu).
-  const labels = await podcastLabels(rows.results.map((r) => r.podcast_id));
-  const podcast = (r: Row) => (r.podcast_id ? (labels.get(r.podcast_id) ?? r.podcast_id) : "—");
+  const labels = await podcastLabels([...rows.results, ...timeouts.results].map((r) => r.podcast_id));
+  const podcast = (r: Pick<Row, "podcast_id">) => (r.podcast_id ? (labels.get(r.podcast_id) ?? r.podcast_id) : "—");
   // Rezerwacje z jednego zakupu decydujemy razem (akceptacja/odrzucenie całego zakupu).
   const pending = new Map<string, (Row & { status: string })[]>();
   for (const r of rows.results.filter((x) => x.status === "pending")) {
     const key = r.draft_id ? `d${r.draft_id}` : `r${r.id}`;
     pending.set(key, [...(pending.get(key) ?? []), r]);
+  }
+  const timedOut = new Map<string, typeof timeouts.results>();
+  for (const r of timeouts.results) {
+    const key = r.draft_id ? `d${r.draft_id}` : `r${r.id}`;
+    timedOut.set(key, [...(timedOut.get(key) ?? []), r]);
   }
   const reschedules = rows.results.filter((x) => x.status === "scheduled" && x.reschedule_to);
   const upcoming = rows.results.filter((x) => x.status === "scheduled").slice(0, 40);
@@ -176,6 +200,35 @@ export default async function AdminCalendar({
           );
         })}
       </section>
+
+      {timedOut.size > 0 && (
+        <section>
+          <h2>{t("admin.calendar.timeoutTitle")}</h2>
+          {[...timedOut.values()].map((group) => {
+            const first = group[0];
+            return (
+              <article key={first.id} className="card">
+                <p>
+                  {first.draft_id
+                    ? t("admin.calendar.timeoutRefund", { suma: formatPLN(first.refunded ?? 0), kursant: first.name })
+                    : t("admin.calendar.timeoutPool", { kursant: first.name })}
+                </p>
+                <ul>
+                  {group.map((r) => (
+                    <li key={r.id}>
+                      {formatMeeting(r.meeting1_at)} · {t("admin.calendar.podcast", { podcast: podcast(r) })}
+                    </li>
+                  ))}
+                </ul>
+                <p className="muted">
+                  {formatDateTime(first.decided_at)} ·{" "}
+                  <Link href={`/admin/uzytkownicy/${first.user_id}#lekcje`}>{first.name}</Link>
+                </p>
+              </article>
+            );
+          })}
+        </section>
+      )}
 
       {reschedules.length > 0 && (
         <section>

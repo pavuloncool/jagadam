@@ -1,0 +1,22 @@
+{
+  "_note": "Brak decyzji lektora w 24 h: e-mail do kontakt@ i wpis w /admin/kalendarz, 2.12.2026.",
+  "copy": {
+    "copyAdminCalendar": {
+      "admin.calendar.timeoutTitle": "Lekcje niepotwierdzone w 24 godziny (ostatnie 14 dni)",
+      "admin.calendar.timeoutRefund": "Lekcje niepotwierdzone – suma {suma} zwrócona na konto {kursant}",
+      "admin.calendar.timeoutPool": "Lekcja niepotwierdzona – wróciła do puli kursanta {kursant}"
+    }
+  },
+  "email": {
+    "emailTemplate-admin-bookingTimeout": {
+      "key": "admin.bookingTimeout",
+      "subject": "Lekcje niepotwierdzone – {amount} zwrócone: {name}",
+      "body": "Nie potwierdziłeś w ciągu 24 godzin terminów, które zarezerwował(a) {name} ({email}):\n{dates}\n\nSystem anulował terminy i zwrócił cały zakup: {amount}. Podcasty i lekcje z tego zakupu zostały cofnięte, terminy są znów wolne. Kursant dostał e-mail z informacją o zwrocie.\n\n{url}"
+    },
+    "emailTemplate-admin-bookingTimeoutPool": {
+      "key": "admin.bookingTimeoutPool",
+      "subject": "Lekcja niepotwierdzona – wróciła do puli: {name}",
+      "body": "Nie potwierdziłeś w ciągu 24 godzin lekcji, którą zarezerwował(a) {name} ({email}): {date} (podcast: {podcast}).\n\nSystem anulował rezerwację, lekcja wróciła do puli kursanta (może zarezerwować inny termin). Kursant dostał e-mail.\n\n{url}"
+    }
+  }
+}
