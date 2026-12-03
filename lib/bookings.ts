@@ -290,10 +290,16 @@ export async function bookingsCron() {
 
 // --- E-maile ------------------------------------------------------------------------------
 
-export async function notifyStudent(key: string, b: { user_id: string }, vars: Record<string, string | number>) {
+export async function notifyStudent(
+  key: string,
+  b: { user_id: string; podcast_id?: string | null },
+  vars: Record<string, string | number>,
+) {
   const user = await getUser(b.user_id);
   if (!user) return;
-  await sendTemplateEmail(key, user.email, { name: user.name, url: url("/konto#lekcje"), late: env.LATE_GRACE_MIN, ...vars });
+  // Którego podcastu dotyczy lekcja („P-007 · Tytuł”), jak w e-mailach do admina; „—” w starych rezerwacjach.
+  const podcast = b.podcast_id ? ((await podcastLabels([b.podcast_id])).get(b.podcast_id) ?? b.podcast_id) : "—";
+  await sendTemplateEmail(key, user.email, { name: user.name, url: url("/konto#lekcje"), late: env.LATE_GRACE_MIN, podcast, ...vars });
 }
 
 export async function notifyAdmin(
