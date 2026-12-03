@@ -304,7 +304,7 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     );
   }
   waitUntil(
-    notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons, podcastIds.length ? podcastIds : grant.podcastIdCol ? [grant.podcastIdCol] : []).catch((e) => console.error("[stripe] admin e-mail", e)),
+    notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons, podcastIds.length ? podcastIds : grant.podcastIdCol ? [grant.podcastIdCol] : [], bookings.length).catch((e) => console.error("[stripe] admin e-mail", e)),
   );
   // Odcisk karty (sygnał do oceny polecenia samego siebie) i spór otwarty, zanim zakup powstał.
   if (s.payment_intent) {
@@ -409,7 +409,7 @@ async function sendConfirmation(
  * Każdy zakup: informacja dla admina („Nowy zakup: …”). Sygnał do działania („Nowe lekcje do umówienia”)
  * przychodzi osobno, gdy kursant poprosi o termin.
  */
-async function notifyNewPurchase(userId: string, product: string, amount: number, lessons: number, podcastIds: string[]) {
+async function notifyNewPurchase(userId: string, product: string, amount: number, lessons: number, podcastIds: string[], bookedNow: number) {
   const user = await getUser(userId);
   if (!user) return;
   await sendTemplateEmail(
@@ -423,7 +423,8 @@ async function notifyNewPurchase(userId: string, product: string, amount: number
       // Podcasty zakupu (także „Lekcja do podcastu”): bez nich nie wiadomo, czego dotyczy lekcja.
       podcasts: await podcastLines(podcastIds),
       lessons,
-      left: await lessonsLeft(userId),
+      booked: bookedNow,
+      ...(await lessonsSummary(userId)),
       url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${userId}`,
     },
     undefined,
@@ -470,12 +471,19 @@ async function notifyBookings(userId: string, product: string, bookings: Booking
   );
 }
 
-export async function lessonsLeft(userId: string) {
-  const row = await env.DB.prepare("SELECT lessons_total - lessons_used AS n FROM lesson_balance WHERE user_id = ?")
-    .bind(userId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
+/** Lekcje kursanta po zakupie: nieodbyte (`left`), z terminem (`allBooked`), do umówienia (`toBook`). */
+async function lessonsSummary(userId: string) {
+  const [bal, open, sched] = await env.DB.batch([
+    env.DB.prepare("SELECT lessons_total - lessons_used AS n FROM lesson_balance WHERE user_id = ?").bind(userId),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM lesson_requests WHERE user_id = ? AND ${OPEN_LESSON_SQL}`).bind(userId),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM lesson_requests WHERE user_id = ? AND status = 'scheduled'").bind(userId),
+  ]);
+  const left = (bal.results[0] as { n: number } | undefined)?.n ?? 0;
+  const openN = (open.results[0] as { n: number }).n;
+  const allBooked = (sched.results[0] as { n: number }).n;
+  return { left, allBooked, toBook: Math.max(0, left - openN) };
 }
+
 
 async function notifyAdmin(userId: string, product: string, s: CheckoutSession) {
   const user = await getUser(userId);

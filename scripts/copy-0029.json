@@ -1,0 +1,9 @@
+{
+  "_note": "Podsumowanie lekcji na „Moje konto” (3.12.2026): suma, do umówienia, umówione, odbyte zamiast „Saldo lekcji: 0 · Zostało 1 z 5”. Teksty napisał Claude, właściciel poprawia.",
+  "copy": {
+    "copyAccount": {
+      "account.lessons.summary": "Lekcje: {total} · do umówienia: {free} · umówione: {booked} · odbyte: {used}. Każda lekcja trwa 50 minut.",
+      "account.lessons.summaryCancelled": "Odwołane przez lektora, czekają na Twój wybór: {n}."
+    }
+  }
+}

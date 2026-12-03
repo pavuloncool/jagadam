@@ -283,6 +283,8 @@ export const COPY_DOCS: CopyDoc[] = [
         f("account.lessons.pending", "Prośba o termin wysłana · {date}"),
         f("account.lessons.validUntil", "Lekcje do umówienia z datą ważności · {n} {date}"),
         f("account.lessons.balance", "Saldo lekcji (do umówienia) · {n}"),
+        f("account.lessons.summary", "Podsumowanie lekcji pod nagłówkiem · {total} {free} {booked} {used}"),
+        f("account.lessons.summaryCancelled", "Dopisek, gdy lektor odwołał lekcje i czekają na wybór · {n}"),
         l("account.lessons.lateNote", "Notka pod umówionymi: spóźnienie, lektor czeka · {late}"),
       ]),
       g("tutorCancel", "Lekcja odwołana przez lektora", [

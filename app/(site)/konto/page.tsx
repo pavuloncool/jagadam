@@ -73,7 +73,7 @@ export default async function AccountPage({
   const [t, podcasts] = await Promise.all([getT(), getPodcasts([...new Set([...results.map((r) => r.podcast_id), ...offers.flatMap((o) => o.ready)])])]);
   const byId = new Map(podcasts.map((p) => [p._id, p]));
   const numbers = await getPodcastNumbers(results.filter((r) => r.source !== "demo").map((r) => r.podcast_id));
-  const { total, left } = lessons;
+  const { total } = lessons;
   const lessonPodcasts = await podcastLabels([...lessons.booked, ...lessons.tutorCancelled].map((r) => r.podcast_id));
   const products = new Map(
     await Promise.all(
@@ -215,7 +215,10 @@ export default async function AccountPage({
         <section id="lekcje">
           <h2>{t("account.lessonsTitle")}</h2>
           <p>
-            <strong>{t("account.lessons.balance", { n: lessons.free })}</strong> · {t("account.lessons", { left, total })}
+            <strong>
+              {t("account.lessons.summary", { total, free: lessons.free, booked: lessons.booked.length, used: lessons.used })}
+            </strong>
+            {lessons.tutorCancelled.length > 0 && <> {t("account.lessons.summaryCancelled", { n: lessons.tutorCancelled.length })}</>}
           </p>
           {isLessonMsg(ok) && notice(ok, "notice")}
           {isLessonMsg(error) && notice(error, "error")}
