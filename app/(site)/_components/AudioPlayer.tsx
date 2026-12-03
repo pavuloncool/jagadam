@@ -12,6 +12,11 @@ const MIN_REGION_SEC = 0.5;
 /** Pauza w trybie shadowing: długość fragmentu × ten mnożnik (czas na powtórzenie na głos). */
 const SHADOW_PAUSE_FACTOR = 1.2;
 
+/** Końcówka nagrania, od której nie wznawiamy (zaczynamy od początku): 5 s, a przy krótkich nagraniach 10% długości. */
+function nearEnd(duration: number) {
+  return Math.min(5, duration * 0.1);
+}
+
 /**
  * Player wavesurfer.js + Regions: przewijanie po fali, prędkość 0,75× / 1×,
  * zapętlanie zaznaczonego fragmentu i tryb shadowing (fragment → pauza na powtórzenie → fragment).
@@ -41,6 +46,8 @@ export default function AudioPlayer({
   const autoPause = useRef(false);
   const retried = useRef(false);
   const lastSaved = useRef<number | null>(null);
+  /** Zapis pozycji dopiero po załadowaniu i ustawieniu zapisanej pozycji: wcześniej getCurrentTime() = 0 nadpisałoby zapis. */
+  const loaded = useRef(false);
   const mode = useRef<"none" | "loop" | "shadow">("none");
 
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -59,8 +66,11 @@ export default function AudioPlayer({
 
   const save = useCallback(
     (beacon = false) => {
-      if (!saveProgress || !ws.current) return;
-      const position = Math.floor(ws.current.getCurrentTime());
+      if (!saveProgress || !ws.current || !loaded.current) return;
+      const d = ws.current.getDuration();
+      const t = ws.current.getCurrentTime();
+      // Dosłuchane do końca: następnym razem od początku.
+      const position = d > 0 && t >= d - nearEnd(d) ? 0 : Math.floor(t);
       if (position === lastSaved.current) return;
       lastSaved.current = position;
       const body = JSON.stringify({ podcastId, position });
@@ -124,7 +134,9 @@ export default function AudioPlayer({
       instance.on("ready", (d) => {
         setDuration(d);
         setStatus("ready");
-        if (initialPosition > 0 && initialPosition < d - 5) instance?.setTime(initialPosition);
+        if (initialPosition > 0 && initialPosition < d - nearEnd(d)) instance?.setTime(initialPosition);
+        lastSaved.current = initialPosition;
+        loaded.current = true;
       });
       instance.on("play", () => setPlaying(true));
       instance.on("pause", () => {
@@ -176,6 +188,7 @@ export default function AudioPlayer({
 
     return () => {
       cancelled = true;
+      loaded.current = false;
       clearShadowTimer();
       instance?.destroy();
       ws.current = null;
@@ -295,7 +308,7 @@ export default function AudioPlayer({
                 />{" "}
                 {labels["player.shadowing"]}
               </label>
-              <button type="button" className="link" onClick={clearSelection}>
+              <button type="button" onClick={clearSelection}>
                 {labels["player.clearSelection"]}
               </button>
             </div>

@@ -201,7 +201,8 @@ button[aria-pressed="true"] {
   box-sizing: border-box;
 }
 
-.row input {
+/* Tylko pola tekstowe: checkbox i radio w .row (np. przełączniki playera) zostają w naturalnym rozmiarze. */
+.row input:not([type="checkbox"]):not([type="radio"]) {
   flex: 1;
   min-width: 12rem;
 }

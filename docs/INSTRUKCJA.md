@@ -53,7 +53,7 @@ Rozdziały tworzą jedną historię i najlepiej iść po kolei: Prospekt poznaje
 
 ---
 
-## 1. Flow 1: demo, rejestracja, potwierdzenie e-maila
+## 1. Flow 1: demo, rejestracja, potwierdzenie e-maila ✅ 
 
 **Kto:** Prospekt, w oknie prywatnym, bez logowania.
 
@@ -75,11 +75,11 @@ Rozdziały tworzą jedną historię i najlepiej iść po kolei: Prospekt poznaje
 
 **Sprawdź jako Admin** (`/admin` → **Użytkownicy** → Prospekt): „e-mail potwierdzony”, „bez zgody marketingowej”, a w szczegółach wiersz „Regulamin: {wersja}, polityka prywatności: {wersja}”, czyli zapisane wersje dokumentów.
 
-✅ Testy z CLAUDE.md: e-mail dochodzi; wersja regulaminu zapisana; nieuwierzytelniony `/api/audio/<płatny>` zwraca 401.
+Testy z CLAUDE.md: e-mail dochodzi; wersja regulaminu zapisana; nieuwierzytelniony `/api/audio/<płatny>` zwraca 401.
 
 ---
 
-## 2. Panel admina: nowy podcast z ćwiczeniami
+## 2. Panel admina: nowy podcast z ćwiczeniami ✅
 
 **Kto:** Admin. Potrzebujesz krótkiego pliku audio (MP3/M4A/AAC). Jeśli nie masz pod ręką, wygeneruj go na Macu:
 
@@ -108,7 +108,7 @@ afconvert -f m4af -d aac ~/Desktop/jagadam-test.aiff ~/Desktop/jagadam-test.m4a
 7. Julia odświeża „Moje konto”: podcast jest w „Twoje podcasty”; po otwarciu gra i ma 3 ćwiczenia.
 8. Admin: przy tym podcaście kliknij **odbierz**. Julia traci dostęp. Nadaj go jeszcze raz (przyda się w rozdz. 4).
 
-✅ Test z CLAUDE.md: admin dodaje podcast z trzema ćwiczeniami; Julia go nie widzi, dopóki nie kupi lub nie dostanie prezentu. 
+Test z CLAUDE.md: admin dodaje podcast z trzema ćwiczeniami; Julia go nie widzi, dopóki nie kupi lub nie dostanie prezentu. 
 
 ---
 
@@ -130,21 +130,19 @@ Przy każdym zakupie na stronie „Podsumowanie zamówienia” zaznaczasz zgodę
 4. **Odśwież stronę sukcesu** kilka razy: w panelu nadal **jeden** zakup. 
 
 ### 3.2. Podcast + lekcja 129 zł z rezerwacją (BLIK) ✅
-1. Przy „TEST 3” **Podcast z lekcją – 129 zł**. Krok 2: lista wolnych terminów (czas polski) w oknie 4 tygodni, najwcześniej 48 h od teraz. Zaznacz 1 termin → **Dalej**. 💡 Rozważyć w kwestii UI: kalendarz po kliknięciu na godzinę w danym dniu powinien zwijać listę wszystkich dostępnych godzin, pozostawiając na ekranie tylko tę wybraną i przycisk Dalej i Zmień – to ułatwi nawigację.💡
-2. Podsumowanie: podcast, termin, „Lektor potwierdzi terminy w ciągu 24 godzin…”, zgoda → BLIK `123456`.
+1. Przy „TEST 3” **Podcast z lekcją – 129 zł**. Krok 2: lista wolnych terminów (czas polski) w oknie 12 tygodni, najwcześniej 48 h od teraz. Zaznacz 1 termin → **Dalej**. 💡 Rozważyć w kwestii UI: kalendarz po kliknięciu na godzinę w danym dniu powinien zwijać listę wszystkich dostępnych godzin, pozostawiając na ekranie tylko tę wybraną i przycisk Dalej i Zmień – to ułatwi nawigację.💡
+2. Podsumowanie: podcast, termin, zasady lekcji (12 h), zgoda → BLIK `123456`.
 3. **Trzymanie 30 min:** zanim zapłacisz, w drugim oknie (jako Prospekt, konto z rozdz. 1) otwórz zakup i sprawdź: wybrany termin i sąsiednie (z przerwą 40 min) są niedostępne. Po lekcji o 15:30 najbliższy wolny termin to 17:00.
-4. Po płatności: Admin dostaje e-mail „Rezerwacja do akceptacji”; Julia w „Moje konto” → „Twoje terminy”: termin „czeka na potwierdzenie lektora (do …)”.
-5. Admin → **Kalendarz** → „Rezerwacje do akceptacji” (licznik czasu) → **Akceptuj**. Julia dostaje e-mail „Terminy lekcji potwierdzone”; termin bez dopisku.
+4. Po płatności (Etap 11, bez akceptacji): termin od razu umówiony; Admin dostaje e-mail o nowej rezerwacji; Julia widzi termin w „Twoje terminy”. Jeśli w kalendarzu Google w międzyczasie pojawiło się wydarzenie w tym czasie, lekcja zostaje odwołana przez lektora (6a.4).
 
 ### 3.3. Pakiet 4 lekcji 490 zł (Przelewy24) i pakiet 8 lekcji 940 zł (Klarna) ✅
-1. Julia musi mieć ustawiony poziom (3.5a). **Kup pakiet – 490 zł** → krok 1: zaznacz 4 podcasty (najpierw z jej poziomu) → krok 2: zaznacz 4 terminy w ciągu 4 tygodni → podsumowanie → Przelewy24.
+1. Julia musi mieć ustawiony poziom (3.5a). **Kup pakiet – 490 zł** → krok 1: zaznacz 4 podcasty (najpierw z jej poziomu) → krok 2: zaznacz od 1 do 4 terminów w ciągu 12 tygodni (reszta trafia do „Saldo lekcji”) → podsumowanie z checkboxem „wybiorę pozostałe terminy spośród dostępnych” → Przelewy24.
 2. **Tylko godziny niekolidujące:** po zaznaczeniu terminu (np. 10:00) godziny za blisko niego (9:00, 9:30, 10:30, 11:00) znikają; najbliższa widoczna to 11:30. Odznaczenie przywraca je. Po zaznaczeniu tylu lekcji w jednym dniu, ile wynosi limit dzienny, pozostałe godziny tego dnia znikają. To samo po przejściu do innego tygodnia i z powrotem. (Komunikat „Wybrane terminy są za blisko siebie…” pojawia się już tylko przy ręcznie sklejonym adresie.)
-3. Po płatności: 4 podcasty w „Moje konto”, saldo +4, 4 terminy czekają na akceptację. Admin akceptuje cały zakup jednym przyciskiem.
-4. Pakiet 8 (940 zł): to samo z 8 podcastami i 8 terminami w oknie **8 tygodni**. ⛔️ nie testowałem z braku lekcji ⛔️
+3. Po płatności: 4 podcasty w „Moje konto”, saldo +4, wybrane terminy umówione; jeśli wybrano mniej niż 4, Admin dostaje e-mail z liczbą lekcji bez terminu.
+4. Pakiet 8 (940 zł): to samo z 8 podcastami i 8 terminami w oknie **12 tygodni**. ⛔️ nie testowałem z braku lekcji ⛔️
 
-### 3.4. Brak akceptacji, odrzucenie, porzucona płatność ✅
-1. **Odrzucenie:** Julia kupuje „Podcast + lekcja”. Admin → Kalendarz → **Odrzuć** → w oknie z ostrzeżeniem (imię, terminy, „pełny zwrot”) **Potwierdzam**; „Nie, wróć” niczego nie zmienia. Stripe: pełny zwrot; Julia traci ten podcast i lekcję; e-mail „Nie mogę potwierdzić terminów – zwrot pieniędzy”; termin wolny.
-2. **Brak decyzji w 24 h:** to samo dzieje się samo (cron co 10 min). Test bez czekania: poproś Claude o cofnięcie `approval_deadline` rezerwacji w D1; po ≤ 10 min zakup jest zwrócony, e-mail „Terminy niepotwierdzone w 24 godziny…”.
+### 3.4. Porzucona płatność i wyścig (akceptacji od Etapu 11 nie ma) ✅
+1–2. (Etap 11) Akceptacji i odrzucania rezerwacji nie ma; zamiast tego odwołanie przez lektora, 6a.4.
 3. **Porzucona płatność:** wybierz termin, przejdź do Stripe i zamknij kartę. Po 30 min (wygaśnięcie sesji) termin znów jest wolny.
 4. **Wyścig:** Julia i Prospekt (konto z rozdz. 1; Magdy jeszcze nie ma) w dwóch oknach wybierają ten sam termin i klikają „Przejdź do płatności” prawie naraz: jedna osoba trafia do Stripe, druga wraca do wyboru z komunikatem „Któryś z wybranych terminów właśnie się zajął”. Nie płać: zamknij kartę Stripe, termin zwolni się po 30 min (jak w p. 3).
 
@@ -189,7 +187,7 @@ Są dwa rodzaje zwrotu. Którego użyć, zależy od tego, **kto chce zwrotu i dl
 4. Zwrot = 62% z tego, co kursant zapłacił: 490 zł × 320 ÷ 516 = **303,88 zł**.
 5. Reszta (186,12 zł) to zapłata za podcasty. Kursant dostał je przy zakupie i zgodził się na natychmiastowe dostarczenie, więc prawo odstąpienia od nich wygasło. Zostają na jego koncie.
 
-Pakiet 8 za 940 zł: 940 × 640 ÷ 1032 = 582,95 zł. Lekcja, która przepadła (nieobecność, anulowanie < 24 h), liczy się jak odbyta. Odstąpić nie można od zakupów samych podcastów (podcast, koszyk) ani od ofert indywidualnych (tam tylko „Zwrot z mojej winy”).
+Pakiet 8 za 940 zł: 940 × 640 ÷ 1032 = 582,95 zł. Lekcja, która przepadła (nieobecność, anulowanie < 12 h), liczy się jak odbyta. Odstąpić nie można od zakupów samych podcastów (podcast, koszyk) ani od ofert indywidualnych (tam tylko „Zwrot z mojej winy”).
 
 #### Kursant sam odstępuje od umowy (Magda)
 1. „Moje konto” → „Twoje podcasty”: przy podcaście z zakupu z lekcjami (w 14 dni) w tym samym wierszu co **Słuchaj i ćwicz → · Dokup lekcję do tego podcastu** jest link **Odstąp od umowy**. Pakiet ma ten link przy każdym swoim podcaście. To samo w katalogu `/podcasty` → „Twoje podcasty”. Stary zakup bez żadnego podcastu ma link w sekcji „Lekcje”.
@@ -210,7 +208,7 @@ Po rozwinięciu „Zwrot (do zwrotu zostało X zł)” są **dwa osobne formular
 4. **Spór:** płatność kartą `4000 0000 0000 0259` → e-mail „SPÓR…” do admin@, w karcie „SPÓR otwarty”, bez przycisków zwrotu (także bez „Odstąp od umowy” u kursanta); przegrany spór cofa zakup.
 5. „Historia salda”: każda zmiana ma wpis (zakup, zwrot, przepadła, odbyta).
 
-✔ Testy: podwójne zdarzenie nie dubluje; zwroty cofają dostęp lub saldo; strona sukcesu niczego nie nadaje; zakup pakietu 4 = 4 podcasty + 4 lekcje w 4 tygodniach, pakiet 8 = 8 + 8 w 8 tygodniach; brak akceptacji w 24 h = pełny zwrot i wolne terminy; porzucona płatność zwalnia terminy; z dwóch równoległych rezerwacji przechodzi jedna.
+✔ Testy: podwójne zdarzenie nie dubluje; zwroty cofają dostęp lub saldo; strona sukcesu niczego nie nadaje; zakup pakietu 4 = 4 podcasty + 4 lekcje w 4 tygodniach, pakiet 8 = 8 + 8 w 8 tygodniach; porzucona płatność zwalnia terminy; z dwóch równoległych rezerwacji przechodzi jedna.
 
 ---
 
@@ -219,28 +217,28 @@ Po rozwinięciu „Zwrot (do zwrotu zostało X zł)” są **dwa osobne formular
 1. Otwórz podcast z prezentu (TEST 5) albo TEST 3: **Słuchaj**.
 2. Player:
    - **Odtwórz / Pauza**, **−5 s**.
-   - Przeciągnij po fali dźwięku, żeby zaznaczyć fragment → **Zapętl fragment**: ten kawałek gra w kółko. **Usuń zaznaczenie** kończy pętlę.
+   - Przeciągnij po fali dźwięku, żeby zaznaczyć fragment → **Zapętl fragment**: ten kawałek gra w kółko. Przycisk **Usuń zaznaczenie** (obok przełączników) kończy pętlę.
    - **Prędkość:** 0,75× i 1×.
    - **Shadowing (pauza na powtórzenie na głos)**: przy zaznaczonym fragmencie po każdym odtworzeniu jest pauza ok. 1,2 × długość fragmentu, potem fragment gra od początku.
    - **Spis treści**: kliknięcie przewija player.
    - Nie ma przycisku pobierania (także w menu prawego przycisku na odtwarzaczu).
 3. **Odpowiedzi nie ma w źródle strony:** przed wysłaniem ćwiczeń otwórz źródło strony (Cmd+Opt+U) i wyszukaj odpowiedź (np. `coffee`). Nie ma jej.
 4. Rozwiąż ćwiczenia (jedno celowo źle) → **Sprawdź odpowiedzi**. Widzisz „Wynik: X z 3.”, przy każdym ćwiczeniu „Dobrze!” albo „Nie tym razem.”, poprawną odpowiedź i wyjaśnienie. **Spróbuj jeszcze raz** pozwala rozwiązać ćwiczenia od nowa.
-5. **Wznowienie:** odtwórz do ok. 0:20, daj **Pauza**, zamknij kartę. Otwórz podcast ponownie: player startuje od zapisanej pozycji. Zamknięcie karty w trakcie odtwarzania też zapisuje pozycję.
+5. **Wznowienie** (na TEST 3, nagranie 33 s; TEST 5 ma tylko 4 s): odtwórz do ok. 0:20, daj **Pauza**, zamknij kartę. Otwórz podcast ponownie: player startuje od zapisanej pozycji. Zamknięcie karty w trakcie odtwarzania też zapisuje pozycję. Nagranie dosłuchane do końca (ostatnie 5 s, przy krótkim nagraniu 10% długości) startuje od początku.
 6. **Podpisany URL wygasa:** w narzędziach przeglądarki (Network) skopiuj adres nagrania (`/api/audio/stream?...`). Otwarty od razu działa; po **10 minutach** ten sam adres zwraca błąd. Player sam pobiera nowy adres przy ponownym otwarciu strony.
 7. **Najwyżej 2 urządzenia:** zaloguj Julię w trzech miejscach po kolei (np. Safari, Chrome, okno prywatne Chrome). Po trzecim logowaniu odśwież pierwsze: jest wylogowane. Drugie i trzecie działają.
 
-✔ Testy z CLAUDE.md: podpisany URL wygasa; trzecie urządzenie wylogowuje pierwsze; odpowiedzi niewidoczne w źródle przed wysłaniem.
+Testy z CLAUDE.md: podpisany URL wygasa; trzecie urządzenie wylogowuje pierwsze; odpowiedzi niewidoczne w źródle przed wysłaniem.
 
 ---
 
 ## 5. Flow 4: polecenia („Poleć znajomego. Gdy wyda u nas 300 zł, dostajesz 100 zł na kolejne zakupy.”)
 
 ### 5.1. Link polecający (Julia)
-„Moje konto” → **Poleć Jagadam znajomym i dostań 100 zł…** → link `…/?kod=JULIA321`, **Kopiuj link** / **Udostępnij**.
+„Moje konto” → **Poleć Jagadam znajomym i dostań 100 zł…** → link `…/?kod=JULIA321`, **Kopiuj link** / **Udostępnij**. ✅
 
 ### 5.2. Magda wydaje 300 zł w 30 dni
-1. Magda zakłada konto z linku Julii i potwierdza e-mail. Admin → **Polecenia**: Julia → Magda, „okno 30 dni trwa do {data}”.
+1. Magda zakłada konto z linku Julii i potwierdza e-mail. Admin → **Polecenia**: Julia → Magda, „okno 30 dni trwa do {data}”.⛔️ To nie działa. Plus tekst '**Saldo lekcji: 3** · Zostało 4 z 4 lekcji (każda 50 min).' – co znaczy '3', czemu potem 'Zostało 4 z 4'
 2. Magda kupuje pakiet 4 (490 zł) albo zakupy za łącznie ≥ 300 zł (liczą się wszystkie produkty, także oferta indywidualna, po zwrotach). Kolumna „Zapłacone w 30 dniach” rośnie.
 3. **Kod wydaje cron po 30 dniach od rejestracji Magdy.** Test bez czekania: poproś Claude o cofnięcie `referredAt` Magdy o 31 dni i uruchomienie crona dziennego. Julia dostaje e-mail z kodem `JULIA-XXXX` na 100 zł (ważny 3 miesiące); kod widać w „Poleć” i w panelu („kod wydany”).
 
@@ -260,16 +258,25 @@ Po rozwinięciu „Zwrot (do zwrotu zostało X zł)” są **dwa osobne formular
 
 ## 6. Lekcje po zakupie (Julia i Admin)
 
-1. **Zmiana terminu:** Julia → „Twoje terminy” → **Zmień termin** (tylko ≥ 24 h przed lekcją, raz na lekcję) → nowy termin w oknie zakupu → okno „Zmienić termin z … na …? Termin można zmienić tylko raz…” → **Potwierdzam** → „Prośba o zmianę terminu wysłana”. Do decyzji obowiązuje stary termin. Admin → Kalendarz → „Prośby o zmianę terminu” → **Akceptuj** albo **Zostaw stary termin**; Julia dostaje e-mail. Drugiej zmiany tej samej lekcji nie ma.
-2. **Anulowanie ≥ 24 h:** **Anuluj** → okno „Anulować lekcję …? Lekcja wróci do puli…” → **Potwierdzam** (sprawdź też „Nie, wróć”: nic się nie zmienia) → lekcja wraca do puli; Admin dostaje e-mail. Julia → **Umów lekcję** → wybiera nowy termin (czeka na akceptację; odrzucenie albo brak decyzji = lekcja wraca do puli).
-3. **Anulowanie < 24 h:** przycisk „Anuluj (lekcja przepadnie)” → okno z ostrzeżeniem, że lekcja przepadnie → **Potwierdzam** → lekcja przepada (historia salda: „Przepadła”); 10 min po planowanym początku Julia dostaje e-mail.
-4. **Nieobecność:** Admin → Kalendarz → przy lekcji **Nieobecność** (od 3 h przed lekcją) → okno z ostrzeżeniem → **Potwierdzam** → lekcja przepada, e-mail jak wyżej.
-5. **Odbyta:** Admin → Julia → „Umawianie lekcji” → **Odbyta** → saldo: wykorzystane +1.
-6. **Lekcje bez rezerwacji przy zakupie** (prezent admina, oferta indywidualna): Julia → **Umów lekcję** w oknie (prezent: 4 tygodnie od otrzymania, oferta: okres z oferty); nieumówione po oknie przepadają (cron dzienny). Przy rezerwacji Julia wybiera **podcast z konta** (kupiony albo z prezentu, nie demo), którego dotyczy lekcja; bez takiego podcastu rezerwacja z puli jest niemożliwa (komunikat z linkiem do katalogu).
-7. **Lekcja do posiadanego podcastu (80 zł):** Julia (ma podcast kupiony albo z prezentu) → Podcasty → „Twoje podcasty” → **Dokup lekcję** (albo „Moje konto” → przy podcaście „Dokup lekcję do tego podcastu”) → termin w oknie 4 tygodni → zgoda → płatność 80 zł. Po płatności: saldo +1 lekcja, rezerwacja czeka na akceptację, **dostęp do podcastu bez zmian** (prezent zostaje prezentem). Admin → Kalendarz: przy rezerwacji „podcast: P-00x · tytuł”. Odrzucenie = zwrot 80 zł, podcast zostaje. Przy demo przycisku nie ma, a adres `/zakup/lesson_addon?podcast=<demo>` pokazuje komunikat.
-8. **Podcast przy każdej lekcji (Admin):** Kalendarz (do akceptacji, zmiany terminu, najbliższe), Panel (umówione lekcje), karta kursanta („Umawianie lekcji”, także rezerwacje czekające na akceptację), e-maile do kontakt@ (rezerwacja, zmiana, anulowanie, przepadek) i wydarzenie w Kalendarzu Google pokazują podcast lekcji. Pakiet 4/8: na podsumowaniu zakupu każdy termin dostaje jeden z wybranych podcastów (każdy podcast dokładnie raz). Ręczne umówienie lekcji przez admina wymaga wyboru podcastu kursanta. Stare rezerwacje sprzed zmiany mają „—”.
+1. **Zmiana terminu:** Julia → „Twoje terminy” → **Zmień termin** (najpóźniej 12 h przed lekcją, bez limitu zmian) → nowy termin w oknie zakupu → **Potwierdzam** → termin zmieniony od razu; Admin dostaje e-mail, Julia nowe zaproszenie `.ics`.
+2. **Anulowanie ≥ 12 h:** **Anuluj** → okno „Anulować lekcję …?” → **Potwierdzam** (sprawdź też „Nie, wróć”) → lekcja wraca do „Saldo lekcji”; Admin dostaje e-mail. Julia → **Umów lekcję** → nowy termin od razu umówiony.
+3. **Anulowanie < 12 h:** przycisk „Anuluj (lekcja przepadnie)” → okno z ostrzeżeniem → **Potwierdzam** → lekcja przepada (historia salda: „Przepadła”), e-mail do Julii od razu.
+4. **Nieobecność kursanta:** Admin → Kalendarz → przy rozpoczętej lekcji **Nieobecność kursanta** → okno z ostrzeżeniem → **Potwierdzam** → lekcja przepada, e-mail jak wyżej.
+5. **Odbyta:** rozlicza się sama 15 min po końcu lekcji (cron co 10 min; e-mail „Lekcja … rozliczona” z linkiem do zgłoszenia). Admin może też kliknąć **Odbyta** w karcie kursanta. Saldo: wykorzystane +1.
+6. **Lekcje bez rezerwacji przy zakupie** (prezent admina, oferta indywidualna): Julia → **Umów lekcję** w oknie (prezent: 12 tygodni od otrzymania, oferta: okres z oferty); nieumówione po oknie przepadają (cron dzienny). Przy rezerwacji Julia wybiera **podcast z konta** (kupiony albo z prezentu, nie demo), którego dotyczy lekcja; bez takiego podcastu rezerwacja z puli jest niemożliwa (komunikat z linkiem do katalogu).
+7. **Lekcja do posiadanego podcastu (80 zł):** Julia (ma podcast kupiony albo z prezentu) → Podcasty → „Twoje podcasty” → **Dokup lekcję** (albo „Moje konto” → przy podcaście „Dokup lekcję do tego podcastu”) → termin w oknie 12 tygodni → zgoda → płatność 80 zł. Po płatności: saldo +1 lekcja, termin umówiony, **dostęp do podcastu bez zmian** (prezent zostaje prezentem). Admin → Kalendarz: przy rezerwacji „podcast: P-00x · tytuł”. Odwołanie przez lektora + wybór zwrotu = zwrot 80 zł, podcast zostaje. Przy demo przycisku nie ma, a adres `/zakup/lesson_addon?podcast=<demo>` pokazuje komunikat.
+8. **Podcast przy każdej lekcji (Admin):** Kalendarz (najbliższe, odwołane), Panel (umówione lekcje), karta kursanta („Umawianie lekcji”), e-maile do kontakt@ (rezerwacja, zmiana, anulowanie, przepadek) i wydarzenie w Kalendarzu Google pokazują podcast lekcji. Pakiet 4/8: na podsumowaniu zakupu każdy termin dostaje jeden z wybranych podcastów (każdy podcast dokładnie raz). Ręczne umówienie lekcji przez admina wymaga wyboru podcastu kursanta. Stare rezerwacje sprzed zmiany mają „—”.
 
 ---
+
+## 6a. Etap 11: odwołania, zwroty, zgłoszenia, przedłużenie (Julia, Magda, Admin)
+
+1. **Zgłoszenie „lekcja się nie odbyła”:** w e-mailu „Lekcja … rozliczona” albo w „Moje konto” przy rozliczonej lekcji → **Zgłoś** → opis → wyślij. Admin dostaje e-mail na kontakt@, sprawa jest w **Zgłoszenia** (termin odpowiedzi 14 dni). Po 72 h od rozliczenia przycisku nie ma, a link z e-maila pokazuje komunikat. Uznanie zgłoszenia = lekcja wraca do „Saldo lekcji”.
+2. **Przywróć lekcję (Admin):** karta kursanta → „Ostatnie lekcje” → **Przywróć lekcję** przy odbytej albo przepadłej → saldo +1, wpis „Przywrócona”, e-mail do kursanta.
+3. **Lektor odwołuje przed lekcją:** Admin → Kalendarz → **Odwołaj** → kursant dostaje e-mail; w „Moje konto” lekcja „odwołana przez lektora” z wyborem: **Wybierz nowy termin** (okno zakupu wydłuża się o czas od odwołania) albo **Zwrot za lekcję** → potwierdzenie → zwrot w Stripe = wartość jednej lekcji (pakiet 4: 549 × 80 ÷ 516 = 85,12 zł; „Lekcja do podcastu”: 80 zł), podcasty zostają, e-mail „Zwrot za odwołaną lekcję”. Część zapłacona kodem wraca jako nowy kod `ZWROT-…` (3 mies.). Lekcja z prezentu: tylko nowy termin. Oferta indywidualna: zgłoszenie do admina.
+4. **Lektor nieobecny / konflikt z kalendarzem:** Admin → Kalendarz → przy rozpoczętej lekcji **Lektor nieobecny** = jak p. 3. Konflikt: wydarzenie w Google w czasie zapłaconego terminu → odwołanie automatyczne + e-mail na kontakt@.
+5. **Przedłużenie okna:** „Moje konto” → „Saldo lekcji” → **Przedłuż o 2 tygodnie** (zakup z lekcjami bez terminu, okno trwa) → data końca okna +2 tyg., e-mail. Ponowne przedłużenie tego zakupu dopiero po 12 tygodniach (przycisk nieaktywny z datą).
+6. **Wniosek o zwrot (do 28 dni od płatności) i reklamacja:** „Moje konto” → „Zwroty i reklamacje” → wybór zakupu + uzasadnienie / opis → wysłane. Admin → **Zgłoszenia** → **Uznaj** albo **Odrzuć** (odrzucenie wymaga uzasadnienia); zwrot pieniędzy robi przyciskiem „Zwrot z mojej winy” w karcie kursanta. Kursant dostaje e-mail z decyzją. 3 dni przed terminem odpowiedzi kontakt@ dostaje przypomnienie.
 
 ## 7. Flow 5: oferta „Podcasty i lekcje specjalnie dla Ciebie” (Prospekt)
 
@@ -287,7 +294,7 @@ Po rozwinięciu „Zwrot (do zwrotu zostało X zł)” są **dwa osobne formular
 1. Prospekt otwiera link. Jeśli nie jest zalogowany: komunikat, że zakupy są przypisane do konta → logowanie → powrót na ofertę.
 2. „Twoja oferta” pokazuje pozycje i cenę → zgoda → płatność kartą.
 3. Admin → Zapytania: „Opłacone”; Admin → Prospekt: zakup „Oferta indywidualna”, saldo +1 lekcja, dostęp do TEST 4.
-   Lekcję z oferty Prospekt umawia sam: „Moje konto” → **Umów lekcję** (termin w okresie ważności z oferty, czeka na akceptację lektora).
+   Lekcję z oferty Prospekt umawia sam: „Moje konto” → **Umów lekcję** (termin w okresie ważności z oferty, umówiony od razu).
 4. Otwórz link oferty jeszcze raz: „Ta oferta jest już opłacona.”
 
 ### 7.4. Konto po opłaceniu (Etap 6)
@@ -315,7 +322,7 @@ Po rozwinięciu „Zwrot (do zwrotu zostało X zł)” są **dwa osobne formular
 | Kopia bazy D1 → R2 | co poniedziałek 03:00 UTC | Cloudflare → R2 → `jagadam-backups` → `d1/RRRR-MM-DD.sql`. Pierwsza kopia: 7 grudnia 2026. Kopie starsze niż 12 tygodni są kasowane. Dodatkowo D1 Time Travel trzyma 7 dni. |
 | Usuwanie kont bez logowania przez 12 miesięcy | codziennie 03:30 UTC | Logi Workera: wpis `[cron] retention { deleted: N }`. Konto admina nigdy nie jest usuwane; leady zostają. |
 | Przepadek nieumówionych lekcji po oknie, kody 100 zł za polecenia, kasowanie IP z rejestracji (60 dni) | codziennie 03:30 UTC | Logi: `[cron] expired lessons`, `[cron] referral credits`, `[cron] signup ip purged` |
-| Rezerwacje: wygasłe trzymania, brak akceptacji w 24 h (pełny zwrot), e-maile o przepadłych lekcjach | co 10 minut | Logi: `[cron] bookings { … }` |
+| Rezerwacje: wygasłe trzymania, rozliczenie lekcji 15 min po końcu, ponowienie nieudanych zwrotów, przypomnienia o zgłoszeniach | co 10 minut | Logi: `[cron] bookings { … }` |
 | Cloudflare Web Analytics | stale | Włącza się po podaniu tokenu (niżej). |
 
 **Odtworzenie bazy z kopii** (do nowej, pustej bazy):
@@ -345,9 +352,9 @@ npx wrangler d1 execute <nowa-baza> --remote --file kopia.sql
 | 7 | Wydarzenie w Google blokuje termin (z przerwą) | 3.0 | |
 | 8 | Podcast 49 zł; e-mail z treścią zgody; strona sukcesu niczego nie nadaje | 3.1 | |
 | 9 | Podcast + lekcja 129 zł z terminem; BLIK; trzymanie 30 min; po 15:30 najbliżej 17:00 | 3.2 | |
-| 10 | Akceptacja rezerwacji, e-mail do kursanta | 3.2 | |
-| 11 | Pakiet 4 = 4 podcasty + 4 lekcje w 4 tyg.; pakiet 8 = 8 + 8 w 8 tyg. | 3.3 | |
-| 12 | Odrzucenie / brak akceptacji w 24 h → pełny zwrot, wolne terminy | 3.4 | |
+| 10 | Termin od razu umówiony; konflikt z Google = odwołanie | 3.2, 6a.4 | |
+| 11 | Pakiet 4/8: od 1 do N terminów w 12 tyg., checkbox, reszta w saldzie | 3.3 | |
+| 12 | Odwołanie przez lektora: nowy termin albo zwrot wartości lekcji | 6a.3 | |
 | 13 | Porzucona płatność zwalnia terminy po 30 min | 3.4 | |
 | 14 | Dwie równoległe rezerwacje tego samego terminu: przechodzi jedna | 3.4 | |
 | 15 | Katalog: „Twoje podcasty” + „Dokup”; posiadanego nie da się kupić | 3.5 | |
@@ -362,9 +369,10 @@ npx wrangler d1 execute <nowa-baza> --remote --file kopia.sql
 | 24 | Polecenie: 300 zł w 30 dni → kod 100 zł po 30 dniach | 5.2 | |
 | 25 | Kod: checkbox przy zakupie, zakup za 0 zł, jednorazowy, tylko ambasador | 5.3 | |
 | 26 | 299 zł / zwrot poniżej 300 / po 31 dniach → brak kodu; wstrzymanie w panelu | 5.4 | |
-| 27 | Zmiana terminu ≥ 24 h, raz, do akceptacji | 6 | |
-| 28 | Anulowanie ≥ 24 h wraca do puli; < 24 h i nieobecność przepadają, e-mail po 10 min | 6 | |
+| 27 | Zmiana terminu ≥ 12 h, bez limitu, od razu | 6 | |
+| 28 | Anulowanie ≥ 12 h wraca do salda; < 12 h i nieobecność przepadają; rozliczenie 15 min po lekcji | 6 | |
 | 29 | Lekcje z prezentu/oferty: rezerwacja w „Moje konto” | 6 | |
+| 29a | Zgłoszenie w 72 h, przywróć lekcję, przedłużenie 2 tyg./12 tyg., wniosek o zwrot i reklamacja | 6a | |
 | 30 | Oferta indywidualna: zapytanie, oferta, płatność z kontem, raz | 7 | |
 | 31 | Konto po ofercie: zamówienie, „gotowe X z Y”, bez zachęt do ponownej płatności | 7.4 | |
 | 32 | Zmiana tekstu w Sanity widoczna; Podgląd | 8 | |
