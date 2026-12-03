@@ -1,12 +1,14 @@
-import { env, waitUntil } from "cloudflare:workers";
+import { waitUntil } from "cloudflare:workers";
 import { getAuth } from "@/lib/auth";
-import { getBooking, notifyAdmin, poolWindowEnd, rescheduleWindowEnd } from "@/lib/bookings";
-import { bookFromPool, CalendarUnavailable, freeSlots, requestReschedule } from "@/lib/calendar";
+import { getBooking, notifyAdmin, notifyStudent, poolWindowEnd, rescheduleWindowEnd, syncSoon } from "@/lib/bookings";
+import { bookFromPool, CalendarUnavailable, freeSlots, moveBooking } from "@/lib/calendar";
+import { formatMeeting } from "@/lib/lessons";
 import { ownsPodcast } from "@/lib/ownedPodcasts";
 
 /**
- * Rezerwacja z „Moje konto” (lekcja z puli) albo prośba o zmianę terminu. Termin sprawdzany od nowa
- * (grafik, Google, wyjątki, rezerwacje); zapis w SQL bez wyścigów (lib/calendar.ts). Czeka na akceptację.
+ * Rezerwacja z „Moje konto” (lekcja z salda), zmiana terminu (bez limitu, najpóźniej 12 h przed lekcją) albo nowy
+ * termin po odwołaniu przez lektora. Termin sprawdzany od nowa (grafik, Google, wyjątki, rezerwacje); zapis w SQL
+ * bez wyścigów (lib/calendar.ts). Od Etapu 11 umówione od razu: kursant dostaje potwierdzenie, lektor informację.
  */
 export async function POST(request: Request) {
   const session = await getAuth().api.getSession({ headers: request.headers });
@@ -17,10 +19,11 @@ export async function POST(request: Request) {
   const userId = session.user.id;
   const back = (path: string) => Response.redirect(new URL(path, request.url), 303);
   const retry = (error: string) => back(`/konto/termin?${rescheduleId ? `zmiana=${rescheduleId}&` : ""}error=${error}`);
+  const log = (e: unknown) => console.error("[bookings]", e);
 
   const booking = rescheduleId ? await getBooking(rescheduleId) : null;
   if (rescheduleId && (!booking || booking.user_id !== userId)) return back("/konto#lekcje");
-  // Nowa rezerwacja z puli: podcast z konta, którego dotyczy lekcja (zmiana terminu zostawia podcast).
+  // Nowa rezerwacja z salda: podcast z konta, którego dotyczy lekcja (zmiana terminu zostawia podcast).
   const podcastId = String(form.get("podcast") ?? "");
   if (!booking && !(podcastId && (await ownsPodcast(userId, podcastId)))) return retry("account.booking.errPodcast");
   const until = booking ? await rescheduleWindowEnd(userId, booking) : await poolWindowEnd(userId);
@@ -33,15 +36,26 @@ export async function POST(request: Request) {
   }
 
   if (booking) {
-    if (!(await requestReschedule(userId, booking.id, start))) return retry("account.booking.errTaken");
+    // Zmiana terminu: tylko ≥ 12 h przed lekcją (sprawdza SQL); po odwołaniu przez lektora bez tego warunku.
+    if (!(await moveBooking(userId, booking.id, start))) {
+      return retry(booking.status === "scheduled" ? "account.booking.errReschedule" : "account.booking.errTaken");
+    }
     const updated = await getBooking(booking.id);
-    if (updated) waitUntil(notifyAdmin("admin.rescheduleRequest", updated).catch((e) => console.error("[bookings]", e)));
-    return back("/konto?ok=account.booking.rescheduleSent#lekcje");
+    syncSoon();
+    if (updated) {
+      const from = booking.status === "tutor_cancelled" ? "" : formatMeeting(booking.meeting1_at);
+      waitUntil(notifyAdmin("admin.bookingMoved", updated, { from: from || "—" }).catch(log));
+      waitUntil(notifyStudent("booking.confirmed", updated, { date: formatMeeting(updated.meeting1_at) }).catch(log));
+    }
+    return back("/konto?ok=account.booking.moved#lekcje");
   }
-  if (!(await bookFromPool(userId, start, podcastId))) return retry("account.booking.errTaken");
-  const row = await env.DB.prepare("SELECT * FROM lesson_requests WHERE user_id = ? AND start_ts = ? AND status = 'pending'")
-    .bind(userId, start)
-    .first<{ user_id: string; meeting1_at: string; podcast_id: string | null }>();
-  if (row) waitUntil(notifyAdmin("admin.bookingRequest", row).catch((e) => console.error("[bookings]", e)));
-  return back("/konto?ok=account.booking.sent#lekcje");
+  const id = await bookFromPool(userId, start, podcastId);
+  if (!id) return retry("account.booking.errTaken");
+  syncSoon();
+  const row = await getBooking(id);
+  if (row) {
+    waitUntil(notifyAdmin("admin.bookingBooked", row).catch(log));
+    waitUntil(notifyStudent("booking.confirmed", row, { date: formatMeeting(row.meeting1_at) }).catch(log));
+  }
+  return back("/konto?ok=account.booking.booked#lekcje");
 }

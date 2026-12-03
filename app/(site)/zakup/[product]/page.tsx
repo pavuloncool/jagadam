@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getRules } from "@/lib/calendar";
@@ -19,8 +20,9 @@ import { getPodcasts, getT, interpolate, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 
 /**
- * Zakup w krokach (Etap 8): 1) podcasty (pakiet: 4 albo 8; pojedynczy podcast przychodzi z katalogu),
- * 2) terminy wszystkich lekcji (50'), 3) podsumowanie, zgoda i płatność. Stan kroków w adresie (GET),
+ * Zakup w krokach (Etap 8, Etap 11): 1) podcasty (pakiet: 4 albo 8; pojedynczy podcast przychodzi z katalogu),
+ * 2) terminy lekcji (50'): co najmniej pierwsza, dobrowolnie do wszystkich; reszta czeka w saldzie lekcji,
+ * 3) podsumowanie, zasady, zgody i płatność. Stan kroków w adresie (GET),
  * każdy krok sprawdzany po stronie serwera; /api/checkout sprawdza wszystko jeszcze raz.
  */
 type Search = { podcast?: string | string[]; slot?: string | string[]; error?: string; tydzien?: string } & Record<
@@ -192,7 +194,7 @@ export default async function PurchasePage({
             <p className="error" role="alert">
               {t("purchase.errCalendar")}
             </p>
-          ) : sc.free.length < cfg.lessons ? (
+          ) : sc.free.length === 0 ? (
             <p className="notice">{t("purchase.errNoSlots", { n: cfg.lessons })}</p>
           ) : (
             <form method="get" action={`/zakup/${product}`} className="form">
@@ -245,7 +247,7 @@ export default async function PurchasePage({
               </li>
             ))}
           </ul>
-          <p className="muted">{t("purchase.approvalNote")}</p>
+          {slots.length < cfg.lessons && <p>{t("purchase.restInBalance", { n: cfg.lessons - slots.length })}</p>}
           <p>
             <Link href={query(product, chosen.map((p) => p._id), [])}>{t("purchase.changeSlots")}</Link>
           </p>
@@ -275,6 +277,20 @@ export default async function PurchasePage({
               </label>
             ))}
           </fieldset>
+        )}
+        {cfg.lessons > 0 && (
+          // Zasady lekcji przed płatnością (Etap 11): 12 h, przepadek, spóźnienie, okno, przedłużenie, odstąpienie.
+          <div className="card">
+            <h3>{t("purchase.rulesTitle")}</h3>
+            <p>{t("purchase.rules", { late: env.LATE_GRACE_MIN, extension: env.EXTENSION_WEEKS })}</p>
+          </div>
+        )}
+        {cfg.lessons > 1 && (
+          // Pakiet: kolejne terminy kursant wybiera sam spośród dostępnych (decyzja właściciela 3.12.2026).
+          <label className="check">
+            <input type="checkbox" name="booking_consent" required />
+            <span>{t("purchase.consent.booking", { weeks: windowWeeks(product) })}</span>
+          </label>
         )}
         <label className="check">
           <input type="checkbox" name="consent" required />

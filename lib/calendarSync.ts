@@ -35,7 +35,7 @@ type Row = {
 const ACTIVE_OR_GONE = `(
   (r.status = 'scheduled' AND r.start_ts > unixepoch() - 86400
      AND (r.gcal_synced_start IS NOT r.start_ts OR r.ics_sent_start IS NOT r.start_ts))
-  OR (r.status IN ('cancelled', 'forfeited') AND (r.gcal_synced_start IS NOT NULL OR r.ics_sent_start IS NOT NULL))
+  OR (r.status IN ('cancelled', 'forfeited', 'tutor_cancelled') AND (r.gcal_synced_start IS NOT NULL OR r.ics_sent_start IS NOT NULL))
 )`;
 
 export async function syncCalendars() {

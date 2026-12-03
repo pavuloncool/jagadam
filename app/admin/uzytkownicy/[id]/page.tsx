@@ -1,14 +1,16 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { getAllPodcasts, getT, pick, type T } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 import { formatMeeting, getLessonState, type LessonRow } from "@/lib/lessons";
 import {
+  addComplaint,
   cancelLessonRequest,
   completeLesson,
+  restoreLessonAction,
   giftLessons,
   giftPodcast,
   faultRefundAction,
@@ -23,6 +25,7 @@ import { getOpenLevelRequest } from "@/lib/levelRequests";
 import ConfirmBox from "@/app/_components/ConfirmBox";
 import { quoteRefund, type RefundQuote } from "@/lib/refunds";
 import { allocateGrants } from "@/lib/validity";
+import { listClaims } from "@/lib/claims";
 import { listOwnedPodcasts, type OwnedPodcast } from "@/lib/ownedPodcasts";
 
 /** Formularz terminu lekcji (jedno spotkanie 50'), czas lokalny. */
@@ -162,10 +165,10 @@ export default async function AdminUser({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; anuluj?: string; zmien?: string; termin?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; anuluj?: string; zmien?: string; termin?: string; przywroc?: string }>;
 }) {
   const { id } = await params;
-  const { error, ok, anuluj, zmien, termin } = await searchParams;
+  const { error, ok, anuluj, zmien, termin, przywroc } = await searchParams;
   const user = await env.DB.prepare(
     `SELECT id, name, email, emailVerified, role, marketingConsent, termsVersionAccepted, privacyVersionAccepted,
             createdAt, lastLoginAt, level, levelDeclaredAt, levelVerifiedAt FROM users WHERE id = ?`,
@@ -174,7 +177,7 @@ export default async function AdminUser({
     .first<User>();
   if (!user) notFound();
 
-  const [t, podcasts, ents, balance, purchases, ledger, lessons, grants, levelRequest] = await Promise.all([
+  const [t, podcasts, ents, balance, purchases, ledger, lessons, grants, levelRequest, past, claims] = await Promise.all([
     getT(),
     getAllPodcasts(),
     env.DB.prepare("SELECT podcast_id, source, created_at FROM entitlements WHERE user_id = ? ORDER BY created_at")
@@ -220,6 +223,15 @@ export default async function AdminUser({
     getLessonState(id),
     allocateGrants(env.DB, id),
     getOpenLevelRequest(id),
+    // Rozliczone i przepadłe lekcje z ostatnich 90 dni: „Przywróć lekcję” (wyjątek na uznanie lektora).
+    env.DB.prepare(
+      `SELECT id, status, meeting1_at, podcast_id, settled_at, cancel_reason FROM lesson_requests
+       WHERE user_id = ? AND status IN ('done', 'forfeited') AND start_ts > unixepoch() - 90 * 86400
+       ORDER BY start_ts DESC`,
+    )
+      .bind(id)
+      .all<{ id: number; status: string; meeting1_at: string; podcast_id: string | null; settled_at: number | null }>(),
+    listClaims({ userId: id }),
   ]);
   // Wycena „Zwrot za niewykorzystane” dla zakupów, przy których to możliwe.
   const quotes = new Map(
@@ -322,17 +334,6 @@ export default async function AdminUser({
             )}
           </article>
         ))}
-        {lessons.booked
-          .filter((r) => r.status === "pending")
-          .map((r) => (
-            <article key={r.id} className="card">
-              <p>
-                <strong>{t("admin.schedule.awaiting")}</strong> {formatMeeting(r.meeting1_at ?? "")} (50 min) ·{" "}
-                <Link href="/admin/kalendarz">{t("admin.nav.calendar")}</Link>
-              </p>
-              <p>{t("admin.schedule.podcastLine", { podcast: podcastLabel(r.podcast_id) })}</p>
-            </article>
-          ))}
         {lessons.scheduled.map((r) => (
           <article key={r.id} className="card">
             <p>
@@ -375,12 +376,81 @@ export default async function AdminUser({
             )}
           </article>
         ))}
+        {lessons.tutorCancelled.map((r) => (
+          <article key={r.id} className="card">
+            <p>
+              <strong>{t("admin.schedule.tutorCancelled")}</strong> {formatMeeting(r.meeting1_at ?? "")} ·{" "}
+              {t(`admin.calendar.reason.${r.cancel_reason ?? "tutor"}`)}
+              {r.tutor_cancelled_at && <small className="muted"> · {formatDateTime(r.tutor_cancelled_at)}</small>}
+            </p>
+            <p>{t("admin.schedule.podcastLine", { podcast: podcastLabel(r.podcast_id) })}</p>
+            <p className="muted">{t("admin.schedule.tutorCancelledHint")}</p>
+          </article>
+        ))}
+        {past.results.length > 0 && (
+          <>
+            <h3>{t("admin.schedule.pastTitle")}</h3>
+            <ul>
+              {past.results.map((r) => (
+                <li key={r.id}>
+                  {formatMeeting(r.meeting1_at)} · {t(`admin.schedule.past.${r.status}`)} · {podcastLabel(r.podcast_id)}{" "}
+                  {Number(przywroc) === r.id ? (
+                    <ConfirmBox
+                      message={t("admin.schedule.confirmRestore", { name: user.name, date: formatMeeting(r.meeting1_at) })}
+                      confirmLabel={t("admin.common.confirm")}
+                      cancelLabel={t("admin.common.dismiss")}
+                      cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
+                      action={restoreLessonAction.bind(null, id, r.id)}
+                    />
+                  ) : (
+                    <Link href={`/admin/uzytkownicy/${id}?przywroc=${r.id}#lekcje`}>{t("admin.schedule.restore")}</Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {total - used - lessons.scheduled.length > 0 && (
           <>
             <h3>{t("admin.schedule.newTitle")}</h3>
             <ScheduleForm userId={id} row={null} owned={ownedPodcasts} t={t} />
           </>
         )}
+      </section>
+
+      <section id="zgloszenia" className={claims.some((c) => c.status === "open") ? "notice" : undefined}>
+        <h2>{t("admin.claims.title")}</h2>
+        {claims.length === 0 && <p className="muted">{t("admin.claims.empty")}</p>}
+        <ul>
+          {claims.map((c) => (
+            <li key={c.id}>
+              {t(`admin.claims.kind.${c.kind}`)} · {formatDate(c.created_at)} · {t(`admin.claims.status.${c.status}`)}
+              {c.status === "open" && ` · ${t("admin.claims.due", { date: formatDateTime(c.due_at) })}`}{" "}
+              <Link href={`/admin/zgloszenia#zgloszenie-${c.id}`}>{t("admin.claims.open")}</Link>
+            </li>
+          ))}
+        </ul>
+        <details>
+          <summary>{t("admin.claims.addTitle")}</summary>
+          <form action={addComplaint.bind(null, id)} className="form">
+            <label>
+              {t("admin.claims.purchase")}
+              <select name="purchase" defaultValue="">
+                <option value="">—</option>
+                {purchases.results.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    #{p.id} · {t(`admin.product.${p.product_type}`)} · {formatDate(p.created_at)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("admin.claims.message")}
+              <textarea name="message" required rows={3} maxLength={2000} />
+            </label>
+            <button type="submit">{t("admin.claims.add")}</button>
+          </form>
+        </details>
       </section>
 
       <section>

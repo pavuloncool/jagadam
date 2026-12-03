@@ -1,0 +1,323 @@
+{
+  "_note": "Etap 11 (3.12.2026): rezerwacje bez akceptacji, 12 h, odwołanie przez lektora z wyborem (nowy termin albo zwrot), rozliczenie automatyczne z 72 h na zgłoszenie, zgłoszenia i reklamacje (14 dni), zwrot z dobrej woli (28 dni), przedłużenie okna (2 tygodnie, raz na 12). Teksty napisał Claude, właściciel poprawia. Do prawnika: zasady przed płatnością, potwierdzenie rezerwacji przy pakiecie, przepadek.",
+  "copy": {
+    "copyCommon": {
+      "purchase.email.bookingConsent": "Potwierdzenie złożone przy zakupie ({date}):",
+      "purchase.consent.booking": "Wiem, że pierwszą lekcję rezerwuję teraz, a kolejne lekcje z tego zakupu zarezerwuję sam(a) w „Moje konto”, wybierając spośród terminów dostępnych w kalendarzu lektora, w ciągu {weeks} tygodni od zakupu. Lekcje nieumówione w tym czasie przepadają (okno można przedłużyć).",
+      "purchase.useCredit": "Użyj kodu {code} ({amount}, ważny do {date})",
+      "calendar.eventDescription": "Lekcja 1:1 z lektorem, 50 minut. Podcast: {podcast}. Zmiana terminu albo anulowanie (najpóźniej 12 godzin przed lekcją): {url}"
+    },
+    "copyPurchase": {
+      "purchase.restInBalance": "Pozostałe lekcje ({n}) trafią do Twojego salda lekcji. Terminy wybierzesz później w „Moje konto”.",
+      "purchase.rulesTitle": "Zasady lekcji",
+      "purchase.rules": "Termin możesz zmienić albo anulować najpóźniej 12 godzin przed lekcją; lekcja anulowana później przepada. Na spóźnionego kursanta lektor czeka {late} minut; potem lekcja przepada, a spóźnienie nie przedłuża lekcji. Lekcje z zakupu umawiasz w ciągu 12 tygodni; okno możesz przedłużyć o {extension} tygodnie (raz na 12 tygodni). Od nieodbytych lekcji możesz odstąpić w ciągu 14 dni. Jeśli lektor odwoła lekcję, wybierzesz nowy termin albo zwrot za tę lekcję.",
+      "purchase.slotsHint": "Zaznacz od 1 do {n} terminów. Pierwszą lekcję rezerwujesz teraz, pozostałe możesz umówić później. Każda lekcja to jedno spotkanie z lektorem, 50 minut. Godziny są podane w czasie polskim.",
+      "purchase.errSlotCount": "Wybierz od 1 do {n} terminów.",
+      "purchase.errBookingConsent": "Zaznacz potwierdzenie, że kolejne terminy wybierzesz sam(a)."
+    },
+    "copyAccount": {
+      "account.lessons.balance": "Saldo lekcji: {n}",
+      "account.lessons.lateNote": "Lekcja kończy się o planowanej godzinie. Jeśli się spóźnisz, lektor czeka {late} minut; potem lekcja przepada.",
+      "account.lessonsHint": "Termin możesz zmienić albo anulować najpóźniej 12 godzin przed lekcją. Anulowana lekcja wraca do salda; później albo przy nieobecności lekcja przepada. Po lekcji masz 72 godziny, żeby zgłosić, że się nie odbyła.",
+      "account.booking.cancel": "Anuluj",
+      "account.booking.cancelLate": "Anuluj (lekcja przepadnie)",
+      "account.booking.confirmCancel": "Anulować lekcję {date}? Lekcja wróci do salda i możesz ją umówić na inny termin w oknie ważności.",
+      "account.booking.confirmCancelLate": "Anulować lekcję {date}? Do lekcji zostało mniej niż 12 godzin, więc lekcja przepadnie i nie wróci do salda.",
+      "account.booking.confirmReschedule": "Zmienić termin z {from} na {to}? Stary termin od razu się zwolni.",
+      "account.booking.cancelled": "Lekcja anulowana. Wróciła do salda: możesz umówić nowy termin.",
+      "account.booking.forfeited": "Lekcja anulowana na mniej niż 12 godzin przed terminem, więc przepadła. Potwierdzenie wysłaliśmy e-mailem.",
+      "account.booking.booked": "Lekcja umówiona. Potwierdzenie wysłaliśmy e-mailem.",
+      "account.booking.moved": "Termin zmieniony. Potwierdzenie wysłaliśmy e-mailem.",
+      "account.booking.errReschedule": "Termin można zmienić najpóźniej 12 godzin przed lekcją.",
+      "account.tutorCancel.title": "Lekcje odwołane przez lektora",
+      "account.tutorCancel.line": "Lektor odwołał lekcję {date}.",
+      "account.tutorCancel.choose": "Lekcja nie przepada. Wybierz nowy termin albo zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności stoi w miejscu.",
+      "account.tutorCancel.chooseNoRefund": "Lekcja nie przepada. Wybierz nowy termin. Do Twojej decyzji okno ważności stoi w miejscu.",
+      "account.tutorCancel.newDate": "Wybierz nowy termin",
+      "account.tutorCancel.refund": "Wolę zwrot za tę lekcję",
+      "account.tutorCancel.confirmRefund": "Zamiast nowego terminu zwrócimy Ci pieniądze za lekcję {date} (wartość jednej lekcji z ceny Twojego zakupu). Podcasty zostają na koncie. Potwierdzasz?",
+      "account.tutorCancel.refunded": "Zwrot za lekcję wykonany. Pieniądze wrócą na metodę płatności z zakupu; potwierdzenie wysłaliśmy e-mailem.",
+      "account.tutorCancel.claimed": "Prośba o zwrot przekazana lektorowi. Odpowiemy w ciągu 14 dni.",
+      "account.tutorCancel.errStripe": "Zwrot chwilowo się nie udał. Ponowimy go automatycznie; jeśli to potrwa, odezwiemy się.",
+      "account.tutorCancel.errState": "Ta lekcja jest już rozliczona.",
+      "account.tutorCancel.errConfirm": "Potwierdź wybór zwrotu.",
+      "account.report.title": "Ostatnie lekcje",
+      "account.report.line": "Lekcja {date} została rozliczona jako odbyta.",
+      "account.report.link": "Lekcja się nie odbyła? Zgłoś do {until}",
+      "account.report.sent": "Zgłoszenie wysłane. Odpowiemy w ciągu 14 dni.",
+      "account.report.already": "Zgłoszenie tej lekcji jest już wysłane.",
+      "account.report.errLate": "Minęły 72 godziny od rozliczenia lekcji, więc zgłoszenie nie jest już możliwe. Możesz złożyć reklamację poniżej.",
+      "account.report.errState": "Tej lekcji nie można zgłosić.",
+      "account.extension.title": "Okno ważności lekcji",
+      "account.extension.line": "{product} z {date}: do umówienia {n}, okno do {until}.",
+      "account.extension.submit": "Przedłuż o {weeks} tygodnie",
+      "account.extension.next": "Kolejne przedłużenie możliwe od {date}.",
+      "account.extension.hint": "Okno przedłużasz dla całego zakupu, najwyżej raz na 12 tygodni.",
+      "account.extension.done": "Okno przedłużone. Potwierdzenie wysłaliśmy e-mailem.",
+      "account.extension.errState": "Tego okna nie można teraz przedłużyć.",
+      "account.claims.title": "Zwroty i reklamacje",
+      "account.claims.due": "odpowiedź do {date}",
+      "account.claims.kind.lesson": "Lekcja się nie odbyła",
+      "account.claims.kind.complaint": "Reklamacja",
+      "account.claims.kind.goodwill": "Wniosek o zwrot",
+      "account.claims.kind.refund": "Zwrot za odwołaną lekcję",
+      "account.claims.status.open": "czeka na odpowiedź",
+      "account.claims.status.accepted": "uznane",
+      "account.claims.status.rejected": "odrzucone",
+      "account.goodwill.title": "Wniosek o zwrot",
+      "account.goodwill.hint": "Jeśli coś poszło nie tak, a nie przysługuje Ci odstąpienie, możesz poprosić o zwrot w ciągu {days} dni od płatności. Rozpatrzymy każdą prośbę i odpowiemy w ciągu 14 dni.",
+      "account.goodwill.purchase": "Którego zakupu dotyczy",
+      "account.goodwill.message": "Co się stało?",
+      "account.goodwill.submit": "Wyślij wniosek",
+      "account.goodwill.sent": "Wniosek wysłany. Odpowiemy w ciągu 14 dni.",
+      "account.goodwill.errMessage": "Napisz, co się stało.",
+      "account.goodwill.errState": "Wniosek o zwrot można złożyć w ciągu 28 dni od płatności.",
+      "account.complaint.title": "Reklamacja",
+      "account.complaint.hint": "Opisz problem. Odpowiemy w ciągu {days} dni.",
+      "account.complaint.message": "Treść reklamacji",
+      "account.complaint.submit": "Wyślij reklamację",
+      "account.complaint.sent": "Reklamacja wysłana. Odpowiemy w ciągu 14 dni.",
+      "account.complaint.already": "Masz już otwartą reklamację. Odpowiemy na nią w ciągu 14 dni.",
+      "account.complaint.errMessage": "Opisz problem."
+    },
+    "copyBook": {
+      "account.booking.rulesNote": "Wybrany termin od razu jest umówiony. Zmienić albo anulować go możesz najpóźniej 12 godzin przed lekcją. Godziny są podane w czasie polskim.",
+      "account.booking.cancelledByTutor": "Odwołany termin: {date}",
+      "account.booking.rescheduleSubmit": "Zmień termin"
+    },
+    "copyReport": {
+      "account.report.pageTitle": "Lekcja się nie odbyła",
+      "account.report.hint": "Zgłoszenie możesz wysłać do {until}. Jeśli je uznamy, lekcja wróci do Twojego salda.",
+      "account.report.closed": "Termin zgłoszenia minął {until}. Możesz złożyć reklamację w „Moje konto”.",
+      "account.report.message": "Co się stało?",
+      "account.report.submit": "Wyślij zgłoszenie"
+    },
+    "copyAdminCalendar": {
+      "admin.calendar.noShow": "Nieobecność kursanta",
+      "admin.calendar.tutorCancel": "Odwołaj",
+      "admin.calendar.tutorAbsent": "Lektor nieobecny",
+      "admin.calendar.confirmTutorCancel": "Odwołać lekcję {name} {date}? Lekcja nie przepada: kursant dostanie e-mail i wybierze nowy termin albo zwrot za tę lekcję.",
+      "admin.calendar.confirmTutorAbsent": "Lekcja {name} {date} nie odbyła się z Twojej strony? Traktujemy to jak odwołanie: kursant wybierze nowy termin albo zwrot za tę lekcję.",
+      "admin.calendar.lateHint": "Na spóźnionego kursanta czekasz {late} minut. Potem „Nieobecność kursanta” (lekcja przepada). Lekcja kończy się o planowanej godzinie. Umówione lekcje rozliczają się same 15 minut po końcu.",
+      "admin.calendar.confirmNoShow": "Kursant {name} nie przyszedł na lekcję {date} (czekałeś {late} minut)? Lekcja przepadnie, kursant od razu dostanie e-mail.",
+      "admin.calendar.waitingTitle": "Odwołane, czekają na wybór kursanta",
+      "admin.calendar.waitingHint": "Kursant wybiera w „Moje konto” nowy termin albo zwrot. Okno jego zakupu stoi w miejscu do wyboru.",
+      "admin.calendar.reason.tutor": "odwołana przez lektora",
+      "admin.calendar.reason.tutor_absent": "lektor nieobecny",
+      "admin.calendar.reason.conflict": "kolizja z kalendarzem przy płatności",
+      "admin.calendar.tutorCancelled": "Lekcja odwołana. Kursant dostał e-mail z wyborem: nowy termin albo zwrot."
+    },
+    "copyAdmin": {
+      "admin.schedule.cancelScheduled": "Odwołaj (kursant wybierze nowy termin albo zwrot)",
+      "admin.schedule.confirmCancel": "Odwołać lekcję {name} {date}? Lekcja nie przepada: kursant wybierze nowy termin albo zwrot za tę lekcję.",
+      "admin.schedule.complete": "Odbyta (rozlicz teraz)",
+      "admin.ledger.kind.forfeited": "Przepadła (anulowanie < 12 h, nieobecność)"
+    },
+    "copyAdminClaims": {
+      "admin.nav.claims": "Zgłoszenia",
+      "admin.pulse.claims": "Otwarte zgłoszenia: {n}",
+      "admin.home.openClaims": "Otwarte zgłoszenia i reklamacje: {n}",
+      "admin.home.tutorCancelled": "Odwołane lekcje czekają na wybór kursanta: {n}",
+      "admin.claims.title": "Zgłoszenia i reklamacje",
+      "admin.claims.hint": "Na każde zgłoszenie odpowiadasz w 14 dni (3 dni przed terminem przyjdzie przypomnienie na kontakt@). Zwrot pieniędzy robisz przyciskiem „Zwrot z mojej winy” w karcie kursanta, a potem tutaj „Uznaj”.",
+      "admin.claims.showOpen": "Pokaż otwarte",
+      "admin.claims.showClosed": "Pokaż zamknięte",
+      "admin.claims.empty": "Brak zgłoszeń.",
+      "admin.claims.lesson": "Lekcja: {date}",
+      "admin.claims.purchaseLine": "Zakup: {product}, {date}, {amount}",
+      "admin.claims.refundLink": "Karta kursanta (zwrot)",
+      "admin.claims.due": "Odpowiedź do {date}",
+      "admin.claims.note": "Uzasadnienie (wymagane przy odrzuceniu; kursant je dostanie)",
+      "admin.claims.accept": "Uznaj",
+      "admin.claims.reject": "Odrzuć",
+      "admin.claims.open": "otwórz",
+      "admin.claims.decided": "Decyzja zapisana. Kursant dostał e-mail.",
+      "admin.claims.errState": "To zgłoszenie jest już zamknięte.",
+      "admin.claims.errNote": "Przy odrzuceniu wpisz uzasadnienie.",
+      "admin.claims.kind.lesson": "Lekcja się nie odbyła",
+      "admin.claims.kind.complaint": "Reklamacja",
+      "admin.claims.kind.goodwill": "Wniosek o zwrot z dobrej woli",
+      "admin.claims.kind.refund": "Zwrot za odwołaną lekcję (do ręcznego zwrotu)",
+      "admin.claims.status.open": "otwarte",
+      "admin.claims.status.accepted": "uznane",
+      "admin.claims.status.rejected": "odrzucone",
+      "admin.claims.acceptHint.lesson": "Uznanie przywraca lekcję do salda kursanta.",
+      "admin.claims.acceptHint.complaint": "Jeśli reklamacja wymaga zwrotu, zrób go w karcie kursanta, a potem uznaj.",
+      "admin.claims.acceptHint.goodwill": "Zwrot z dobrej woli: najpierw „Zwrot z mojej winy” w karcie kursanta (kwotę ustalasz Ty), potem uznaj. Odrzucenie wymaga uzasadnienia.",
+      "admin.claims.acceptHint.refund": "System nie zrobił tego zwrotu sam (oferta indywidualna, zakup do weryfikacji albo spór). Zwróć wartość lekcji w karcie kursanta, potem uznaj.",
+      "admin.schedule.tutorCancelled": "Odwołana przez lektora",
+      "admin.schedule.tutorCancelledHint": "Czeka na wybór kursanta: nowy termin albo zwrot. Okno zakupu stoi w miejscu.",
+      "admin.schedule.pastTitle": "Ostatnie lekcje (90 dni)",
+      "admin.schedule.past.done": "rozliczona",
+      "admin.schedule.past.forfeited": "przepadła",
+      "admin.schedule.restore": "Przywróć lekcję",
+      "admin.schedule.confirmRestore": "Przywrócić lekcję {name} {date} do salda? To wyjątek na Twoje uznanie; kursant dostanie e-mail.",
+      "admin.lessons.restored": "Lekcja przywrócona do salda.",
+      "admin.claims.addTitle": "Dodaj reklamację zgłoszoną e-mailem lub telefonicznie",
+      "admin.claims.purchase": "Zakup (opcjonalnie)",
+      "admin.claims.message": "Treść",
+      "admin.claims.add": "Dodaj",
+      "admin.claims.added": "Reklamacja dodana. Termin odpowiedzi: 14 dni.",
+      "admin.claims.errMessage": "Wpisz treść reklamacji.",
+      "admin.ledger.kind.restored": "Lekcja przywrócona",
+      "admin.ledger.kind.extended": "Przedłużenie okna"
+    }
+  },
+  "email": {
+    "emailTemplate-purchase-confirmation": {
+      "key": "purchase.confirmation",
+      "subject": "Potwierdzenie zakupu: {product}",
+      "body": "Cześć {name},\n\ndziękujemy za zakup: {product} ({amount}).\n{podcasts}{bookings}{bookingConsent}\nDostęp jest już na Twoim koncie:\n{url}\n\nTwoja zgoda złożona przy zakupie ({consentAt}):\n„{consent}”\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-confirmed": {
+      "key": "booking.confirmed",
+      "subject": "Lekcja umówiona: {date}",
+      "body": "Cześć {name},\n\nTwoja lekcja jest umówiona: {date} (50 min).\n\nTermin możesz zmienić albo anulować najpóźniej 12 godzin przed lekcją w „Moje konto”:\n{url}\n\nDo zobaczenia!\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-forfeited": {
+      "key": "booking.forfeited",
+      "subject": "Lekcja {date} przepadła",
+      "body": "Cześć {name},\n\nlekcja {date} została anulowana na mniej niż 12 godzin przed terminem, więc zgodnie z regulaminem przepadła.\n\nTwoje pozostałe lekcje:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-noShow": {
+      "key": "booking.noShow",
+      "subject": "Lekcja {date} przepadła (nieobecność)",
+      "body": "Cześć {name},\n\nczekałem na Ciebie {late} minut, ale lekcja {date} się nie odbyła. Zgodnie z regulaminem lekcja przepadła.\n\nJeśli to pomyłka, odpisz na tę wiadomość albo zgłoś problem w „Moje konto”:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-settled": {
+      "key": "booking.settled",
+      "subject": "Lekcja {date} rozliczona",
+      "body": "Cześć {name},\n\nlekcja {date} została rozliczona jako odbyta.\n\nJeśli lekcja się nie odbyła, zgłoś to do {until} ({hours} godziny):\n{reportUrl}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-restored": {
+      "key": "booking.restored",
+      "subject": "Lekcja {date} wróciła do salda",
+      "body": "Cześć {name},\n\nprzywróciłem lekcję {date} do Twojego salda. Możesz umówić nowy termin w „Moje konto”:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-tutorCancelled": {
+      "key": "booking.tutorCancelled",
+      "subject": "Odwołana lekcja {date}: wybierz nowy termin",
+      "body": "Cześć {name},\n\nprzepraszam, muszę odwołać lekcję {date}. Lekcja nie przepada.\n\nW „Moje konto” wybierz nowy termin. Jeśli lekcja pochodzi z zakupu, możesz zamiast tego wybrać zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności lekcji stoi w miejscu.\n{choiceUrl}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-conflictCancelled": {
+      "key": "booking.conflictCancelled",
+      "subject": "Termin {date} jest już zajęty: wybierz nowy",
+      "body": "Cześć {name},\n\ndziękujemy za zakup. Niestety termin {date} zajął się w kalendarzu lektora w czasie Twojej płatności. Lekcja nie przepada.\n\nW „Moje konto” wybierz nowy termin albo zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności lekcji stoi w miejscu.\n{choiceUrl}\n\nPrzepraszamy za kłopot.\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-refund-lesson": {
+      "key": "refund.lesson",
+      "subject": "Zwrot za odwołaną lekcję: {amount}",
+      "body": "Cześć {name},\n\nzgodnie z Twoim wyborem zwracamy {amount} za odwołaną lekcję {date} (wartość jednej lekcji z ceny Twojego zakupu). Pieniądze wrócą na metodę płatności użytą przy zakupie, zwykle w ciągu kilku dni roboczych. Podcasty zostają na Twoim koncie.\n\nCzęść zapłacona kodem rabatowym wraca jako nowy kod (kod, kwota, ważny do): {creditInfo}\n\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-extension-confirmed": {
+      "key": "extension.confirmed",
+      "subject": "Okno lekcji przedłużone do {until}",
+      "body": "Cześć {name},\n\nprzedłużyłeś(-aś) o {weeks} tygodnie okno lekcji z zakupu {product} z {date}. Nowa data końca okna: {until}.\n\nKolejne przedłużenie tego zakupu będzie możliwe od {next}.\n\nUmów lekcje w „Moje konto”:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-claim-received-lesson": {
+      "key": "claim.received.lesson",
+      "subject": "Zgłoszenie lekcji {lesson} przyjęte",
+      "body": "Cześć {name},\n\nprzyjęliśmy zgłoszenie, że lekcja {lesson} się nie odbyła. Odpowiemy do {due}.\n\nTwoja wiadomość:\n{message}\n\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-claim-received-complaint": {
+      "key": "claim.received.complaint",
+      "subject": "Reklamacja przyjęta",
+      "body": "Cześć {name},\n\nprzyjęliśmy Twoją reklamację ({created}). Odpowiemy do {due}.\n\nTreść:\n{message}\n\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-claim-received-goodwill": {
+      "key": "claim.received.goodwill",
+      "subject": "Wniosek o zwrot przyjęty",
+      "body": "Cześć {name},\n\nprzyjęliśmy Twój wniosek o zwrot ({purchase}). Odpowiemy do {due}.\n\nTwoja wiadomość:\n{message}\n\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-claim-received-refund": {
+      "key": "claim.received.refund",
+      "subject": "Prośba o zwrot za lekcję {lesson} przyjęta",
+      "body": "Cześć {name},\n\nprzyjęliśmy Twoją prośbę o zwrot za odwołaną lekcję {lesson} ({purchase}). Zwrot przygotuje lektor; odpowiemy do {due}.\n\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-claim-accepted": {
+      "key": "claim.accepted",
+      "subject": "Twoje zgłoszenie zostało uznane",
+      "body": "Cześć {name},\n\nuznaliśmy Twoje zgłoszenie z {created}.\n\nLekcja: {lesson}\nZakup: {purchase}\nUzasadnienie: {note}\n\nJeśli uznanie oznacza zwrot pieniędzy, dostaniesz osobne potwierdzenie zwrotu. Jeśli dotyczyło lekcji, wróciła ona do Twojego salda.\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-claim-rejected": {
+      "key": "claim.rejected",
+      "subject": "Odpowiedź na Twoje zgłoszenie",
+      "body": "Cześć {name},\n\nrozpatrzyliśmy Twoje zgłoszenie z {created} i niestety nie możemy go uznać.\n\nLekcja: {lesson}\nZakup: {purchase}\nUzasadnienie: {note}\n\nJeśli się nie zgadzasz, odpisz na tę wiadomość.\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-admin-bookingCancelled": {
+      "key": "admin.bookingCancelled",
+      "subject": "Lekcja anulowana: {name}, {date}",
+      "body": "{name} ({email}) anulował(a) lekcję {date} (podcast: {podcast}) co najmniej 12 godzin wcześniej. Lekcja wróciła do salda kursanta.\n\n{url}"
+    },
+    "emailTemplate-admin-bookingForfeited": {
+      "key": "admin.bookingForfeited",
+      "subject": "Lekcja anulowana za późno: {name}, {date}",
+      "body": "{name} ({email}) anulował(a) lekcję {date} (podcast: {podcast}) na mniej niż 12 godzin przed terminem. Lekcja przepadła (zużyta z salda), kursant dostał e-mail.\n\n{url}"
+    },
+    "emailTemplate-admin-bookingNew": {
+      "key": "admin.bookingNew",
+      "subject": "Nowe lekcje: {name}",
+      "body": "{name} ({email}) kupił(a) {product}. Umówione terminy ({n} z {lessons}):\n{dates}\n\nLekcje bez terminu w saldzie kursanta: {rest}.\n\n{url}"
+    },
+    "emailTemplate-admin-bookingIncomplete": {
+      "key": "admin.bookingIncomplete",
+      "subject": "Zakup bez części terminów: {name}",
+      "body": "Zakup ({product}) jest opłacony, ale udało się utrzymać tylko {n} z wybranych terminów (np. płatność potwierdzona po wygaśnięciu trzymania). Lekcje bez terminu są w saldzie kursanta ({rest}).\n\nKto: {name} ({email})\nUmówione terminy:\n{dates}\n\nDaj znać kursantowi, żeby wybrał nowe terminy:\n{url}"
+    },
+    "emailTemplate-admin-bookingBooked": {
+      "key": "admin.bookingBooked",
+      "subject": "Lekcja umówiona: {name}, {date}",
+      "body": "{name} ({email}) umówił(a) lekcję {date} (podcast: {podcast}).\n\n{url}"
+    },
+    "emailTemplate-admin-bookingMoved": {
+      "key": "admin.bookingMoved",
+      "subject": "Zmiana terminu: {name}, {date}",
+      "body": "{name} ({email}) zmienił(a) termin lekcji z {from} na {date} (podcast: {podcast}).\n\n{url}"
+    },
+    "emailTemplate-admin-bookingConflict": {
+      "key": "admin.bookingConflict",
+      "subject": "Kolizja terminu po płatności: {name}, {date}",
+      "body": "Termin {date} ({name}, {email}, podcast: {podcast}) koliduje z wydarzeniem w Twoim kalendarzu Google, które pojawiło się w czasie płatności. System odwołał lekcję; kursant wybierze nowy termin albo zwrot.\n\n{url}"
+    },
+    "emailTemplate-admin-bookingUnverified": {
+      "key": "admin.bookingUnverified",
+      "subject": "Sprawdź terminy po płatności: {name}",
+      "body": "Po płatności {name} ({email}) nie udało się pobrać kalendarza Google, więc system nie sprawdził kolizji. Terminy są umówione:\n{dates}\n\nSprawdź je w swoim kalendarzu. Jeśli któryś koliduje, odwołaj go w panelu (kursant wybierze nowy termin albo zwrot).\n\n{url}"
+    },
+    "emailTemplate-admin-extension": {
+      "key": "admin.extension",
+      "subject": "Przedłużenie okna: {name}",
+      "body": "{name} ({email}) przedłużył(a) okno lekcji z zakupu {product} do {until}.\n\n{url}"
+    },
+    "emailTemplate-admin-refundFailed": {
+      "key": "admin.refundFailed",
+      "subject": "Zwrot za odwołaną lekcję nieudany: {name}",
+      "body": "Zwrot za odwołaną lekcję {date} ({name}, {email}) nie udał się po {attempts} próbach. Automat przestał ponawiać.\n\nOstatni błąd: {error}\n\nZrób zwrot ręcznie w karcie kursanta („Zwrot z mojej winy”) albo w Stripe Dashboard:\n{url}"
+    },
+    "emailTemplate-claim-admin-lesson": {
+      "key": "claim.admin.lesson",
+      "subject": "Zgłoszenie: lekcja się nie odbyła ({name})",
+      "body": "{name} ({email}) zgłasza, że lekcja {lesson} się nie odbyła.\n\nWiadomość:\n{message}\n\nOdpowiedź do {due}:\n{url}"
+    },
+    "emailTemplate-claim-admin-complaint": {
+      "key": "claim.admin.complaint",
+      "subject": "Reklamacja: {name}",
+      "body": "{name} ({email}) złożył(a) reklamację.\n\nZakup: {purchase}\nTreść:\n{message}\n\nOdpowiedź do {due}:\n{url}"
+    },
+    "emailTemplate-claim-admin-goodwill": {
+      "key": "claim.admin.goodwill",
+      "subject": "Wniosek o zwrot z dobrej woli: {name}",
+      "body": "{name} ({email}) prosi o zwrot.\n\nZakup: {purchase}\nPowód:\n{message}\n\nOdpowiedź do {due}:\n{url}"
+    },
+    "emailTemplate-claim-admin-refund": {
+      "key": "claim.admin.refund",
+      "subject": "Zwrot do zrobienia ręcznie: {name}",
+      "body": "{name} ({email}) wybrał(a) zwrot za odwołaną lekcję {lesson}, ale system nie mógł zrobić go sam (oferta indywidualna, zakup do weryfikacji albo spór).\n\nZakup: {purchase}\n\nZwróć wartość lekcji w karcie kursanta i zamknij zgłoszenie (odpowiedź do {due}):\n{url}"
+    },
+    "emailTemplate-admin-claimDue": {
+      "key": "admin.claimDue",
+      "subject": "Zostały 3 dni na odpowiedź: {name}",
+      "body": "Zgłoszenie {name} ({email}) z {created} czeka na odpowiedź do {due}.\n\nLekcja: {lesson}\nZakup: {purchase}\nTreść:\n{message}\n\n{url}"
+    }
+  }
+}

@@ -23,7 +23,7 @@ import { syncCalendars } from "@/lib/calendarSync";
  *   do ceny z umowy: zapłacone × (nieodbyte × wartość lekcji) ÷ wartość katalogowa zakupu,
  *   wartość lekcji = cena „Podcast + lekcja” − cena podcastu. Podcasty są dostarczone, nie wracają.
  * - „Zwrot z mojej winy”: kwotę wpisuje admin (podpowiedź = kwota proporcjonalna), lekcje zabiera albo zostawia.
- * - „Pełny zwrot” (np. brak akceptacji rezerwacji w 24 h): cała zapłacona reszta, cofa cały zakup.
+ * - Lekcja odwołana przez lektora: zwrot za tę lekcję (lib/tutorRefund.ts). Pełny zwrot tylko w Dashboardzie Stripe.
  * Zawsze najpierw Stripe (Idempotency-Key), potem D1. Refund ma metadane (purchase_id, kind, lessons),
  * więc gdyby zapis w D1 się nie udał, dokończy go webhook charge.refunded (purchase_refunds: raz na refund).
  */
@@ -32,18 +32,19 @@ export const WITHDRAWAL_DAYS = 14;
 
 export type RefundKind = "withdrawal" | "fault" | "full";
 
-type Purchase = PurchaseRow & {
+export type Purchase = PurchaseRow & {
   amount_pln: number;
   refunded_amount: number;
   status: string;
   dispute_status: string | null;
   stripe_payment_intent: string | null;
+  discount_amount: number;
 };
 
-const loadPurchase = (purchaseId: number) =>
+export const loadPurchase = (purchaseId: number) =>
   env.DB.prepare(
     `SELECT id, user_id, lessons_granted, product_type, created_at, amount_pln, refunded_amount, status,
-            dispute_status, stripe_payment_intent
+            dispute_status, stripe_payment_intent, discount_amount
      FROM purchases WHERE id = ?`,
   )
     .bind(purchaseId)
@@ -61,7 +62,7 @@ async function cartCatalog(purchaseId: number) {
 }
 
 /** Wartość katalogowa zakupu (suma cen katalogowych jego elementów) w groszach; null = brak cennika (oferta). */
-async function catalogValue(p: Purchase, podcast: number, withLesson: number) {
+export async function catalogValue(p: Purchase, podcast: number, withLesson: number) {
   switch (p.product_type) {
     case "podcast":
       return podcast;
@@ -227,7 +228,7 @@ export async function refundPurchase(
  * Zapis zwrotu częściowego w D1: wpis purchase_refunds (klucz = refund_id, więc tylko raz), kwota przy zakupie,
  * zabranie `lessons` nieodbytych lekcji (umówione ponad saldo zostają anulowane). Zwraca false, gdy już zapisany.
  */
-async function applyRefund(
+export async function applyRefund(
   refundId: string,
   p: PurchaseRow,
   kind: RefundKind | "manual",
@@ -251,42 +252,6 @@ async function applyRefund(
     throw e;
   }
   return true;
-}
-
-/**
- * Pełny zwrot z winy lektora (np. rezerwacja odrzucona albo bez akceptacji w 24 h): cała zapłacona reszta
- * i cofnięcie zakupu (dostęp do podcastów, lekcje, rezerwacje). Zakup za 0 zł (kod za polecenie): samo cofnięcie;
- * kod się nie odnawia.
- */
-export async function fullRefund(purchaseId: number): Promise<RefundResult> {
-  const p = await loadPurchase(purchaseId);
-  if (!p || p.status !== "paid") return "none";
-  const left = p.amount_pln - p.refunded_amount;
-  let refundId: string | null = null;
-  if (left > 0 && p.stripe_payment_intent) {
-    try {
-      const refund = await stripe<{ id: string }>(
-        "POST",
-        "/refunds",
-        {
-          payment_intent: p.stripe_payment_intent,
-          amount: left,
-          reason: "requested_by_customer",
-          metadata: { purchase_id: String(purchaseId), kind: "full", lessons: "0" },
-        },
-        `refund-${purchaseId}-full`,
-      );
-      refundId = refund.id;
-    } catch (e) {
-      console.error("[stripe] full refund", purchaseId, e);
-      return "stripe";
-    }
-  }
-  await revokeFull(p, refundId, left).catch((e) =>
-    console.error("[refund] cofnięcie w D1 nieudane, dokończy webhook", purchaseId, e),
-  );
-  waitUntil(syncCalendars().catch((e) => console.error("[calendar-sync]", e)));
-  return "done";
 }
 
 /**

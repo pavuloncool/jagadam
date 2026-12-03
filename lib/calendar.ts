@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { parseBusy, type Busy } from "@/lib/ical";
-import { ACTIVE_SLOT_SQL, HOLD_GRACE_SEC } from "@/lib/lessonStatus";
+import { ACTIVE_SLOT_SQL, CANCEL_NOTICE_SEC, HOLD_GRACE_SEC, OPEN_LESSON_SQL } from "@/lib/lessonStatus";
+import { allocateGrants } from "@/lib/validity";
 import { addDays, fromWarsaw, minToHm, toWarsaw } from "@/lib/tz";
 
 /**
@@ -109,10 +110,10 @@ function parseOrThrow(ics: string, n: number, from: number, to: number): Busy[] 
 const sortBusy = (b: Busy[]) => b.sort((x, y) => x.start - y.start || x.end - y.end);
 
 /** Zajętość ze wszystkich kalendarzy Google w przedziale [from, to). Błąd któregokolwiek = CalendarUnavailable. */
-export async function googleBusy(from: number, to: number): Promise<Busy[]> {
+export async function googleBusy(from: number, to: number, { fresh = false } = {}): Promise<Busy[]> {
   const urls = icsUrls();
   if (urls.length === 0) return noUrls() ?? [];
-  const files = await Promise.all(urls.map((u, i) => loadIcs(u, i + 1)));
+  const files = await Promise.all(urls.map((u, i) => loadIcs(u, i + 1, { fresh })));
   return sortBusy(files.flatMap((f, i) => parseOrThrow(f.text, i + 1, from, to)));
 }
 
@@ -312,46 +313,88 @@ export const releaseDraftStmt = (draftId: number) =>
   ).bind(draftId);
 
 /**
- * Rezerwacja lekcji z puli (prezent, oferta, lekcja zwolniona anulowaniem ≥ 24 h): czeka na akceptację.
- * Warunek salda: wolna lekcja (saldo − otwarte wpisy > 0) sprawdzany w tym samym zapytaniu.
+ * Transza, z której pochodzi lekcja rezerwowana z salda: najwcześniej wygasająca ważna transza z wolną lekcją
+ * (ta sama kolejność co allocateGrants). Rezerwacja dostaje jej purchase_id (prezent: NULL), żeby odwołanie
+ * przez lektora wiedziało, z którego zakupu zwrócić pieniądze.
  */
-export async function bookFromPool(userId: string, start: number, podcastId: string): Promise<boolean> {
+async function poolPurchaseId(userId: string) {
+  const now = Math.floor(Date.now() / 1000);
+  const g = (await allocateGrants(env.DB, userId)).find((x) => x.free > 0 && x.expires_at > now);
+  return g?.purchase_id ?? null;
+}
+
+/**
+ * Rezerwacja lekcji z salda (prezent, oferta, lekcja zwolniona anulowaniem ≥ 12 h, kolejne lekcje pakietu):
+ * od razu umówiona (akceptacja automatyczna, Etap 11). Warunek salda w tym samym zapytaniu.
+ */
+export async function bookFromPool(userId: string, start: number, podcastId: string): Promise<number | null> {
   const s = await getSettings();
   const w = toWarsaw(start);
-  const res = await env.DB.prepare(
-    `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, approval_deadline, podcast_id, updated_at)
-     SELECT ?1, 'pending', ?2, ?3, ?4, unixepoch() + ?5, ?6, unixepoch()
+  const purchaseId = await poolPurchaseId(userId);
+  const row = await env.DB.prepare(
+    `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, podcast_id, purchase_id, decided_at, updated_at)
+     SELECT ?1, 'scheduled', ?2, ?3, ?4, ?5, ?6, unixepoch(), unixepoch()
      WHERE ${bindFree(freeSql(s), start, w.date)}
        AND (SELECT lessons_total - lessons_used FROM lesson_balance WHERE user_id = ?1)
-           > (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ?1 AND status IN ('new', 'pending', 'scheduled'))`,
+           > (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ?1 AND ${OPEN_LESSON_SQL})
+     RETURNING id`,
   )
-    .bind(userId, w.local, start, w.date, s.approval_hours * 3600, podcastId)
-    .run()
+    .bind(userId, w.local, start, w.date, podcastId, purchaseId)
+    .first<{ id: number }>()
     .catch((e) => {
-      if (/UNIQUE|constraint/i.test(String(e))) return { meta: { changes: 0 } };
+      if (/UNIQUE|constraint/i.test(String(e))) return null;
       throw e;
     });
-  return res.meta.changes === 1;
+  return row?.id ?? null;
 }
 
-/** Prośba o zmianę terminu: najwcześniej 24 h przed lekcją, raz na lekcję; stary termin obowiązuje do decyzji. */
-export async function requestReschedule(userId: string, id: number, start: number): Promise<boolean> {
+/**
+ * Zmiana terminu przez kursanta (Etap 11): bez akceptacji lektora i bez limitu, najpóźniej 12 h przed lekcją.
+ * Lekcja odwołana przez lektora (tutor_cancelled): nowy termin bez progu 12 h; okno zakupu przesuwa się
+ * o czas oczekiwania na wybór (wstrzymanie okna z winy Jagadam).
+ */
+export async function moveBooking(userId: string, id: number, start: number): Promise<boolean> {
   const s = await getSettings();
   const w = toWarsaw(start);
+  // Stan przed zmianą: po odwołaniu przez lektora okno zakupu przesuwamy o czas oczekiwania (tylko raz,
+  // przy tym wyborze; tutor_cancelled_at zostaje w wierszu jako historia).
+  const before = await env.DB.prepare("SELECT status, tutor_cancelled_at, purchase_id FROM lesson_requests WHERE id = ? AND user_id = ?")
+    .bind(id, userId)
+    .first<{ status: string; tutor_cancelled_at: number | null; purchase_id: number | null }>();
+  if (!before || !["scheduled", "tutor_cancelled"].includes(before.status)) return false;
   const res = await env.DB.prepare(
-    `UPDATE lesson_requests SET reschedule_to = ?, reschedule_ts = ?, reschedule_day = ?,
-       reschedule_count = reschedule_count + 1, updated_at = unixepoch()
-     WHERE id = ? AND user_id = ? AND status = 'scheduled' AND reschedule_count = 0 AND reschedule_ts IS NULL
-       AND start_ts - unixepoch() >= 86400
-       AND ${bindFree(freeSql(s, id), start, w.date)}`,
+    `UPDATE lesson_requests SET meeting1_at = ?, start_ts = ?, day = ?, status = 'scheduled',
+       reschedule_count = reschedule_count + (status = 'scheduled'), decided_at = unixepoch(), updated_at = unixepoch()
+     WHERE id = ? AND user_id = ? AND status = ?
+       AND (status = 'tutor_cancelled' OR start_ts - unixepoch() >= ${CANCEL_NOTICE_SEC})
+       AND ${bindFree(freeSql(s, id), start, w.date)}
+     RETURNING id`,
   )
-    .bind(w.local, start, w.date, id, userId)
-    .run()
+    .bind(w.local, start, w.date, id, userId, before.status)
+    .first<{ id: number }>()
     .catch((e) => {
-      if (/UNIQUE|constraint/i.test(String(e))) return { meta: { changes: 0 } };
+      if (/UNIQUE|constraint/i.test(String(e))) return null;
       throw e;
     });
-  return res.meta.changes === 1;
+  if (!res) return false;
+  if (before.status === "tutor_cancelled" && before.tutor_cancelled_at) {
+    await pauseWindow(userId, before.purchase_id, Math.floor(Date.now() / 1000) - before.tutor_cancelled_at);
+  }
+  return true;
 }
 
-export const CANCEL_NOTICE_SEC = 24 * 3600;
+/**
+ * Wstrzymanie okna z winy Jagadam: transze zakupu (bez zakupu: wszystkie ważne transze kursanta) kończą się
+ * o `seconds` później. Nie liczy się do limitu przedłużeń na prośbę kursanta.
+ */
+export async function pauseWindow(userId: string, purchaseId: number | null, seconds: number) {
+  if (!(seconds > 0)) return;
+  await env.DB.prepare(
+    `UPDATE lesson_grants SET expires_at = expires_at + ?1
+     WHERE user_id = ?2 AND qty > expired AND ((?3 IS NULL AND expires_at > unixepoch() - ?1) OR purchase_id = ?3)`,
+  )
+    .bind(Math.trunc(seconds), userId, purchaseId)
+    .run();
+}
+
+export { CANCEL_NOTICE_SEC };

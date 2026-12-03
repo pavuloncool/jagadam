@@ -247,32 +247,43 @@ async function sendCreditEmail(creditId: number) {
 
 // --- Użycie kodu przy zakupie ------------------------------------------------------------
 
-export type UsableCredit = { id: number; code: string; amount: number; expires_at: number; promotionCodeId: string };
+export type UsableCredit = {
+  /** Wartość pola `credit` w formularzu: liczba = kod za polecenie, „z<id>” = kod za zwrot (lib/tutorRefund.ts). */
+  key: string;
+  kind: "referral" | "refund";
+  id: number;
+  code: string;
+  amount: number;
+  expires_at: number;
+  promotionCodeId: string;
+};
 
-/** Ważne, niewykorzystane kody ambasadora (najpierw najwcześniej wygasające). */
+/** Ważne, niewykorzystane kody kursanta: za polecenie i za zwrot lekcji (najpierw najwcześniej wygasające). */
 export async function usableCredits(userId: string): Promise<UsableCredit[]> {
   const { results } = await env.DB.prepare(
-    `SELECT id, code, amount, expires_at, stripe_promotion_code_id AS promotionCodeId FROM referral_credits
-     WHERE ambassador_id = ? AND status = 'issued' AND redeemed_at IS NULL AND expires_at > unixepoch()
+    `SELECT 'referral' AS kind, id, code, amount, expires_at, stripe_promotion_code_id AS promotionCodeId FROM referral_credits
+     WHERE ambassador_id = ?1 AND status = 'issued' AND redeemed_at IS NULL AND expires_at > unixepoch()
+     UNION ALL
+     SELECT 'refund' AS kind, id, code, amount, expires_at, stripe_promotion_code_id AS promotionCodeId FROM refund_credits
+     WHERE user_id = ?1 AND status = 'issued' AND redeemed_at IS NULL AND expires_at > unixepoch()
      ORDER BY expires_at`,
   )
     .bind(userId)
-    .all<UsableCredit>();
-  return results;
+    .all<Omit<UsableCredit, "key">>();
+  return results.map((c) => ({ ...c, key: c.kind === "refund" ? `z${c.id}` : String(c.id) }));
 }
 
 /**
- * Kod wybrany na stronie zakupu (pole `credit` = id). Serwer sprawdza, że kod należy do kursanta,
+ * Kod wybrany na stronie zakupu (pole `credit`). Serwer sprawdza, że kod należy do kursanta,
  * jest wydany, ważny i niewykorzystany. Zwraca parametry sesji Checkout (discounts + metadane) albo nic.
  */
 export async function creditForCheckout(userId: string, raw: FormDataEntryValue | null) {
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) return null;
-  const credit = (await usableCredits(userId)).find((c) => c.id === id);
+  if (typeof raw !== "string" || !raw) return null;
+  const credit = (await usableCredits(userId)).find((c) => c.key === raw);
   if (!credit) return null;
   return {
     discounts: [{ promotion_code: credit.promotionCodeId }],
-    metadata: { referral_credit_id: String(credit.id) },
+    metadata: credit.kind === "refund" ? { refund_credit_id: String(credit.id) } : { referral_credit_id: String(credit.id) },
   };
 }
 
@@ -281,6 +292,14 @@ export function redeemCreditStmt(creditId: number, userId: string, purchaseIdSql
   return env.DB.prepare(
     `UPDATE referral_credits SET redeemed_at = unixepoch(), redeemed_purchase_id = ${purchaseIdSql}
      WHERE id = ? AND ambassador_id = ? AND redeemed_at IS NULL`,
+  ).bind(sessionId, creditId, userId);
+}
+
+/** Jak redeemCreditStmt, dla kodu za zwrot lekcji. */
+export function redeemRefundCreditStmt(creditId: number, userId: string, purchaseIdSql: string, sessionId: string) {
+  return env.DB.prepare(
+    `UPDATE refund_credits SET redeemed_at = unixepoch(), redeemed_purchase_id = ${purchaseIdSql}
+     WHERE id = ? AND user_id = ? AND redeemed_at IS NULL`,
   ).bind(sessionId, creditId, userId);
 }
 

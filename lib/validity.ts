@@ -1,10 +1,11 @@
 import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 
 /**
- * Okno na lekcje (regulamin): lekcje z zakupu rezerwuje się przy zakupie w oknie 4 tygodni od zakupu
- * (pakiet 8: 8 tygodni); lekcja zwolniona przez anulowanie ≥ 24 h wraca do puli i trzeba ją umówić
- * w tym samym oknie. Prezent admina: 4 tygodnie od otrzymania; oferta indywidualna: okno z oferty
- * (miesiące, ustawia admin). Wybory podcastów z pakietu (stary mechanizm): 3 miesiące.
+ * Okno na lekcje (regulamin, Etap 11): 12 tygodni od zakupu dla każdego produktu z lekcjami. Przy zakupie
+ * kursant rezerwuje co najmniej pierwszą lekcję, resztę umawia sam z salda w tym oknie; lekcja zwolniona
+ * anulowaniem ≥ 12 h wraca do salda. Okno zakupu można przedłużyć (lib/extension.ts), a odwołanie przez
+ * lektora je wstrzymuje (pauseWindow w lib/calendar.ts). Prezent admina: 12 tygodni od otrzymania;
+ * oferta indywidualna: okno z oferty (miesiące, ustawia admin). Wybory podcastów (stary mechanizm): 3 miesiące.
  *
  * Lekcje leżą w transzach (`lesson_grants`), suma (qty - expired) = lesson_balance.lessons_total.
  * Lekcje odbyte, umówione i czekające na termin zużywają transze od najwcześniej wygasającej,
@@ -14,12 +15,13 @@ import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 
 /** Domyślne okno oferty indywidualnej (miesiące) i ważność wyborów podcastów. */
 export const VALIDITY_MONTHS = 3;
-/** Okno na lekcje z prezentu admina (tygodnie od otrzymania). */
-export const GIFT_WINDOW_WEEKS = 4;
+/** Okno na lekcje z zakupu i z prezentu admina (tygodnie od zakupu / otrzymania; decyzja 3.12.2026). */
+export const LESSON_WINDOW_WEEKS = 12;
+export const GIFT_WINDOW_WEEKS = LESSON_WINDOW_WEEKS;
 
-/** Okno rezerwacji lekcji z zakupu (tygodnie od zakupu). */
-export function windowWeeks(product: string) {
-  return product === "lesson_package8" ? 8 : 4;
+/** Okno rezerwacji lekcji z zakupu (tygodnie od zakupu): 12 dla każdego produktu. */
+export function windowWeeks(_product: string) {
+  return LESSON_WINDOW_WEEKS;
 }
 
 /** SQL: chwila wygaśnięcia liczona od teraz (months to zawsze liczba całkowita z kodu lub bazy). */

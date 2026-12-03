@@ -7,7 +7,11 @@ import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getPendingOffer, listUserOffers } from "@/lib/offers";
 import { getUserLevel, LEVELS } from "@/lib/level";
 import { getOpenLevelRequest } from "@/lib/levelRequests";
-import { CANCEL_NOTICE_SEC } from "@/lib/calendar";
+import { CANCEL_NOTICE_SEC } from "@/lib/lessonStatus";
+import { reportWindowSec } from "@/lib/bookings";
+import { goodwillPurchases, listClaims } from "@/lib/claims";
+import { listExtensions } from "@/lib/extension";
+import { productName } from "@/lib/purchases";
 import { formatDateTime } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { podcastLabels } from "@/lib/ownedPodcasts";
@@ -21,7 +25,7 @@ import ConfirmBox from "@/app/_components/ConfirmBox";
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string; anuluj?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; anuluj?: string; zwrot?: string }>;
 }) {
   const session = await getSession();
   if (!session) redirect("/logowanie");
@@ -29,10 +33,12 @@ export default async function AccountPage({
   const ok = messageKey(params.ok, ["account."]);
   const error = messageKey(params.error, ["account."], VERIFY_LINK_ERROR);
   // Komunikaty prośby o termin pokazujemy przy lekcjach, resztę na górze strony.
-  const isLessonMsg = (k?: string) => !!k?.startsWith("account.request.") || !!k?.startsWith("account.booking.");
+  const isLessonMsg = (k?: string) =>
+    ["account.request.", "account.booking.", "account.tutorCancel.", "account.report.", "account.extension."].some((p) => !!k?.startsWith(p));
+  const isClaimMsg = (k?: string) => !!k?.startsWith("account.goodwill.") || !!k?.startsWith("account.complaint.");
   const isLevelMsg = (k?: string) => !!k?.startsWith("account.level.") || !!k?.startsWith("account.levelRequest.");
 
-  const [ents, lessons, userRow, offers, pending, level, levelRequest] = await Promise.all([
+  const [ents, lessons, userRow, offers, pending, level, levelRequest, settled, extensions, goodwill, claims, paidCount] = await Promise.all([
     env.DB.prepare("SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at")
       .bind(session.user.id)
       .all<{ podcast_id: string; source: string }>(),
@@ -44,6 +50,21 @@ export default async function AccountPage({
     getPendingOffer(session.user.id, session.user.email),
     getUserLevel(session.user.id),
     getOpenLevelRequest(session.user.id),
+    // Lekcje rozliczone w ostatnich 72 h bez zgłoszenia: link „Lekcja się nie odbyła”.
+    env.DB.prepare(
+      `SELECT r.id, r.meeting1_at, r.settled_at FROM lesson_requests r
+       WHERE r.user_id = ? AND r.status = 'done' AND r.settled_at > unixepoch() - ?
+         AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.booking_id = r.id AND c.kind = 'lesson')
+       ORDER BY r.start_ts DESC`,
+    )
+      .bind(session.user.id, reportWindowSec())
+      .all<{ id: number; meeting1_at: string; settled_at: number }>(),
+    listExtensions(session.user.id),
+    goodwillPurchases(session.user.id),
+    listClaims({ userId: session.user.id }),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM purchases WHERE user_id = ? AND status = 'paid'")
+      .bind(session.user.id)
+      .first<{ n: number }>(),
   ]);
   // Formularz „ustalmy mój poziom”: tylko konto bez poziomu i bez otwartego zgłoszenia.
   const privacy = !level.level && !levelRequest ? await getCurrentLegal("privacy", { fresh: true }) : null;
@@ -53,7 +74,15 @@ export default async function AccountPage({
   const byId = new Map(podcasts.map((p) => [p._id, p]));
   const numbers = await getPodcastNumbers(results.filter((r) => r.source !== "demo").map((r) => r.podcast_id));
   const { total, left } = lessons;
-  const lessonPodcasts = await podcastLabels(lessons.booked.map((r) => r.podcast_id));
+  const lessonPodcasts = await podcastLabels([...lessons.booked, ...lessons.tutorCancelled].map((r) => r.podcast_id));
+  const products = new Map(
+    await Promise.all(
+      [...new Set([...extensions.map((x) => x.productType), ...goodwill.map((g) => g.product_type)])].map(
+        async (k) => [k, await productName(k)] as const,
+      ),
+    ),
+  );
+  const late = Number(env.LATE_GRACE_MIN) || 10;
   const custom = new Set(offers.flatMap((o) => o.ready));
   const withdraw = await withdrawLinks(session.user.id, t);
   const notice = (key: string | undefined, cls: "notice" | "error") =>
@@ -70,8 +99,8 @@ export default async function AccountPage({
       <p>
         <Link href="/konto/polec">{t("account.refer")}</Link>
       </p>
-      {!isLessonMsg(ok) && !isLevelMsg(ok) && notice(ok, "notice")}
-      {!isLessonMsg(error) && !isLevelMsg(error) && notice(error, "error")}
+      {!isLessonMsg(ok) && !isLevelMsg(ok) && !isClaimMsg(ok) && notice(ok, "notice")}
+      {!isLessonMsg(error) && !isLevelMsg(error) && !isClaimMsg(error) && notice(error, "error")}
 
       <section id="poziom" className={level.level ? undefined : "notice"}>
         <h2>{t("account.level.title")}</h2>
@@ -185,15 +214,54 @@ export default async function AccountPage({
       {total > 0 && (
         <section id="lekcje">
           <h2>{t("account.lessonsTitle")}</h2>
-          <p>{t("account.lessons", { left, total })}</p>
+          <p>
+            <strong>{t("account.lessons.balance", { n: lessons.free })}</strong> · {t("account.lessons", { left, total })}
+          </p>
           {isLessonMsg(ok) && notice(ok, "notice")}
           {isLessonMsg(error) && notice(error, "error")}
+          {lessons.tutorCancelled.length > 0 && (
+            <>
+              <h3>{t("account.tutorCancel.title")}</h3>
+              <ul>
+                {lessons.tutorCancelled.map((r) => (
+                  <li key={r.id} id={`lekcja-${r.id}`} className="notice">
+                    {t("account.tutorCancel.line", { date: formatMeeting(r.meeting1_at ?? "") })}
+                    {r.podcast_id && (
+                      <small className="muted"> · {t("account.lessons.podcast", { podcast: lessonPodcasts.get(r.podcast_id) ?? r.podcast_id })}</small>
+                    )}
+                    <br />
+                    <small className="muted">{t(r.purchase_id ? "account.tutorCancel.choose" : "account.tutorCancel.chooseNoRefund")}</small>
+                    {Number(params.zwrot) === r.id ? (
+                      <ConfirmBox
+                        message={t("account.tutorCancel.confirmRefund", { date: formatMeeting(r.meeting1_at ?? "") })}
+                        confirmLabel={t("common.confirm")}
+                        cancelLabel={t("common.dismiss")}
+                        cancelHref="/konto#lekcje"
+                        action="/api/lessons/refund"
+                      >
+                        <input type="hidden" name="id" value={r.id} />
+                        <input type="hidden" name="confirm" value="on" />
+                      </ConfirmBox>
+                    ) : (
+                      <span className="row">
+                        <Link className="button" href={`/konto/termin?zmiana=${r.id}`}>
+                          {t("account.tutorCancel.newDate")}
+                        </Link>
+                        {r.purchase_id && <Link href={`/konto?zwrot=${r.id}#lekcja-${r.id}`}>{t("account.tutorCancel.refund")}</Link>}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {lessons.booked.length > 0 && (
             <>
               <h3>{t("account.lessons.scheduledTitle")}</h3>
               <ul>
                 {lessons.booked.map((r) => {
                   const ahead = (r.start_ts ?? 0) - nowSec;
+                  const early = ahead >= CANCEL_NOTICE_SEC;
                   return (
                     <li key={r.id}>
                       {t("account.lessons.meeting1", { date: formatMeeting(r.meeting1_at ?? "") })}
@@ -203,22 +271,12 @@ export default async function AccountPage({
                           · {t("account.lessons.podcast", { podcast: lessonPodcasts.get(r.podcast_id) ?? r.podcast_id })}
                         </small>
                       )}
-                      {r.status === "pending" && (
-                        <small className="muted">
-                          {" "}
-                          · {t("account.booking.awaiting", { date: formatDateTime(r.approval_deadline ?? nowSec) })}
-                        </small>
-                      )}
-                      {r.reschedule_to && (
-                        <small className="muted"> · {t("account.booking.rescheduleAwaiting", { date: formatMeeting(r.reschedule_to) })}</small>
-                      )}
                       {ahead > 0 && Number(params.anuluj) === r.id ? (
-                        // Ostrzeżenie przed anulowaniem: < 24 h przed lekcją przepada.
+                        // Ostrzeżenie przed anulowaniem: < 12 h przed lekcją przepada.
                         <ConfirmBox
-                          message={t(
-                            ahead >= CANCEL_NOTICE_SEC || r.status === "pending" ? "account.booking.confirmCancel" : "account.booking.confirmCancelLate",
-                            { date: formatMeeting(r.meeting1_at ?? "") },
-                          )}
+                          message={t(early ? "account.booking.confirmCancel" : "account.booking.confirmCancelLate", {
+                            date: formatMeeting(r.meeting1_at ?? ""),
+                          })}
                           confirmLabel={t("common.confirm")}
                           cancelLabel={t("common.dismiss")}
                           cancelHref="/konto#lekcje"
@@ -226,19 +284,33 @@ export default async function AccountPage({
                         >
                           <input type="hidden" name="id" value={r.id} />
                         </ConfirmBox>
-                      ) : ahead > 0 && (
-                        <span className="row">
-                          {r.status === "scheduled" && !r.reschedule_to && r.reschedule_count === 0 && ahead >= CANCEL_NOTICE_SEC && (
-                            <Link href={`/konto/termin?zmiana=${r.id}`}>{t("account.booking.reschedule")}</Link>
-                          )}
-                          <Link href={`/konto?anuluj=${r.id}#lekcje`}>
-                            {t(ahead >= CANCEL_NOTICE_SEC || r.status === "pending" ? "account.booking.cancel" : "account.booking.cancelLate")}
-                          </Link>
-                        </span>
+                      ) : (
+                        ahead > 0 && (
+                          <span className="row">
+                            {early && <Link href={`/konto/termin?zmiana=${r.id}`}>{t("account.booking.reschedule")}</Link>}
+                            <Link href={`/konto?anuluj=${r.id}#lekcje`}>{t(early ? "account.booking.cancel" : "account.booking.cancelLate")}</Link>
+                          </span>
+                        )
                       )}
                     </li>
                   );
                 })}
+              </ul>
+              <p className="muted">{t("account.lessons.lateNote", { late })}</p>
+            </>
+          )}
+          {settled.results.length > 0 && (
+            <>
+              <h3>{t("account.report.title")}</h3>
+              <ul>
+                {settled.results.map((r) => (
+                  <li key={r.id}>
+                    {t("account.report.line", { date: formatMeeting(r.meeting1_at) })}{" "}
+                    <Link href={`/konto/zgloszenie/${r.id}`}>
+                      {t("account.report.link", { until: formatDateTime(r.settled_at + reportWindowSec()) })}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </>
           )}
@@ -249,7 +321,6 @@ export default async function AccountPage({
           )}
           {lessons.free > 0 && (
             <>
-              <p>{t("account.lessons.free", { n: lessons.free })}</p>
               {lessons.validity.length > 0 && (
                 <ul>
                   {lessons.validity.map((v) => (
@@ -264,12 +335,92 @@ export default async function AccountPage({
               </p>
             </>
           )}
+          {extensions.length > 0 && (
+            <>
+              <h3>{t("account.extension.title")}</h3>
+              <ul>
+                {extensions.map((x) => (
+                  <li key={x.purchaseId}>
+                    {t("account.extension.line", {
+                      product: products.get(x.productType) ?? x.productType,
+                      date: formatDate(x.createdAt),
+                      until: formatDate(x.windowEnd),
+                      n: x.free,
+                    })}{" "}
+                    {x.canExtend ? (
+                      <form method="post" action="/api/account/extend" className="row">
+                        <input type="hidden" name="purchase" value={x.purchaseId} />
+                        <button type="submit">{t("account.extension.submit", { weeks: Number(env.EXTENSION_WEEKS) || 2 })}</button>
+                      </form>
+                    ) : (
+                      <small className="muted">{t("account.extension.next", { date: formatDate(x.availableAt) })}</small>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="muted">{t("account.extension.hint")}</p>
+            </>
+          )}
           {(withdraw.get("") ?? []).map((w) => (
             <p key={w.href}>
               <Link href={w.href}>{w.label}</Link>
             </p>
           ))}
           <p className="muted">{t("account.lessonsHint")}</p>
+        </section>
+      )}
+
+      {(paidCount?.n ?? 0) > 0 && (
+        <section id="zwroty">
+          <h2>{t("account.claims.title")}</h2>
+          {isClaimMsg(ok) && notice(ok, "notice")}
+          {isClaimMsg(error) && notice(error, "error")}
+          {claims.length > 0 && (
+            <ul>
+              {claims.map((c) => (
+                <li key={c.id}>
+                  {t(`account.claims.kind.${c.kind}`)} · {formatDate(c.created_at)} · {t(`account.claims.status.${c.status}`)}
+                  {c.status === "open" && ` · ${t("account.claims.due", { date: formatDate(c.due_at) })}`}
+                  {c.decision_note && <small className="muted"> · {c.decision_note}</small>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {goodwill.length > 0 && (
+            <details>
+              <summary>{t("account.goodwill.title")}</summary>
+              <p className="muted">{t("account.goodwill.hint", { days: Number(env.GOODWILL_DAYS) || 28 })}</p>
+              <form method="post" action="/api/account/goodwill" className="form">
+                <label>
+                  {t("account.goodwill.purchase")}
+                  <select name="purchase" required defaultValue={goodwill.length === 1 ? goodwill[0].id : ""}>
+                    {goodwill.length > 1 && <option value="">—</option>}
+                    {goodwill.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {products.get(g.product_type) ?? g.product_type} · {formatDate(g.created_at)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("account.goodwill.message")}
+                  <textarea name="message" required rows={3} maxLength={2000} />
+                </label>
+                <button type="submit">{t("account.goodwill.submit")}</button>
+              </form>
+            </details>
+          )}
+          <details>
+            <summary>{t("account.complaint.title")}</summary>
+            <p className="muted">{t("account.complaint.hint", { days: Number(env.CLAIM_RESPONSE_DAYS) || 14 })}</p>
+            <form method="post" action="/api/account/complaint" className="form">
+              <label>
+                {t("account.complaint.message")}
+                <textarea name="message" required rows={3} maxLength={2000} />
+              </label>
+              <button type="submit">{t("account.complaint.submit")}</button>
+            </form>
+          </details>
         </section>
       )}
 

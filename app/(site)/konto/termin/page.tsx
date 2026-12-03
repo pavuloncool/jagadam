@@ -4,6 +4,7 @@ import { CalendarUnavailable, freeSlots, getRules, type Slot } from "@/lib/calen
 import SlotWeek from "../../_components/SlotWeek";
 import ConfirmBox from "@/app/_components/ConfirmBox";
 import { getBooking, poolWindowEnd, rescheduleWindowEnd } from "@/lib/bookings";
+import { CANCEL_NOTICE_SEC } from "@/lib/lessonStatus";
 import { formatDate } from "@/lib/format";
 import { formatMeeting, getLessonState } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
@@ -12,8 +13,9 @@ import { getT } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 
 /**
- * Wybór terminu lekcji z kalendarza: umówienie lekcji z puli (prezent, oferta, lekcja zwolniona anulowaniem)
- * albo zmiana terminu (`?zmiana=<id>`: ≥ 24 h przed, raz na lekcję). Oba czekają na akceptację lektora.
+ * Wybór terminu lekcji z kalendarza: umówienie lekcji z salda (prezent, oferta, pakiet, lekcja zwolniona anulowaniem),
+ * zmiana terminu (`?zmiana=<id>`: ≥ 12 h przed, bez limitu) albo nowy termin po odwołaniu przez lektora.
+ * Od Etapu 11 bez akceptacji lektora: termin jest umówiony od razu.
  */
 export default async function BookPage({ searchParams }: { searchParams: Promise<{ zmiana?: string; error?: string; tydzien?: string; slot?: string }> }) {
   const session = await getSession();
@@ -27,13 +29,16 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
 
   let until = 0;
   let current: string | null = null;
+  let tutorCancelled = false;
   // Lekcja z puli zawsze dotyczy podcastu z konta (kupionego albo z prezentu, nie demo).
   let owned: OwnedPodcast[] = [];
   if (rescheduleId) {
     const b = await getBooking(rescheduleId);
-    if (!b || b.user_id !== userId || b.status !== "scheduled" || b.reschedule_count > 0 || b.reschedule_ts) {
-      redirect("/konto?error=account.booking.errReschedule#lekcje");
-    }
+    const ok =
+      b && b.user_id === userId &&
+      (b.status === "tutor_cancelled" || (b.status === "scheduled" && b.start_ts - Date.now() / 1000 >= CANCEL_NOTICE_SEC));
+    if (!ok) redirect("/konto?error=account.booking.errReschedule#lekcje");
+    tutorCancelled = b.status === "tutor_cancelled";
     current = b.meeting1_at;
     until = await rescheduleWindowEnd(userId, b);
   } else {
@@ -75,16 +80,16 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
         <Link href="/konto#lekcje">{t("refer.back")}</Link>
       </p>
       <h1>{t(rescheduleId ? "account.booking.rescheduleTitle" : "account.booking.title")}</h1>
-      {current && <p>{t("account.booking.current", { date: formatMeeting(current) })}</p>}
+      {current && <p>{t(tutorCancelled ? "account.booking.cancelledByTutor" : "account.booking.current", { date: formatMeeting(current) })}</p>}
       {until > 0 && <p className="muted">{t("account.booking.window", { date: formatDate(until) })}</p>}
-      <p className="muted">{t("account.booking.approvalNote")}</p>
+      <p className="muted">{t("account.booking.rulesNote")}</p>
       {error && (
         <p className="error" role="alert">
           {t(error)}
         </p>
       )}
       {rescheduleId && current && chosen ? (
-        // Ostrzeżenie przed zmianą terminu: tylko raz na lekcję, do decyzji obowiązuje stary termin.
+        // Potwierdzenie zmiany terminu (stary termin zwalnia się od razu).
         <ConfirmBox
           message={t("account.booking.confirmReschedule", { from: formatMeeting(current), to: formatMeeting(chosen.local) })}
           confirmLabel={t("common.confirm")}

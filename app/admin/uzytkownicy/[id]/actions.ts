@@ -6,7 +6,9 @@ import { assertAdmin } from "@/lib/admin";
 import { CAN_SCHEDULE_SQL, isMeetingTime } from "@/lib/lessons";
 import { fromWarsaw } from "@/lib/tz";
 import { ownsPodcast } from "@/lib/ownedPodcasts";
-import { syncSoon } from "@/lib/bookings";
+import { cancelByTutor, getBooking, restoreLesson, settleBooking, syncSoon } from "@/lib/bookings";
+import { openClaim } from "@/lib/claims";
+import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 import { isLevel } from "@/lib/level";
 import { closeLevelRequests } from "@/lib/levelRequests";
 import { refundPurchase, type RefundResult } from "@/lib/refunds";
@@ -47,7 +49,7 @@ export async function giftLessons(userId: string, form: FormData) {
   if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 50) redirect(back(userId, { error: "admin.gift.errLessons" }));
   const row = await env.DB.prepare(
     `SELECT lessons_total, lessons_used,
-            (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status IN ('pending', 'scheduled')) AS scheduled
+            (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND ${OPEN_LESSON_SQL}) AS scheduled
      FROM lesson_balance WHERE user_id = ?`,
   )
     .bind(userId, userId)
@@ -86,7 +88,7 @@ export async function useLesson(userId: string) {
     env.DB.prepare(
       `UPDATE lesson_balance SET lessons_used = lessons_used + 1, updated_at = unixepoch()
        WHERE user_id = ? AND lessons_used < lessons_total
-         - (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status = 'scheduled')`,
+         - (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND ${OPEN_LESSON_SQL})`,
     ).bind(userId, userId),
     env.DB.prepare(
       "INSERT INTO lesson_ledger (user_id, kind, delta_used) SELECT ?, 'used', 1 WHERE changes() = 1",
@@ -136,37 +138,57 @@ export async function scheduleLesson(userId: string, requestId: number | null, f
   redirect(back(userId, res.meta.changes ? { ok: "admin.schedule.done" } : { error: "admin.schedule.errNoLessons" }));
 }
 
-/** Lekcja z terminem odbyta: zużywa lekcję z salda (jak „Odnotuj odbytą lekcję”) i zamyka wpis. */
+/**
+ * „Odbyta” przed automatycznym rozliczeniem: to samo co cron (lekcja zużyta, e-mail z 72 h na zgłoszenie problemu).
+ */
 export async function completeLesson(userId: string, requestId: number) {
   await assertAdmin();
-  const [res] = await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE lesson_balance SET lessons_used = lessons_used + 1, updated_at = unixepoch()
-       WHERE user_id = ? AND lessons_used < lessons_total
-         AND EXISTS (SELECT 1 FROM lesson_requests WHERE id = ? AND user_id = ? AND status = 'scheduled')`,
-    ).bind(userId, requestId, userId),
-    env.DB.prepare(
-      "INSERT INTO lesson_ledger (user_id, kind, delta_used) SELECT ?, 'used', 1 WHERE changes() = 1",
-    ).bind(userId),
-    env.DB.prepare(
-      `UPDATE lesson_requests SET status = 'done', updated_at = unixepoch()
-       WHERE id = ? AND user_id = ? AND status = 'scheduled' AND changes() = 1`,
-    ).bind(requestId, userId),
-  ]);
-  redirect(back(userId, res.meta.changes ? { ok: "admin.lessons.used" } : { error: "admin.lessons.errNone" }));
+  const b = await getBooking(requestId);
+  const ok = b?.user_id === userId && (await settleBooking(requestId));
+  redirect(back(userId, ok ? { ok: "admin.lessons.used" } : { error: "admin.lessons.errNone" }));
 }
 
-/** Anulowanie prośby albo terminu (saldo bez zmian: lekcja wraca do umówienia). */
+/**
+ * Anulowanie wpisu przez lektora. Umówiona lekcja: odwołanie przez lektora (kursant wybiera nowy termin albo zwrot,
+ * okno wstrzymane). Stara prośba o termin: anulowana, lekcja wraca do salda.
+ */
 export async function cancelLessonRequest(userId: string, requestId: number) {
   await assertAdmin();
+  const b = await getBooking(requestId);
+  if (!b || b.user_id !== userId) redirect(back(userId, { error: "admin.lessons.errNone" }));
+  if (b.status === "scheduled" || b.status === "pending") {
+    const ok = await cancelByTutor(requestId, "tutor");
+    redirect(back(userId, ok ? { ok: "admin.schedule.tutorCancelled" } : { error: "admin.lessons.errNone" }));
+  }
   await env.DB.prepare(
-    `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch()
-     WHERE id = ? AND user_id = ? AND status IN ('new', 'pending', 'scheduled')`,
+    `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch() WHERE id = ? AND user_id = ? AND status = 'new'`,
   )
     .bind(requestId, userId)
     .run();
   syncSoon();
   redirect(back(userId, { ok: "admin.schedule.cancelled" }));
+}
+
+/** „Przywróć lekcję”: przepadła albo rozliczona lekcja wraca do salda (wyjątek na uznanie lektora). */
+export async function restoreLessonAction(userId: string, requestId: number) {
+  await assertAdmin();
+  const b = await getBooking(requestId);
+  const ok = b?.user_id === userId && (await restoreLesson(requestId));
+  redirect(back(userId, ok ? { ok: "admin.lessons.restored" } : { error: "admin.lessons.errNone" }));
+}
+
+/** Reklamacja zgłoszona lektorowi poza systemem (e-mail, telefon): wpis z terminem odpowiedzi 14 dni. */
+export async function addComplaint(userId: string, form: FormData) {
+  await assertAdmin();
+  const message = String(form.get("message") ?? "").trim();
+  if (!message) redirect(back(userId, { error: "admin.claims.errMessage" }));
+  const purchaseId = Number(form.get("purchase")) || null;
+  const owns = purchaseId
+    ? await env.DB.prepare("SELECT 1 FROM purchases WHERE id = ? AND user_id = ?").bind(purchaseId, userId).first()
+    : true;
+  if (!owns) redirect(back(userId, { error: "admin.claims.errMessage" }));
+  await openClaim({ userId, kind: "complaint", purchaseId, message, byAdmin: true });
+  redirect(back(userId, { ok: "admin.claims.added" }));
 }
 
 /** Poziom ustawiony lub potwierdzony przez lektora (np. po lekcji albo teście): poziom potwierdzony. */

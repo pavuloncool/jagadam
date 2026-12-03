@@ -4,7 +4,7 @@ import type { T } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 
 /**
- * Checkbox „Użyj kodu 100 zł” na stronie zakupu (kod za polecenie, najwcześniej wygasający).
+ * Checkbox „Użyj kodu” na stronie zakupu (kod za polecenie albo za zwrot lekcji, najwcześniej wygasający).
  * Serwer przy płatności sprawdza kod jeszcze raz (lib/referrals.ts, creditForCheckout).
  */
 export default async function CreditOption({ userId, t }: { userId: string; t: T }) {
@@ -12,7 +12,7 @@ export default async function CreditOption({ userId, t }: { userId: string; t: T
   if (!credit) return null;
   return (
     <label className="check">
-      <input type="checkbox" name="credit" value={credit.id} />
+      <input type="checkbox" name="credit" value={credit.key} />
       <span>
         {t("purchase.useCredit", { amount: formatPLN(credit.amount), code: credit.code, date: formatDate(credit.expires_at) })}
       </span>

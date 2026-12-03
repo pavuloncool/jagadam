@@ -5,13 +5,13 @@ import { allocateGrants, freeByExpiry } from "@/lib/validity";
 /**
  * Umawianie lekcji. Jedna lekcja = jedno spotkanie 50 minut (meeting1_at; meeting2_at nieużywane od 1.12.2026).
  * Wiersz `lesson_requests`: prośba kursanta albo termin wpisany przez admina.
- * Saldo zużywa dopiero „odbyta” (jak wcześniej); umówione lekcje tylko blokują kolejne prośby.
+ * Saldo zużywa rozliczenie („odbyta”, automatycznie po lekcji) albo przepadek; otwarte wpisy blokują lekcję w saldzie.
  */
 export type LessonRow = {
   id: number;
   user_id: string;
   message: string | null;
-  status: "new" | "held" | "pending" | "scheduled" | "done" | "cancelled" | "forfeited";
+  status: "new" | "held" | "pending" | "scheduled" | "done" | "cancelled" | "forfeited" | "tutor_cancelled";
   meeting1_at: string | null;
   start_ts: number | null;
   purchase_id: number | null;
@@ -19,6 +19,8 @@ export type LessonRow = {
   approval_deadline: number | null;
   reschedule_to: string | null;
   reschedule_count: number;
+  cancel_reason: string | null;
+  tutor_cancelled_at: number | null;
   /** Podcast, którego dotyczy lekcja (NULL tylko w starych rezerwacjach). */
   podcast_id: string | null;
   created_at: number;
@@ -42,8 +44,9 @@ export function formatMeeting(v: string) {
 }
 
 /**
- * Saldo i otwarte wpisy kursanta: `booked` = rezerwacje czekające na akceptację i umówione (wg terminu),
- * `pending` = stare prośby o termin (sprzed kalendarza), `free` = lekcje do umówienia.
+ * Saldo i otwarte wpisy kursanta: `booked` = umówione (wg terminu), `tutorCancelled` = odwołane przez lektora
+ * (czekają na wybór kursanta), `pending` = stare prośby o termin (sprzed kalendarza),
+ * `free` = „Saldo lekcji” (lekcje do umówienia).
  */
 export async function getLessonState(userId: string) {
   const [balance, open, grants] = await Promise.all([
@@ -64,6 +67,7 @@ export async function getLessonState(userId: string) {
   const scheduled = open.results.filter((r) => r.status === "scheduled");
   const booked = open.results.filter((r) => r.status === "scheduled" || r.status === "pending");
   const pending = open.results.filter((r) => r.status === "new");
+  const tutorCancelled = open.results.filter((r) => r.status === "tutor_cancelled");
   return {
     total,
     used,
@@ -71,6 +75,7 @@ export async function getLessonState(userId: string) {
     scheduled,
     booked,
     pending,
+    tutorCancelled,
     free: Math.max(0, left - open.results.length),
     /** Lekcje do umówienia z datą ważności (umówienie przed tą datą chroni lekcję). */
     validity: freeByExpiry(grants),
@@ -78,5 +83,5 @@ export async function getLessonState(userId: string) {
 }
 
 /** Warunek SQL: kursant `?` ma jeszcze lekcję bez terminu (umówione < pozostałe). Dwa parametry: user_id, user_id. */
-export const CAN_SCHEDULE_SQL = `(SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND status IN ('pending', 'scheduled'))
+export const CAN_SCHEDULE_SQL = `(SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND ${OPEN_LESSON_SQL})
   < (SELECT lessons_total - lessons_used FROM lesson_balance WHERE user_id = ?)`;

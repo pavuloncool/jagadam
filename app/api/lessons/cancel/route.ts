@@ -1,7 +1,7 @@
 import { getAuth } from "@/lib/auth";
 import { cancelByStudent } from "@/lib/bookings";
 
-/** Anulowanie lekcji przez kursanta: ≥ 24 h przed → wraca do puli, < 24 h → przepada (lib/bookings.ts). */
+/** Anulowanie lekcji przez kursanta: ≥ 12 h przed → wraca do salda, < 12 h → przepada (lib/bookings.ts). */
 export async function POST(request: Request) {
   const session = await getAuth().api.getSession({ headers: request.headers });
   if (!session) return Response.redirect(new URL("/logowanie?next=%2Fkonto", request.url), 303);

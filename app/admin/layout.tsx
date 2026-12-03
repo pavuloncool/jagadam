@@ -15,7 +15,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
     home: t("admin.nav.home"),
     title: t("admin.pulse.title"),
     purchase: t("admin.pulse.purchase"),
-    bookings: t("admin.pulse.bookings"),
+    claims: t("admin.pulse.claims"),
     leads: t("admin.pulse.leads"),
     review: t("admin.pulse.review"),
     disputes: t("admin.pulse.disputes"),
@@ -31,6 +31,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
           <Link href="/admin/uzytkownicy">{t("admin.nav.users")}</Link>
           <Link href="/admin/polecenia">{t("admin.nav.referrals")}</Link>
           <Link href="/admin/zapytania">{t("admin.nav.leads")}</Link>
+          <Link href="/admin/zgloszenia">{t("admin.nav.claims")}</Link>
           <a href={studioUrl} target="_blank" rel="noreferrer">
             {t("admin.nav.studio")}
           </a>

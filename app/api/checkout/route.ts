@@ -41,6 +41,8 @@ export async function POST(request: Request) {
   if (!session) return back(request, `/logowanie?next=${encodeURIComponent(retry())}`);
   if (!(await hasLevel(session.user.id))) return back(request, retry("purchase.errNoLevel", false));
   if (form.get("consent") !== "on") return back(request, retry("purchase.errConsent"));
+  // Pakiet: potwierdzenie, że kolejne terminy kursant wybiera sam spośród dostępnych (Etap 11).
+  if (cfg.lessons > 1 && form.get("booking_consent") !== "on") return back(request, retry("purchase.errBookingConsent"));
   const userId = session.user.id;
 
   const choice = await choosePodcasts(userId, product, podcastIds);
@@ -88,6 +90,7 @@ export async function POST(request: Request) {
       digital_consent_at: String(now),
       // Która zgoda (treści cyfrowe / + usługa lekcji): jej treść idzie w e-mailu z potwierdzeniem.
       consent: cfg.lessons > 0 ? "lessons" : "podcast",
+      ...(cfg.lessons > 1 ? { booking_consent_at: String(now) } : {}),
       ...credit?.metadata,
     };
     // Opis płatności w Stripe z numerami podcastów (wyszukiwanie przy reklamacji).

@@ -20,7 +20,7 @@ Podstawa: decyzje właściciela z 3.12.2026. To nie jest porada prawna; regulami
 - **Lektor odwołuje lekcję:** kursant nigdy nie traci. Wybiera nowy termin albo zwrot pieniędzy, a jego okno ważności jest wstrzymane.
 - **Odstąpienie od umowy (14 dni od zakupu):** automatyczny zwrot na użytą metodę płatności za nieodbyte lekcje, proporcjonalnie. Lekcja, która przepadła, liczy się tu jak odbyta.
 - **Zwrot z dobrej woli (po 14 dniach):** kursant składa wniosek, Ty decydujesz.
-- **Przedłużenie okna** na prośbę kursanta: o 4 tygodnie, dla całego zakupu (nie dla pojedynczych lekcji), najwyżej raz na 12 tygodni. Plus automatyczne wstrzymanie okna, gdy winny jest Jagadam.
+- **Przedłużenie okna** na prośbę kursanta: o 2 tygodnie, dla całego zakupu (nie dla pojedynczych lekcji), najwyżej raz na 12 tygodni. Plus automatyczne wstrzymanie okna, gdy winny jest Jagadam.
 - **Kursant widzi te zasady przed płatnością**, przy przycisku zakupu, a nie tylko w regulaminie.
 
 ---
@@ -62,7 +62,7 @@ Po akceptacji automatycznej zmiana terminu przez kursanta nie wymaga zgody lekto
 - **Gdzie jest okno w kodzie:** okno zakupu to `expires_at` transzy `lesson_grants` z `purchase_id` tego zakupu (wstawianej w `lib/purchases.ts`). Przedłużenie i wstrzymanie zmieniają `expires_at` **wszystkich transz danego zakupu** (`UPDATE lesson_grants SET expires_at = … WHERE purchase_id = ?`), nigdy pojedynczych rezerwacji ani transz innych zakupów. Nie przechowuj osobnej daty końca okna na zakupie ani na lekcji.
 - **Uwaga:** `allocateGrants` (`lib/validity.ts`) przydziela zużyte i umówione lekcje łącznie ze wszystkich transz kursanta, od najwcześniej wygasającej, a nie per zakup. Po przedłużeniu jednego zakupu kolejność transz się zmienia i może to przesunąć, która transza wygaśnie pierwsza (pośrednio także lekcje z innego zakupu). Nie zmieniaj tego bez decyzji właściciela („Do ustalenia” 15).
 - Okno **wstrzymane** na czas oczekiwania na nowy termin po odwołaniu przez lektora (A) i przedłużone o czas, o jaki Jagadam zawiodło (np. brak dostępnych terminów): technicznie przesunięcie `expires_at` transz zakupu o czas wstrzymania.
-- **Przedłużenie okna na prośbę kursanta** (decyzja właściciela 3.12.2026, „model znany z siłowni”): przycisk w „Moje konto”. Przedłuża okno **całego zakupu** (wszystkich jego nieodbytych lekcji razem, czyli transz z jego `purchase_id`), nigdy pojedynczych lekcji. Limit: **jedno przedłużenie na 12 tygodni** (parametr `EXTENSION_COOLDOWN_WEEKS` = 12 w `wrangler.jsonc`), liczone od daty poprzedniego przedłużenia tego zakupu: jeśli kursant przedłuży okno dziś, kolejne przedłużenie jest możliwe najwcześniej za 12 tygodni (o ile okno jeszcze trwa). Długość przedłużenia: 4 tygodnie (do potwierdzenia, „Do ustalenia” 4). Zapisz datę ostatniego przedłużenia na zakupie (nowa kolumna, migracja), wpis w historii salda i e-mail potwierdzający. Wstrzymanie okna z winy Jagadam (odwołanie przez lektora, brak dostępnych terminów) odbywa się automatycznie i nie liczy się do tego limitu.
+- **Przedłużenie okna na prośbę kursanta** (decyzja właściciela 3.12.2026, „model znany z siłowni”): przycisk w „Moje konto”. Przedłuża okno **całego zakupu** (wszystkich jego nieodbytych lekcji razem, czyli transz z jego `purchase_id`), nigdy pojedynczych lekcji. Limit: **jedno przedłużenie na 12 tygodni** (parametr `EXTENSION_COOLDOWN_WEEKS` = 12 w `wrangler.jsonc`), liczone od daty poprzedniego przedłużenia tego zakupu: jeśli kursant przedłuży okno dziś, kolejne przedłużenie jest możliwe najwcześniej za 12 tygodni (o ile okno jeszcze trwa). Długość przedłużenia: 2 tygodnie (decyzja właściciela 3.12.2026). Zapisz datę ostatniego przedłużenia na zakupie (nowa kolumna, migracja), wpis w historii salda i e-mail potwierdzający. Wstrzymanie okna z winy Jagadam (odwołanie przez lektora, brak dostępnych terminów) odbywa się automatycznie i nie liczy się do tego limitu.
 
 ### D. Poprawki z przeglądu kodu (błędy, nie nowe funkcje)
 1. **Zwrot, który się nie udaje, wraca w cronie bez końca.** Dziś `bookingsCron` co 10 minut bierze rezerwacje `pending` po terminie akceptacji i woła `rejectBooking` → `fullRefund`. `fullRefund` (`lib/refunds.ts`) zwraca `"none"`, gdy zakup nie ma statusu `paid` (np. `needs_review`, czyli zakup opłacony dwa razy), albo `"stripe"`, gdy Stripe odrzuci zwrot. `rejectBooking` przekazuje ten wynik dalej, rezerwacja zostaje `pending`, a cron ponawia próbę co 10 minut bez końca i nikomu tego nie zgłasza. Do zrobienia:
@@ -77,7 +77,7 @@ Po akceptacji automatycznej zmiana terminu przez kursanta nie wymaga zgody lekto
 - **sekcja regulaminu „Rezerwacja lekcji”:** przy zakupie kursant musi zarezerwować pierwszą lekcję i może od razu zarezerwować więcej (do wszystkich); pozostałe lekcje rezerwuje sam w „Moje konto”, wybierając spośród terminów dostępnych w kalendarzu lektora, w oknie ważności (12 tygodni); przy zakupie potwierdza, że o tym wie (sekcja I); lekcje nieumówione do końca okna przepadają (z zastrzeżeniem przedłużenia i wstrzymania okna, sekcja C);
 - anulowanie ≥ 12 h → lekcja wraca do Portmonetki; < 12 h i nieobecność → lekcja przepada i liczy się jak odbyta (przy odstąpieniu też);
 - spóźnienie: lekcja kończy się o planowanej godzinie, czas spóźnienia nie jest odrabiany, lektor czeka 10 minut, potem lekcja przepada jak przy nieobecności (sekcja H);
-- okno 12 tygodni, przedłużenie okna zakupu o 4 tygodnie najwyżej raz na 12 tygodni;
+- okno 12 tygodni, przedłużenie okna zakupu o 2 tygodnie najwyżej raz na 12 tygodni;
 - odstąpienie w 14 dni: zwrot automatyczny, na użytą metodę płatności, proporcjonalnie za nieodbyte lekcje;
 - odwołanie przez lektora: kursant wybiera nowy termin albo zwrot;
 - trzy tory zwrotów (sekcja F): odstąpienie, reklamacja/roszczenia ustawowe (odpowiedź w 14 dni), zwrot z dobrej woli na wniosek; procedura reklamacyjna opisana w regulaminie;
@@ -139,6 +139,24 @@ Kod: bez nowych tabel i migracji. Do zrobienia: parametr `LATE_GRACE_MIN`, klucz
 
 ## 2. Do ustalenia z właścicielem przed kodem
 
+### Odpowiedzi właściciela (3.12.2026) — obowiązują przy kodzie
+
+1. Tor 3: wniosek do **28 dni od płatności**, odpowiedź do **14 dni**.
+2. Zmiana terminu: **bez limitu**, do 12 h przed lekcją.
+3. „Przywróć lekcję” w karcie kursanta: **tak**.
+4. Przedłużenie okna: o **2 tygodnie** (raz na 12 tygodni, sekcja C).
+5. Odwołanie przez lektora, kursant wybiera zwrot: **zawsze wartość jednej odwołanej lekcji** (wzór z Etapu 7: zapłacone × wartość lekcji ÷ wartość katalogowa zakupu; „Lekcja do podcastu”: cała zapłacona kwota). Podcasty i reszta zakupu zostają (kursant przy zakupie zgodził się na dostarczenie podcastu). **Do prawnika:** czy przy „Podcast + lekcja” (lekcja próbna) kursant może żądać zwrotu całości, gdy lekcja się nie odbędzie (art. 491 § 2 k.c.).
+6. Kod za polecenie przy zwrocie z winy Jagadam: **nowy kod** na część zwrotu przypadającą na kod (proporcjonalnie), ważny 3 miesiące; pieniądze wracają najwyżej do kwoty faktycznie zapłaconej.
+7. Nazwa w UI: **„Saldo lekcji”** (w prompcie „Portmonetka” = saldo lekcji w UI).
+8. Rozliczenie **15 min** po planowanym końcu, zgłoszenie problemu **72 h**, bez przypomnienia do lektora.
+9. Konflikt kalendarza przy płatności: **tak**, jak w sekcji A.
+10. Rezerwacja przy zakupie: od 1 do N terminów, checkbox przy każdym pakiecie (sekcja I).
+11. Prezent admina: **12 tygodni**; oferta indywidualna bez zmian; przedłużanie tylko dla zakupów.
+12. Dane na produkcji: transze zakupów dostają koniec okna = data zakupu + 12 tygodni (nigdy wcześniej niż obecny); ewentualne `pending` → `scheduled`, otwarte prośby o zmianę → akceptacja; wykonanie przy wdrożeniu, za potwierdzeniem właściciela.
+13. iCal w webhooku: **Workers Paid** (właściciel zmienia plan w Cloudflare); logika z sekcji A bez zmian.
+14. Teksty UI i e-maili pisze Claude (copy-00xx.json → Sanity), właściciel poprawia w Studio; regulamin i zgody prawne pisze właściciel.
+15. Przydział transz: **zostaje łączny** (`allocateGrants` bez zmian).
+
 1. **Tor 3 (dobra wola):** 28 dni od płatności jako termin na złożenie wniosku (jak u Preply) i do 14 dni na Twoją odpowiedź? (tor 3 nie ogranicza torów 1 i 2).
 2. **Zmiana terminu:** zostawiamy limit „jedna zmiana na lekcję”, czy bez limitu do 12 h przed lekcją? Za „bez limitu”: jedna reguła (12 h) dla zmiany i anulowania, prostszy kod i teksty; anulowanie ≥ 12 h i tak pozwala wybrać nowy termin bez limitu, więc limit zmian łatwo obejść.
 3. **Wyjątek na Twoje uznanie** (choroba, siła wyższa) przy lekcji przepadłej < 12 h: przycisk „przywróć lekcję” w karcie kursanta? Za: daje drogę odzyskania lekcji, co zmniejsza ryzyko uznania przepadku za klauzulę niedozwoloną.
@@ -185,7 +203,7 @@ Saldo w testach według definicji z decyzji 2: **Portmonetka** = lekcje niezarez
 - automatyczne rozliczenie: lekcja bez żadnej akcji admina po 15 min od końca staje się rozliczona, zużyte +1, Portmonetka bez zmian, e-mail `booking.settled`; lekcja oznaczona wcześniej „lektor nieobecny” nie zostaje rozliczona i kursant dostaje wybór (nowy termin / zwrot);
 - zgłoszenie problemu: w 72 h od rozliczenia przycisk w e-mailu i w „Moje konto” działa, zgłoszenie pojawia się w panelu jako reklamacja z licznikiem 14 dni, e-mail na `kontakt@`; „przywróć lekcję” → Portmonetka +1, wpis w historii, e-mail do kursanta; **po 72 h** przycisk w „Moje konto” jest nieaktywny, a link z e-maila pokazuje komunikat o upływie terminu (bez zgłoszenia w panelu);
 - spóźnienie kursanta: kursant dołącza 8 min po początku, lekcja kończy się o planowanej godzinie, po rozliczeniu zużyte +1, Portmonetka bez zmian; kursant nie dołącza w ciągu 10 min, lektor oznacza nieobecność, lekcja przepada, zużyte +1, Portmonetka bez zmian, e-mail; „przywróć lekcję” po takim przypadku: Portmonetka +1 i wpis w historii; zasada 10 min widoczna w podsumowaniu przy płatności, w e-mailu potwierdzającym i w „Moje konto”;
-- przedłużenie okna: kursant przedłuża okno zakupu o 4 tygodnie, `expires_at` wszystkich transz tego zakupu przesuwa się o 4 tygodnie (transze innych zakupów bez zmian), wpis w historii salda, e-mail; druga próba przed upływem 12 tygodni od przedłużenia jest odrzucona (przycisk nieaktywny z datą, od kiedy znów możliwe); po 12 tygodniach, jeśli okno jeszcze trwa, kolejne przedłużenie działa; wstrzymanie okna po odwołaniu przez lektora nie blokuje przedłużenia;
+- przedłużenie okna: kursant przedłuża okno zakupu o 2 tygodnie, `expires_at` wszystkich transz tego zakupu przesuwa się o 2 tygodnie (transze innych zakupów bez zmian), wpis w historii salda, e-mail; druga próba przed upływem 12 tygodni od przedłużenia jest odrzucona (przycisk nieaktywny z datą, od kiedy znów możliwe); po 12 tygodniach, jeśli okno jeszcze trwa, kolejne przedłużenie działa; wstrzymanie okna po odwołaniu przez lektora nie blokuje przedłużenia;
 - anulowanie 13 h przed: Portmonetka +1, zużyte bez zmian; 11 h przed: lekcja przepada, zużyte +1, Portmonetka bez zmian, e-mail od razu;
 - zmiana terminu bez zgody lektora, ≥ 12 h przed: Portmonetka i zużyte bez zmian;
 - odstąpienie kursanta: automatyczny zwrot w Stripe na użytą metodę płatności, kwota proporcjonalna, wzór w e-mailu, brak opcji salda zamiast zwrotu;

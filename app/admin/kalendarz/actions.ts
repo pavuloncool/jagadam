@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
-import { acceptBooking, decideReschedule, markNoShow, rejectBooking } from "@/lib/bookings";
+import { cancelByTutor, markNoShow, type TutorCancelReason } from "@/lib/bookings";
 import { fromWarsaw, hmToMin, isLocalTime } from "@/lib/tz";
 
 const back = (params: Record<string, string>) => `/admin/kalendarz?${new URLSearchParams(params)}`;
@@ -66,36 +66,17 @@ export async function deleteException(id: number) {
   redirect(back({ ok: "admin.calendar.saved" }));
 }
 
-/** Akceptacja rezerwacji (wszystkie terminy z tego samego zakupu naraz). */
-export async function accept(id: number) {
+/**
+ * Lektor odwołuje lekcję („Odwołaj” przed lekcją, „Lektor nieobecny” po czasie): lekcja nie przepada, kursant
+ * wybiera w „Moje konto” nowy termin albo zwrot za tę lekcję; okno zakupu wstrzymane do wyboru.
+ */
+export async function tutorCancel(id: number, reason: TutorCancelReason) {
   await assertAdmin();
-  const n = await acceptBooking(id);
-  redirect(back(n ? { ok: "admin.calendar.accepted" } : { error: "admin.calendar.errState" }));
+  const ok = await cancelByTutor(id, reason === "tutor_absent" ? "tutor_absent" : "tutor");
+  redirect(back(ok ? { ok: "admin.calendar.tutorCancelled" } : { error: "admin.calendar.errState" }));
 }
 
-/** Odrzucenie: rezerwacja z zakupu → pełny zwrot zakupu; z puli → lekcja wraca do puli. */
-export async function reject(id: number, form: FormData) {
-  await assertAdmin();
-  if (form.get("confirm") !== "on") redirect(back({ error: "admin.calendar.errConfirm" }));
-  const r = await rejectBooking(id, "rejected");
-  redirect(
-    back(
-      r === "refunded"
-        ? { ok: "admin.calendar.rejectedRefund" }
-        : r === "cancelled"
-          ? { ok: "admin.calendar.rejected" }
-          : { error: r === "stripe" ? "admin.refund.errStripe" : "admin.calendar.errState" },
-    ),
-  );
-}
-
-export async function reschedule(id: number, acceptIt: boolean) {
-  await assertAdmin();
-  const ok = await decideReschedule(id, acceptIt);
-  redirect(back(ok ? { ok: acceptIt ? "admin.calendar.rescheduleAccepted" : "admin.calendar.rescheduleRejected" } : { error: "admin.calendar.errState" }));
-}
-
-/** Nieobecność kursanta: lekcja przepada (zużyta z salda), e-mail 10 min po planowanym początku. */
+/** Nieobecność kursanta (lektor czekał LATE_GRACE_MIN): lekcja przepada, kursant dostaje e-mail od razu. */
 export async function noShow(id: number) {
   await assertAdmin();
   const ok = await markNoShow(id);

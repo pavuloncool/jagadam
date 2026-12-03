@@ -59,16 +59,17 @@ Ceny trzymamy w Stripe (Products/Prices, `scripts/stripe-setup.mjs`, `lookup_key
 
 ---
 
-## 4. Model danych D1 (stan po migracji 0020)
+## 4. Model danych D1 (stan po migracji 0021)
 
 - `users`: tabele Better Auth + `role`, `referralCode`, `referredByUserId`, `referredAt`, `marketingConsent`, wersje dokumentów, `lastLoginAt`, `level` / `levelDeclaredAt` / `levelVerifiedAt`, `signupIp` / `signupIpAt` (tylko do oceny polecenia samego siebie, kasowane po 60 dniach).
 - `purchases`: `stripe_session_id`, `stripe_payment_intent`, `product_type` (`podcast`, `podcast_lesson`, `lesson_addon`, `lesson_package`, `lesson_package8`, `podcast_cart`, `custom_offer`), `amount_pln`, `status` (`paid` | `refunded` | `needs_review`), `lessons_granted`, `refunded_amount`, `dispute_status`, `consent_kind`, `card_fingerprint`, `referral_credit_id`, `offer_id`.
 - `purchase_refunds`: każdy refund Stripe raz (`refund_id`, `kind`: withdrawal / fault / full / manual, kwota, zabrane lekcje).
 - `checkout_drafts`: szkic zakupu przed Stripe (podcasty, liczba lekcji, kwota i wartość katalogowa koszyka); metadane Checkout niosą tylko `draft_id`.
 - `entitlements`: `user_id`, `podcast_id` (= `_id` w Sanity), `source` (`purchase` | `gift` | `demo`), `purchase_id`.
-- `lesson_balance` + `lesson_ledger` (historia: purchase, refund, gift, used, forfeited, expired, opening) + `lesson_grants` (transze z datą końca okna; suma `qty − expired` = `lessons_total`; `scripts/check-lessons.sql` sprawdza spójność).
-- `lesson_requests` = rezerwacje: `held` (trzymane na czas płatności) → `pending` (czeka na akceptację, `approval_deadline`) → `scheduled` → `done` / `forfeited` / `cancelled`; `start_ts` (UTC), `day` i `meeting1_at` (czas Warszawy), `purchase_id`, `draft_id`, `podcast_id` (podcast lekcji, migracja 0018; NULL tylko w starych wierszach), `reschedule_*`; unikalny indeks na początku aktywnej rezerwacji.
+- `lesson_balance` + `lesson_ledger` (historia: purchase, refund, gift, used, forfeited, expired, opening, restored, extended) + `lesson_grants` (transze z datą końca okna; suma `qty − expired` = `lessons_total`; `scripts/check-lessons.sql` sprawdza spójność).
+- `lesson_requests` = rezerwacje: `held` (trzymane na czas płatności) → `scheduled` (od Etapu 11 bez akceptacji; `pending` nieużywany) → `done` (rozliczona, `settled_at`) / `forfeited` / `cancelled` (`cancel_reason`: student, refund, restored…) albo `tutor_cancelled` (odwołana przez lektora: lekcja w saldzie, kursant wybiera nowy termin albo zwrot; `tutor_cancelled_at`, `refund_attempts`, `refund_alerted_at`); `start_ts` (UTC), `day` i `meeting1_at` (czas Warszawy), `purchase_id`, `draft_id`, `podcast_id` (podcast lekcji, migracja 0018; NULL tylko w starych wierszach), `reschedule_*`; unikalny indeks na początku aktywnej rezerwacji.
 - `schedule_settings`, `schedule_rules` (godziny pracy), `schedule_exceptions` (urlop); `batch_guard` (wycofanie batcha D1).
+- `claims` (zgłoszenia: lesson / complaint / goodwill / refund, `due_at` = 14 dni); `refund_credits` (kody `ZWROT-…` za część zwrotu opłaconą kodem); `purchases.booking_consent_at`, `extended_at`, `discount_amount`.
 - `cart_items`; `referral_credits` (kod 100 zł: held / issuing / issued / none); `referral_rewards` pusta (stare nagrody, zostaje przez klucze obce).
 - `exercises`, `exercise_attempts`, `playback_progress`, `leads` (`kind`: `offer` z Flow 5 albo `level` = zgłoszenie ustalenia poziomu, migracja 0020), `offers`, `podcast_sale`, `podcast_numbers`, `stripe_events` (idempotencja).
 
@@ -183,6 +184,15 @@ Decyzje właściciela: własna logika (bez Cal.com i Google API); zajętość z 
 ### Etap 10: lekcja do podcastu i podcast przy rezerwacji (zrealizowane 2.12.2026, migracja 0018)
 - **Lekcja do podcastu** (`lesson_addon`, `lib/products.ts` z `ownedPodcast: true`, cena `STRIPE_PRICE_LESSON_ADDON`): przycisk „Dokup lekcję” w „Twoje podcasty” i na „Moje konto” (bez demo) → `/zakup/lesson_addon?podcast=<id>` → termin → płatność. `chooseOwnedPodcast` (`lib/purchaseFlow.ts`) wymaga podcastu w `entitlements` z `source` purchase/gift, bez sprawdzania wystawienia. Webhook nie nadaje `entitlements` (podcast tylko w `purchases.podcast_id`), więc zwrot nie zabiera podcastu. Zwrot przy odstąpieniu = wartość lekcji (`catalogValue`).
 - **Podcast przy każdej rezerwacji** (`lesson_requests.podcast_id`; `lib/ownedPodcasts.ts`: `listOwnedPodcasts`, `podcastLabels`, `bookingLines`): zakup jednego podcastu przypisuje go sam; pakiet: select przy każdym terminie na podsumowaniu (`pair_<start>`, `pairSlots`: każdy podcast dokładnie raz); rezerwacja z puli (`/konto/termin`) i ręczne umówienie admina: wymagany podcast z konta (bez podcastu poza demo rezerwacji z puli nie ma). Zmiana terminu zostawia podcast. Podcast widać w `/admin/kalendarz`, `/admin`, karcie kursanta, e-mailach do `kontakt@`, wydarzeniu Google i zaproszeniu `.ics`, na „Moje konto”.
+
+### Etap 11: rezerwacje i zwroty (zrealizowane lokalnie 3.12.2026, migracja 0021; prompt `docs/PROMPT-CLAUDE-CODE-etap-11-rezerwacje-i-zwroty.md`)
+Zastępuje akceptację w 24 h i zasadę 24 h z Etapu 8.
+- **Bez akceptacji:** opłacona rezerwacja od razu `scheduled`. Po płatności świeży iCal (`verifyPurchaseBookings`): kolizja = odwołanie przez lektora (`conflict`); iCal niedostępny = termin zostaje + `admin.bookingUnverified`.
+- **Zakup:** od 1 do N terminów (reszta do „Saldo lekcji”), checkbox potwierdzenia przy pakietach. Okno zakupu i prezentu 12 tygodni; oferta bez zmian.
+- **Kursant:** zmiana terminu bez limitu i anulowanie najpóźniej 12 h przed (`CANCEL_NOTICE_SEC`); później = przepada. Przedłużenie okna zakupu o 2 tyg., raz na 12 tyg. (`lib/extension.ts`).
+- **Rozliczenie:** cron 15 min po końcu lekcji (`settleBooking`, e-mail `booking.settled`); zgłoszenie „lekcja się nie odbyła” do 72 h (`/konto/zgloszenie/[id]`); uznane = lekcja wraca do salda.
+- **Lektor odwołuje** (`cancelByTutor`: przed lekcją, „lektor nieobecny”, konflikt iCal): kursant wybiera nowy termin (okno wstrzymane, `pauseWindow`) albo zwrot wartości jednej lekcji (`lib/tutorRefund.ts`; „Lekcja do podcastu” = cała kwota; część opłacona kodem wraca nowym kodem na 3 mies.; oferta/spór/do weryfikacji → zgłoszenie `refund`). Nieudany zwrot: cron ponawia, po 3 próbach e-mail na `admin@`. Prezent: tylko nowy termin.
+- **Zgłoszenia** (`lib/claims.ts`, `/admin/zgloszenia`): reklamacja, wniosek o zwrot z dobrej woli (do 28 dni od płatności), odpowiedź w 14 dni, alert 3 dni przed terminem. Admin: „Przywróć lekcję” w karcie kursanta.
 
 ### Etap 9: koszyk podcastów (zrealizowane 1.12.2026, migracja 0016)
 `cart_items`, `/koszyk`, `lib/cart.ts`; „Do koszyka” obok „Kup podcast”. Cena liczona na serwerze (rozdz. 3), Checkout z `price_data` bez kuponu, `product_type = podcast_cart`; webhook nadaje wszystkie podcasty ze szkicu i czyści koszyk.

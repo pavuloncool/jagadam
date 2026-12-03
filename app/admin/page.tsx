@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { podcastLabels } from "@/lib/ownedPodcasts";
+import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 import { formatDate } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
 import { LEVELS } from "@/lib/level";
@@ -15,9 +16,9 @@ export default async function AdminHome() {
             (SELECT COUNT(*) FROM purchases WHERE status = 'paid') AS purchases,
             (SELECT COUNT(*) FROM leads WHERE status = 'new' AND kind = 'offer') AS new_leads,
             (SELECT COUNT(*) FROM leads WHERE status = 'new' AND kind = 'level') AS level_requests,
-            (SELECT COUNT(*) FROM lesson_requests WHERE status = 'pending'
-               OR (status = 'scheduled' AND reschedule_ts IS NOT NULL)) AS pending_bookings`,
-  ).first<{ users: number; exercises: number; purchases: number; new_leads: number; level_requests: number; pending_bookings: number }>();
+            (SELECT COUNT(*) FROM claims WHERE status = 'open') AS open_claims,
+            (SELECT COUNT(*) FROM lesson_requests WHERE status = 'tutor_cancelled') AS tutor_cancelled`,
+  ).first<{ users: number; exercises: number; purchases: number; new_leads: number; level_requests: number; open_claims: number; tutor_cancelled: number }>();
   // Kto ma lekcje do umówienia i kto ostatnio o termin prosił.
   // Lekcje bez terminu (saldo minus umówione), prośby czekające na termin i najbliższe umówione.
   const [toBook, requests, scheduled, levelRows, podcasts, onSale] = await Promise.all([
@@ -25,7 +26,7 @@ export default async function AdminHome() {
       `SELECT * FROM (
          SELECT u.id, u.name, u.email, b.updated_at,
                 b.lessons_total - b.lessons_used
-                  - (SELECT COUNT(*) FROM lesson_requests r WHERE r.user_id = b.user_id AND r.status IN ('new', 'pending', 'scheduled')) AS left_n
+                  - (SELECT COUNT(*) FROM lesson_requests r WHERE r.user_id = b.user_id AND r.${OPEN_LESSON_SQL}) AS left_n
          FROM lesson_balance b JOIN users u ON u.id = b.user_id)
        WHERE left_n > 0 ORDER BY updated_at DESC`,
     ).all<{ id: string; name: string; email: string; left_n: number }>(),
@@ -63,9 +64,14 @@ export default async function AdminHome() {
           </ul>
         </section>
       )}
-      {(stats?.pending_bookings ?? 0) > 0 && (
+      {(stats?.open_claims ?? 0) > 0 && (
         <p className="notice">
-          <Link href="/admin/kalendarz">{t("admin.home.pendingBookings", { n: stats?.pending_bookings ?? 0 })}</Link>
+          <Link href="/admin/zgloszenia">{t("admin.home.openClaims", { n: stats?.open_claims ?? 0 })}</Link>
+        </p>
+      )}
+      {(stats?.tutor_cancelled ?? 0) > 0 && (
+        <p className="muted">
+          <Link href="/admin/kalendarz">{t("admin.home.tutorCancelled", { n: stats?.tutor_cancelled ?? 0 })}</Link>
         </p>
       )}
       {scheduled.results.length > 0 && (

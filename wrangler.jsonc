@@ -47,6 +47,20 @@
     // Koszyk podcastów: rabat(n) = MAX × (1 − e^(−(n − 1) / K)); 2 szt. 5,67%, 4 szt. 12,64%, 8 szt. 18,06%, nie więcej niż MAX.
     "CART_DISCOUNT_MAX": "0.20",
     "CART_DISCOUNT_K": "3",
+    // Lekcje (Etap 11, decyzje właściciela 3.12.2026):
+    // rozliczenie automatyczne SETTLE_AFTER_MIN po planowanym końcu lekcji; kursant ma REPORT_WINDOW_HOURS na zgłoszenie,
+    // że lekcja się nie odbyła; lektor czeka na spóźnionego LATE_GRACE_MIN (tylko teksty i podpowiedź w panelu).
+    "SETTLE_AFTER_MIN": "15",
+    "REPORT_WINDOW_HOURS": "72",
+    "LATE_GRACE_MIN": "10",
+    // Przedłużenie okna zakupu na prośbę kursanta: o EXTENSION_WEEKS, najwyżej raz na EXTENSION_COOLDOWN_WEEKS.
+    "EXTENSION_WEEKS": "2",
+    "EXTENSION_COOLDOWN_WEEKS": "12",
+    // Zwrot z dobrej woli: wniosek do GOODWILL_DAYS od płatności. Odpowiedź na zgłoszenie/reklamację: CLAIM_RESPONSE_DAYS.
+    "GOODWILL_DAYS": "28",
+    "CLAIM_RESPONSE_DAYS": "14",
+    // Zwrot po odwołaniu przez lektora: po tylu nieudanych próbach e-mail do ADMIN_EMAIL.
+    "REFUND_MAX_ATTEMPTS": "3",
     // Kalendarz Google jagadam.online, do którego platforma zapisuje lekcje (Calendar API, konto serwisowe
     // z kluczem w sekrecie GOOGLE_SERVICE_ACCOUNT_KEY). Pusty = zapis wyłączony. Ustawienia kalendarza → „Identyfikator kalendarza”.
     "GOOGLE_CALENDAR_ID": "c742d466e52fd5e83186adbfdd639e7cde6e102086eada56e33f3e13108e1378@group.calendar.google.com",

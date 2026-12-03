@@ -3,9 +3,9 @@ import { CART_PRODUCT } from "@/lib/cart";
 import { sendTemplateEmail } from "@/lib/email";
 import { getOffer, OFFER_PRODUCT, offerPodcastIds } from "@/lib/offers";
 import { PRODUCTS, isProductKey } from "@/lib/products";
-import { getSettings, releaseDraftStmt } from "@/lib/calendar";
+import { releaseDraftStmt } from "@/lib/calendar";
 import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
-import { redeemCreditStmt } from "@/lib/referrals";
+import { redeemCreditStmt, redeemRefundCreditStmt } from "@/lib/referrals";
 import { DEFAULT_LOCALE, getPodcasts, getProduct, getT, pick } from "@/lib/sanity";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
@@ -27,6 +27,8 @@ type CheckoutSession = {
   payment_status: "paid" | "unpaid" | "no_payment_required";
   payment_intent: string | null;
   amount_total: number | null;
+  /** Rabat z kodu (za polecenie albo za zwrot): część zwrotu po odwołaniu lekcji wraca jako nowy kod. */
+  total_details?: { amount_discount?: number } | null;
   client_reference_id: string | null;
   metadata: Record<string, string>;
 };
@@ -183,16 +185,19 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
   const { podcastIds, lessons, offerId, draftId } = grant;
   const creditId = Number(s.metadata.referral_credit_id) || null;
   const consentAt = Number(s.metadata.digital_consent_at) || null;
+  const bookingConsentAt = Number(s.metadata.booking_consent_at) || null;
   const consentKind = s.metadata.consent === "lessons" || s.metadata.consent === "podcast" ? s.metadata.consent : null;
   const purchaseId = `(SELECT id FROM purchases WHERE stripe_session_id = ?)`;
 
   const insertPurchase = (status: "paid" | "needs_review", lessonsGranted: number) =>
     env.DB.prepare(
       `INSERT INTO purchases (user_id, stripe_session_id, stripe_payment_intent, product_type, amount_pln, status,
-                              podcast_id, lessons_granted, digital_consent_at, consent_kind, offer_id, referral_credit_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              podcast_id, lessons_granted, digital_consent_at, consent_kind, offer_id, referral_credit_id,
+                              booking_consent_at, discount_amount)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(userId, s.id, s.payment_intent, product, s.amount_total ?? 0, status,
-      grant.podcastIdCol, lessonsGranted, consentAt, consentKind, offerId, creditId);
+      grant.podcastIdCol, lessonsGranted, consentAt, consentKind, offerId, creditId,
+      bookingConsentAt, s.total_details?.amount_discount ?? 0);
 
   const review = async () => {
     await env.DB.batch([recordEvent(eventId, type), insertPurchase("needs_review", 0)]);
@@ -229,15 +234,15 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     );
   }
   if (draftId) {
-    // Trzymane terminy -> rezerwacje czekające na akceptację (24 h). Spóźniony webhook: trzymanie, które
-    // już się zwolniło, nie wraca (lekcja zostaje w saldzie do umówienia; admin dostaje e-mail).
-    const approvalSec = (await getSettings()).approval_hours * 3600;
+    // Trzymane terminy -> umówione od razu (Etap 11: bez akceptacji lektora). Spóźniony webhook: trzymanie,
+    // które już się zwolniło, nie wraca (lekcja zostaje w saldzie do umówienia; lektor dostaje e-mail).
+    // Kolizję z kalendarzem Google sprawdza verifyPurchaseBookings po zapisie (świeży iCal).
     stmts.push(
       env.DB.prepare(
-        `UPDATE lesson_requests SET status = 'pending', purchase_id = ${purchaseId}, approval_deadline = unixepoch() + ?,
-           hold_expires_at = NULL, updated_at = unixepoch()
+        `UPDATE lesson_requests SET status = 'scheduled', purchase_id = ${purchaseId}, hold_expires_at = NULL,
+           decided_at = unixepoch(), updated_at = unixepoch()
          WHERE draft_id = ? AND status = 'held'`,
-      ).bind(s.id, approvalSec, draftId),
+      ).bind(s.id, draftId),
       env.DB.prepare("UPDATE checkout_drafts SET status = 'paid' WHERE id = ?").bind(draftId),
       // Kupione podcasty znikają z koszyka.
       env.DB.prepare(
@@ -258,6 +263,9 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
 
   // Kod 100 zł za polecenie użyty przy tym zakupie: oznaczamy jako wykorzystany.
   if (creditId) stmts.push(redeemCreditStmt(creditId, userId, purchaseId, s.id));
+  // Kod za zwrot lekcji (lib/tutorRefund.ts).
+  const refundCreditId = Number(s.metadata.refund_credit_id) || null;
+  if (refundCreditId) stmts.push(redeemRefundCreditStmt(refundCreditId, userId, purchaseId, s.id));
 
   try {
     await env.DB.batch(stmts);
@@ -276,11 +284,24 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
 
   const bookings = draftId ? await purchaseBookings(s.id) : [];
   waitUntil(
-    sendConfirmation(userId, product, s.amount_total ?? 0, podcastIds.length ? podcastIds : grant.podcastIdCol ? [grant.podcastIdCol] : [], consentKind ?? (lessons > 0 ? "lessons" : "podcast"), consentAt, bookings)
+    sendConfirmation(userId, product, s.amount_total ?? 0, podcastIds.length ? podcastIds : grant.podcastIdCol ? [grant.podcastIdCol] : [], consentKind ?? (lessons > 0 ? "lessons" : "podcast"), consentAt, bookings, bookingConsentAt, windowWeeks(product))
       .catch((e) => console.error("[stripe] e-mail", e)),
   );
   if (draftId && lessons > 0) {
-    waitUntil(notifyBookings(userId, product, bookings, lessons).catch((e) => console.error("[calendar] admin e-mail", e)));
+    waitUntil(
+      (async () => {
+        const chosen = await env.DB.prepare("SELECT COUNT(*) AS n FROM lesson_requests WHERE draft_id = ?")
+          .bind(draftId)
+          .first<{ n: number }>();
+        await notifyBookings(userId, product, bookings, lessons, chosen?.n ?? bookings.length);
+        // Świeży kalendarz Google: termin, który w międzyczasie się zajął, odwołujemy ścieżką „lektor odwołuje”.
+        const purchase = await env.DB.prepare("SELECT id FROM purchases WHERE stripe_session_id = ?").bind(s.id).first<{ id: number }>();
+        if (purchase && bookings.length) {
+          const { verifyPurchaseBookings } = await import("@/lib/bookings");
+          await verifyPurchaseBookings(purchase.id);
+        }
+      })().catch((e) => console.error("[calendar] po zakupie", e)),
+    );
   }
   waitUntil(
     notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons).catch((e) => console.error("[stripe] admin e-mail", e)),
@@ -360,13 +381,19 @@ async function sendConfirmation(
   consentKind: "podcast" | "lessons",
   consentAt: number | null,
   bookings: Booking[],
+  bookingConsentAt: number | null,
+  weeks: number,
 ) {
   const user = await getUser(userId);
   if (!user) return;
   const t = await getT(DEFAULT_LOCALE, { preview: false });
   await sendTemplateEmail("purchase.confirmation", user.email, {
-    // Terminy lekcji z zakupu (czekają na akceptację lektora w 24 h); pusty tekst, gdy ich nie ma.
+    // Terminy lekcji z zakupu (umówione); pusty tekst, gdy ich nie ma.
     bookings: bookings.length ? `\n${t("purchase.email.bookings")}\n${await bookingLines(bookings)}\n` : "",
+    // Pakiet: potwierdzenie „kolejne terminy wybiorę sam” z datą (trwały nośnik); pusty tekst przy jednej lekcji.
+    bookingConsent: bookingConsentAt
+      ? `\n${t("purchase.email.bookingConsent", { date: formatDateTime(bookingConsentAt) })}\n${t("purchase.consent.booking", { weeks })}\n`
+      : "",
     consent: t(`purchase.consent.${consentKind}`),
     consentAt: consentAt ? formatDate(consentAt) : "",
     name: user.name,
@@ -402,13 +429,13 @@ async function notifyNewPurchase(userId: string, product: string, amount: number
   );
 }
 
-type Booking = { id: number; meeting1_at: string; approval_deadline: number | null; podcast_id: string | null };
+type Booking = { id: number; meeting1_at: string; podcast_id: string | null };
 
 /** Rezerwacje utworzone z zakupu (po sesji Stripe). */
 async function purchaseBookings(sessionId: string) {
   const { results } = await env.DB.prepare(
-    `SELECT id, meeting1_at, approval_deadline, podcast_id FROM lesson_requests
-     WHERE purchase_id = (SELECT id FROM purchases WHERE stripe_session_id = ?) AND status = 'pending' ORDER BY start_ts`,
+    `SELECT id, meeting1_at, podcast_id FROM lesson_requests
+     WHERE purchase_id = (SELECT id FROM purchases WHERE stripe_session_id = ?) AND status = 'scheduled' ORDER BY start_ts`,
   )
     .bind(sessionId)
     .all<Booking>();
@@ -417,15 +444,14 @@ async function purchaseBookings(sessionId: string) {
 
 
 /**
- * Nowa rezerwacja z zakupu: e-mail do kontakt@ z terminami i czasem na decyzję. Jeśli części terminów nie udało się
- * utrzymać (spóźniona płatność, termin zajęty), lekcje zostają w saldzie, a e-mail to mówi (umówić ręcznie albo zwrócić).
+ * Nowe lekcje z zakupu: e-mail do kontakt@ z umówionymi terminami (informacja, bez decyzji). Jeśli części wybranych
+ * terminów nie udało się utrzymać (spóźniona płatność), lekcje zostają w saldzie, a e-mail to mówi.
  */
-async function notifyBookings(userId: string, product: string, bookings: Booking[], lessons: number) {
+async function notifyBookings(userId: string, product: string, bookings: Booking[], lessons: number, chosen: number) {
   const user = await getUser(userId);
   if (!user) return;
-  const deadline = bookings[0]?.approval_deadline;
   await sendTemplateEmail(
-    bookings.length === lessons ? "admin.bookingPending" : "admin.bookingIncomplete",
+    bookings.length >= chosen ? "admin.bookingNew" : "admin.bookingIncomplete",
     env.CONTACT_EMAIL,
     {
       name: user.name,
@@ -434,7 +460,7 @@ async function notifyBookings(userId: string, product: string, bookings: Booking
       dates: (await bookingLines(bookings)) || "—",
       n: bookings.length,
       lessons,
-      deadline: deadline ? formatDateTime(deadline) : "",
+      rest: lessons - bookings.length,
       url: `${env.BETTER_AUTH_URL}/admin/kalendarz`,
     },
     undefined,

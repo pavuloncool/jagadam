@@ -16,7 +16,7 @@ import { windowWeeks } from "@/lib/validity";
 /** Ile podcastów wybiera się w produkcie: pakiety mają `picks`, pozostałe jeden. */
 export const podcastsNeeded = (product: ProductKey) => PRODUCTS[product].picks || 1;
 
-/** Koniec okna rezerwacji liczonego od dziś (4 tygodnie, pakiet 8: 8 tygodni). */
+/** Koniec okna rezerwacji liczonego od dziś (12 tygodni). */
 export const windowEnd = (product: ProductKey, now = Math.floor(Date.now() / 1000)) => now + windowWeeks(product) * 7 * 86400;
 
 export type PodcastChoice =
@@ -74,8 +74,9 @@ async function chooseOwnedPodcast(userId: string, ids: string[]): Promise<Podcas
 
 /**
  * Przypisanie podcastów do terminów (każda lekcja dotyczy jednego podcastu z zakupu).
- * `pairs`: start → podcast z formularza. Pakiet = n × (podcast + lekcja), więc każdy podcast dokładnie raz.
- * Jeden podcast (Podcast + lekcja, lekcja do podcastu): przypisany do wszystkich terminów automatycznie.
+ * `pairs`: start → podcast z formularza. Pakiet = n × (podcast + lekcja): przy zakupie kursant rezerwuje od 1
+ * do n terminów, każdy podcast najwyżej raz (podcasty bez terminu dostają lekcję z salda później).
+ * Jeden podcast (Podcast + lekcja, lekcja do podcastu): przypisany do terminu automatycznie.
  */
 export function pairSlots(
   podcastIds: string[],
@@ -86,7 +87,7 @@ export function pairSlots(
   const out = starts.map((start) => ({ start, podcastId: pairs.get(start) ?? "" }));
   const used = out.map((o) => o.podcastId);
   if (used.some((id) => !podcastIds.includes(id))) return null;
-  if (new Set(used).size !== used.length || used.length !== podcastIds.length) return null;
+  if (new Set(used).size !== used.length || used.length > podcastIds.length) return null;
   return out;
 }
 
@@ -104,7 +105,10 @@ export type SlotChoice =
   | { ok: true; slots: Slot[]; free: Slot[] }
   | { ok: false; reason: "count" | "taken" | "overlap" | "calendar"; free: Slot[] };
 
-/** Terminy lekcji: dokładnie tyle, ile lekcji, wszystkie wolne i w oknie zakupu. */
+/**
+ * Terminy lekcji przy zakupie (Etap 11): co najmniej jeden (pierwsza lekcja), najwyżej tyle, ile lekcji;
+ * wszystkie wolne i w oknie zakupu. Pozostałe lekcje kursant umawia później z salda.
+ */
 export async function chooseSlots(product: ProductKey, starts: number[]): Promise<SlotChoice> {
   const need = PRODUCTS[product].lessons;
   let free: Slot[];
@@ -115,7 +119,7 @@ export async function chooseSlots(product: ProductKey, starts: number[]): Promis
     throw e;
   }
   const unique = [...new Set(starts)];
-  if (unique.length !== need) return { ok: false, reason: "count", free };
+  if (unique.length < 1 || unique.length > need) return { ok: false, reason: "count", free };
   const byStart = new Map(free.map((s) => [s.start, s]));
   if (unique.some((s) => !byStart.has(s))) return { ok: false, reason: "taken", free };
   // Wybrane terminy nie mogą się nakładać między sobą (z przerwą) ani przekraczać limitu dziennego;

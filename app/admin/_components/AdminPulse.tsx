@@ -8,10 +8,10 @@ import type { AdminPulse as Pulse } from "@/lib/adminPulse";
 const INTERVAL_MS = 60_000;
 const TITLE_PREFIX = /^\(\d+\)\s*/;
 
-type Labels = { home: string; title: string; bookings: string; leads: string; review: string; disputes: string; purchase: string; refresh: string };
+type Labels = { home: string; title: string; claims: string; leads: string; review: string; disputes: string; purchase: string; refresh: string };
 
 const fill = (s: string, n: number) => s.replace("{n}", String(n));
-const actionable = (p: Pulse) => p.bookings + p.leads + p.review + p.disputes;
+const actionable = (p: Pulse) => p.claims + p.leads + p.review + p.disputes;
 
 /**
  * Otwarta karta panelu sama sprawdza co minutę (i od razu po powrocie do karty), czy coś przybyło:
@@ -65,7 +65,7 @@ export function AdminPulse({ initial, labels }: { initial: Pulse; labels: Labels
   const newPurchase = pulse.lastPurchaseId > baseline.lastPurchaseId;
   const changed =
     newPurchase ||
-    pulse.bookings > baseline.bookings ||
+    pulse.claims > baseline.claims ||
     pulse.leads > baseline.leads ||
     pulse.review > baseline.review ||
     pulse.disputes > baseline.disputes;
@@ -76,9 +76,9 @@ export function AdminPulse({ initial, labels }: { initial: Pulse; labels: Labels
       <strong>{labels.title}</strong>
       <ul>
         {newPurchase && <li>{labels.purchase}</li>}
-        {pulse.bookings > 0 && (
+        {pulse.claims > 0 && (
           <li>
-            <Link href="/admin/kalendarz">{fill(labels.bookings, pulse.bookings)}</Link>
+            <Link href="/admin/zgloszenia">{fill(labels.claims, pulse.claims)}</Link>
           </li>
         )}
         {pulse.leads > 0 && (
