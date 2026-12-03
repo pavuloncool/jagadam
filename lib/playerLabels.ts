@@ -11,6 +11,9 @@ export const PLAYER_LABEL_KEYS = [
   "player.loop",
   "player.shadowing",
   "player.clearSelection",
+  "player.selectStart",
+  "player.selectDone",
+  "player.selectingHint",
 ] as const;
 export type PlayerLabels = Record<(typeof PLAYER_LABEL_KEYS)[number], string>;
 

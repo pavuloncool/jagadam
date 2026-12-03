@@ -582,7 +582,10 @@ export const COPY_DOCS: CopyDoc[] = [
         f("player.loop", "Przełącznik: zapętl fragment"),
         f("player.shadowing", "Przełącznik: shadowing"),
         f("player.clearSelection", "Przycisk: usuń zaznaczenie"),
-        f("player.selectHint", "Podpowiedź: zaznacz fragment"),
+        f("player.selectHint", "Podpowiedź pod falą: przewijanie i jak zaznaczyć fragment"),
+        f("player.selectStart", "Przycisk: włącz zaznaczanie fragmentu"),
+        f("player.selectDone", "Przycisk: koniec zaznaczania (fala znów przewija)"),
+        f("player.selectingHint", "Podpowiedź w trybie zaznaczania"),
         f("player.chapters", "Nagłówek: spis treści"),
       ]),
       g("card", "Karta podcastu", [

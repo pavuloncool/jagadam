@@ -217,7 +217,8 @@ Po rozwinięciu „Zwrot (do zwrotu zostało X zł)” są **dwa osobne formular
 1. Otwórz podcast z prezentu (TEST 5) albo TEST 3: **Słuchaj**.
 2. Player:
    - **Odtwórz / Pauza**, **−5 s**.
-   - Przeciągnij po fali dźwięku, żeby zaznaczyć fragment → **Zapętl fragment**: ten kawałek gra w kółko. Przycisk **Usuń zaznaczenie** (obok przełączników) kończy pętlę.
+   - **Przewijanie:** kliknij albo przeciągnij po fali dźwięku: czerwony kursor przeskakuje, część odtworzona jest niebieska (widać to też w ciemnym motywie). Kliknięcie w zaznaczony fragment też przewija.
+   - **Zaznacz fragment** → przeciągnij po fali (brzegi fragmentu można potem przesuwać) → **Gotowe**: fala znów przewija. **Zapętl fragment**: ten kawałek gra w kółko. Przycisk **Usuń zaznaczenie** (obok przełączników) kończy pętlę.
    - **Prędkość:** 0,75× i 1×.
    - **Shadowing (pauza na powtórzenie na głos)**: przy zaznaczonym fragmencie po każdym odtworzeniu jest pauza ok. 1,2 × długość fragmentu, potem fragment gra od początku.
    - **Spis treści**: kliknięcie przewija player.
@@ -238,7 +239,7 @@ Testy z CLAUDE.md: podpisany URL wygasa; trzecie urządzenie wylogowuje pierwsze
 „Moje konto” → **Poleć Jagadam znajomym i dostań 100 zł…** → link `…/?kod=JULIA321`, **Kopiuj link** / **Udostępnij**. ✅
 
 ### 5.2. Magda wydaje 300 zł w 30 dni
-1. Magda zakłada konto z linku Julii i potwierdza e-mail. Admin → **Polecenia**: Julia → Magda, „okno 30 dni trwa do {data}”.⛔️ To nie działa. Plus tekst '**Saldo lekcji: 3** · Zostało 4 z 4 lekcji (każda 50 min).' – co znaczy '3', czemu potem 'Zostało 4 z 4'
+1. Magda zakłada konto z linku Julii i potwierdza e-mail magda.polecona@neoneon.online. Admin → **Polecenia**: Julia → Magda, „okno 30 dni trwa do {data}”.⛔️ To nie działa. Plus tekst '**Saldo lekcji: 3** · Zostało 4 z 4 lekcji (każda 50 min).' – co znaczy '3', czemu potem 'Zostało 4 z 4'
 2. Magda kupuje pakiet 4 (490 zł) albo zakupy za łącznie ≥ 300 zł (liczą się wszystkie produkty, także oferta indywidualna, po zwrotach). Kolumna „Zapłacone w 30 dniach” rośnie.
 3. **Kod wydaje cron po 30 dniach od rejestracji Magdy.** Test bez czekania: poproś Claude o cofnięcie `referredAt` Magdy o 31 dni i uruchomienie crona dziennego. Julia dostaje e-mail z kodem `JULIA-XXXX` na 100 zł (ważny 3 miesiące); kod widać w „Poleć” i w panelu („kod wydany”).
 

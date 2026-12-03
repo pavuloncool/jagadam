@@ -1,0 +1,11 @@
+{
+  "_note": "Player (3.12.2026): fala domyślnie przewija, zaznaczanie fragmentu w osobnym trybie (przycisk). Teksty napisał Claude, właściciel poprawia.",
+  "copy": {
+    "copyCommon": {
+      "player.selectHint": "Kliknij albo przeciągnij po fali, żeby przewinąć. Żeby zapętlić fragment albo ćwiczyć shadowing, kliknij „Zaznacz fragment” i przeciągnij po fali.",
+      "player.selectStart": "Zaznacz fragment",
+      "player.selectDone": "Gotowe",
+      "player.selectingHint": "Przeciągnij po fali, żeby zaznaczyć fragment; jego brzegi możesz przesuwać. Potem kliknij „Gotowe”."
+    }
+  }
+}

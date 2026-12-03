@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type WaveSurfer from "wavesurfer.js";
+import type RegionsPlugin from "wavesurfer.js/dist/plugins/regions.esm.js";
 import type { Region } from "wavesurfer.js/dist/plugins/regions.esm.js";
 import type { PlayerLabels } from "@/lib/playerLabels";
 
 type Chapter = { key: string; title: string; startSec: number };
 
-/** Najkrótszy sensowny fragment do zapętlenia. */
-const MIN_REGION_SEC = 0.5;
+/** Najkrótszy sensowny fragment do zapętlenia: 0,5 s, a przy krótkich nagraniach 5% długości. */
+function minRegion(duration: number) {
+  return Math.min(0.5, duration * 0.05);
+}
+const REGION_COLOR = "rgba(59, 130, 246, 0.25)";
 /** Pauza w trybie shadowing: długość fragmentu × ten mnożnik (czas na powtórzenie na głos). */
 const SHADOW_PAUSE_FACTOR = 1.2;
 
@@ -18,8 +22,8 @@ function nearEnd(duration: number) {
 }
 
 /**
- * Player wavesurfer.js + Regions: przewijanie po fali, prędkość 0,75× / 1×,
- * zapętlanie zaznaczonego fragmentu i tryb shadowing (fragment → pauza na powtórzenie → fragment).
+ * Player wavesurfer.js + Regions: przewijanie po fali (klik albo przeciągnięcie), prędkość 0,75× / 1×,
+ * zapętlanie zaznaczonego fragmentu (zaznacza się tylko w trybie „Zaznacz fragment”, żeby gesty się nie myliły) i tryb shadowing (fragment → pauza na powtórzenie → fragment).
  * Adres nagrania to krótkotrwały podpisany URL z /api/audio/[podcastId]. wavesurfer pobiera plik
  * raz (do fali) i odtwarza go z lokalnego bloba, więc wygaśnięcie podpisu nie przerywa słuchania;
  * gdyby odtwarzanie jednak padło, pobieramy nowy URL i wracamy do tej samej pozycji.
@@ -49,6 +53,8 @@ export default function AudioPlayer({
   /** Zapis pozycji dopiero po załadowaniu i ustawieniu zapisanej pozycji: wcześniej getCurrentTime() = 0 nadpisałoby zapis. */
   const loaded = useRef(false);
   const mode = useRef<"none" | "loop" | "shadow">("none");
+  const regionsPlugin = useRef<ReturnType<typeof RegionsPlugin.create> | null>(null);
+  const disableSelection = useRef<(() => void) | null>(null);
 
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [playing, setPlaying] = useState(false);
@@ -57,6 +63,7 @@ export default function AudioPlayer({
   const [rate, setRate] = useState(1);
   const [hasRegion, setHasRegion] = useState(false);
   const [loopMode, setLoopMode] = useState<"none" | "loop" | "shadow">("none");
+  const [selecting, setSelecting] = useState(false);
 
   const fetchUrl = useCallback(async () => {
     const res = await fetch(`/api/audio/${encodeURIComponent(podcastId)}`, { cache: "no-store" });
@@ -101,23 +108,25 @@ export default function AudioPlayer({
       if (cancelled || !container.current || !audio.current) return;
 
       const regions = RegionsPlugin.create();
+      regionsPlugin.current = regions;
       instance = WaveSurferCtor.create({
         container: container.current,
         media: audio.current,
         url,
         height: 64,
+        // Kolory czytelne w jasnym i ciemnym motywie (canvas nie bierze zmiennych CSS).
         waveColor: "#9ca3af",
-        progressColor: "#374151",
-        cursorColor: "#111827",
-        dragToSeek: false,
+        progressColor: "#2563eb",
+        cursorColor: "#ef4444",
+        cursorWidth: 2,
+        dragToSeek: true,
         plugins: [regions],
       });
       ws.current = instance;
 
-      regions.enableDragSelection({ color: "rgba(59, 130, 246, 0.25)" });
       regions.on("region-created", (r) => {
         for (const other of regions.getRegions()) if (other !== r) other.remove();
-        if (r.end - r.start < MIN_REGION_SEC) {
+        if (r.end - r.start < minRegion(instance?.getDuration() ?? 0)) {
           r.remove();
           return;
         }
@@ -189,6 +198,9 @@ export default function AudioPlayer({
     return () => {
       cancelled = true;
       loaded.current = false;
+      disableSelection.current?.();
+      disableSelection.current = null;
+      regionsPlugin.current = null;
       clearShadowTimer();
       instance?.destroy();
       ws.current = null;
@@ -253,6 +265,23 @@ export default function AudioPlayer({
     }
   }
 
+  /** Tryb zaznaczania: przeciągnięcie po fali zaznacza fragment (i przesuwa jego brzegi); poza nim fala tylko przewija. */
+  function changeSelecting(on: boolean) {
+    const w = ws.current;
+    const regions = regionsPlugin.current;
+    if (!w || !regions) return;
+    disableSelection.current?.();
+    disableSelection.current = on ? regions.enableDragSelection({ color: REGION_COLOR }) : null;
+    w.setOptions({ dragToSeek: !on });
+    const r = region.current;
+    if (r) {
+      r.setOptions({ drag: on, resize: on });
+      // Poza trybem fragment nie łapie gestów: klik i przeciągnięcie po nim przewijają jak reszta fali.
+      if (r.element) r.element.style.pointerEvents = on ? "" : "none";
+    }
+    setSelecting(on);
+  }
+
   function clearSelection() {
     region.current?.remove();
     changeMode("none");
@@ -289,7 +318,12 @@ export default function AudioPlayer({
             ))}
           </div>
 
-          <p className="muted">{labels["player.selectHint"]}</p>
+          <div className="row">
+            <button type="button" aria-pressed={selecting} onClick={() => changeSelecting(!selecting)}>
+              {selecting ? labels["player.selectDone"] : labels["player.selectStart"]}
+            </button>
+            <span className="muted">{selecting ? labels["player.selectingHint"] : labels["player.selectHint"]}</span>
+          </div>
           {hasRegion && (
             <div className="row">
               <label className="check">
