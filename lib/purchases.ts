@@ -304,7 +304,7 @@ export async function fulfillCheckout(eventId: string, type: string, s: Checkout
     );
   }
   waitUntil(
-    notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons).catch((e) => console.error("[stripe] admin e-mail", e)),
+    notifyNewPurchase(userId, product, s.amount_total ?? 0, lessons, podcastIds.length ? podcastIds : grant.podcastIdCol ? [grant.podcastIdCol] : []).catch((e) => console.error("[stripe] admin e-mail", e)),
   );
   // Odcisk karty (sygnał do oceny polecenia samego siebie) i spór otwarty, zanim zakup powstał.
   if (s.payment_intent) {
@@ -409,7 +409,7 @@ async function sendConfirmation(
  * Każdy zakup: informacja dla admina („Nowy zakup: …”). Sygnał do działania („Nowe lekcje do umówienia”)
  * przychodzi osobno, gdy kursant poprosi o termin.
  */
-async function notifyNewPurchase(userId: string, product: string, amount: number, lessons: number) {
+async function notifyNewPurchase(userId: string, product: string, amount: number, lessons: number, podcastIds: string[]) {
   const user = await getUser(userId);
   if (!user) return;
   await sendTemplateEmail(
@@ -420,6 +420,8 @@ async function notifyNewPurchase(userId: string, product: string, amount: number
       email: user.email,
       product: await productName(product),
       amount: formatPLN(amount),
+      // Podcasty zakupu (także „Lekcja do podcastu”): bez nich nie wiadomo, czego dotyczy lekcja.
+      podcasts: await podcastLines(podcastIds),
       lessons,
       left: await lessonsLeft(userId),
       url: `${env.BETTER_AUTH_URL}/admin/uzytkownicy/${userId}`,
