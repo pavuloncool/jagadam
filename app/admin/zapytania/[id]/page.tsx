@@ -3,23 +3,33 @@ import { VALIDITY_MONTHS } from "@/lib/validity";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { formatDate } from "@/lib/format";
-import { DELIVERED_COUNT_SQL, offerItems, offerPodcastIds, offerUrl, suggestedMinimum, type Lead, type Offer } from "@/lib/offers";
+import { CUSTOM_ENT_WHERE, DELIVERED_COUNT_SQL, offerItems, offerPodcastIds, offerUrl, suggestedMinimum, type Lead, type Offer } from "@/lib/offers";
 import { getOnSaleIds, isOfferable } from "@/lib/sale";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 import { assignOfferPodcast, cancelOffer, createOffer, resendOffer, setLeadClosed } from "./actions";
 
-type OfferRow = Offer & { p_status: string | null; u_name: string | null; delivered: number };
+type OfferRow = Offer & { p_status: string | null; u_name: string | null; delivered: number; ready_json: string | null };
+
+function assignedIds(o: { ready_json: string | null }): string[] {
+  try {
+    const v = JSON.parse(o.ready_json ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 export default async function AdminLead({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; offer?: string }>;
 }) {
   const id = Number((await params).id);
-  const { error, ok } = await searchParams;
+  const { error, ok, offer: offerParam } = await searchParams;
+  const offerFocus = Number(offerParam) || null;
   if (!Number.isInteger(id)) notFound();
   const lead = await env.DB.prepare("SELECT * FROM leads WHERE id = ?").bind(id).first<Lead>();
   if (!lead) notFound();
@@ -32,7 +42,8 @@ export default async function AdminLead({
     getOnSaleIds(),
     env.DB.prepare(
       `SELECT o.*, p.status AS p_status, u.name AS u_name,
-              ${DELIVERED_COUNT_SQL} AS delivered
+              ${DELIVERED_COUNT_SQL} AS delivered,
+              (SELECT json_group_array(e.podcast_id) FROM entitlements e WHERE ${CUSTOM_ENT_WHERE}) AS ready_json
        FROM offers o LEFT JOIN purchases p ON p.id = o.purchase_id LEFT JOIN users u ON u.id = o.user_id
        WHERE o.lead_id = ? ORDER BY o.created_at DESC, o.id DESC`,
     )
@@ -42,6 +53,8 @@ export default async function AdminLead({
       .bind(lead.user_id, lead.email)
       .first<{ id: string; name: string }>(),
   ]);
+  // Komunikat o przypisaniu podcastu pokazujemy w ramce oferty; na górze tylko, gdy takiej ramki nie ma.
+  const focusShown = offers.results.some((o) => o.id === offerFocus && o.status === "paid" && o.custom_podcasts > 0);
   const paid = podcasts.filter((p) => !p.isDemo);
   // Do nowej oferty tylko gotowe podcasty (wystawione albo na zamówienie z nagraniem).
   const offerable = podcasts.filter((p) => isOfferable(p, onSale));
@@ -54,8 +67,8 @@ export default async function AdminLead({
         <Link href="/admin/zapytania">{t("admin.leads.back")}</Link>
       </p>
       <h1>{lead.name ?? lead.email}</h1>
-      {ok && <p className="notice">{t(ok)}</p>}
-      {error && (
+      {!focusShown && ok && <p className="notice">{t(ok)}</p>}
+      {!focusShown && error && (
         <p className="error" role="alert">
           {t(error)}
         </p>
@@ -154,6 +167,21 @@ export default async function AdminLead({
           {o.status === "paid" && o.custom_podcasts > 0 && (
             <>
               <p>{t("admin.offer.delivered", { n: o.delivered, total: o.custom_podcasts })}</p>
+              {assignedIds(o).length > 0 && (
+                <ul>
+                  {assignedIds(o).map((pid) => (
+                    <li key={pid}>
+                      <Link href={`/admin/podcasty/${encodeURIComponent(pid)}`}>{titles.get(pid) ?? pid}</Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {offerFocus === o.id && ok && <p className="notice">{t(ok)}</p>}
+              {offerFocus === o.id && error && (
+                <p className="error" role="alert">
+                  {t(error)}
+                </p>
+              )}
               {o.delivered < o.custom_podcasts && (
                 <form action={assignOfferPodcast.bind(null, id, o.id)} className="row">
                   <select name="podcastId" required defaultValue="">
@@ -202,8 +230,8 @@ export default async function AdminLead({
               </label>
             </div>
             {offerable.length > 0 && (
-              <fieldset>
-                <legend>{t("admin.offer.existing")}</legend>
+              <details>
+                <summary>{t("admin.offer.existing")}</summary>
                 {offerable.map((p) => (
                   <label key={p._id} className="check">
                     <input type="checkbox" name="podcastId" value={p._id} />
@@ -213,7 +241,7 @@ export default async function AdminLead({
                     </span>
                   </label>
                 ))}
-              </fieldset>
+              </details>
             )}
             <label>
               {t("admin.offer.note")}

@@ -1,7 +1,7 @@
 "use server";
 
 import { env } from "cloudflare:workers";
-import { VALIDITY_MONTHS } from "@/lib/validity";
+import { expiresSql, VALIDITY_MONTHS } from "@/lib/validity";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
 import { sendTemplateEmail } from "@/lib/email";
@@ -22,6 +22,7 @@ import { formatPLN } from "@/lib/stripe";
 
 const back = (leadId: number, params: Record<string, string>) =>
   `/admin/zapytania/${leadId}?${new URLSearchParams(params)}`;
+const backTo = back;
 
 /** Stripe przyjmuje płatności w PLN od 2 zł. */
 const MIN_AMOUNT = 200;
@@ -152,6 +153,8 @@ export async function setLeadClosed(leadId: number, closed: boolean) {
  */
 export async function assignOfferPodcast(leadId: number, offerId: number, form: FormData) {
   await assertAdmin();
+  // Komunikat wraca do ramki tej oferty (param `offer`), nie na górę strony.
+  const back = (id: number, p: Record<string, string>) => backTo(id, { ...p, offer: String(offerId) });
   const offer = await getOffer(offerId);
   if (!offer || offer.lead_id !== leadId || offer.status !== "paid" || !offer.purchase_id || !offer.user_id) {
     redirect(back(leadId, { error: "admin.offer.errNotPaid" }));
@@ -173,6 +176,15 @@ export async function assignOfferPodcast(leadId: number, offerId: number, form: 
     .bind(offer.user_id, podcastId, offer.purchase_id)
     .run();
   if (res.meta.changes !== 1) redirect(back(leadId, { error: "admin.offer.errOwned" }));
+
+  // Pierwszy dostarczony podcast startuje okno lekcji z oferty (transza czekała ze znacznikiem WINDOW_PENDING).
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE lesson_grants SET expires_at = ${expiresSql(offer.validity_months || VALIDITY_MONTHS)}
+       WHERE purchase_id = ? AND expires_at >= 4000000000`,
+    ).bind(offer.purchase_id),
+    env.DB.prepare("UPDATE offers SET window_started_at = unixepoch() WHERE id = ? AND window_started_at IS NULL").bind(offer.id),
+  ]);
 
   const user = await env.DB.prepare("SELECT name, email FROM users WHERE id = ?")
     .bind(offer.user_id)

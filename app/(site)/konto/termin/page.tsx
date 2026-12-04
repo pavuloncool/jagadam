@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format";
 import { formatMeeting, getLessonState } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
 import { listOwnedPodcasts, type OwnedPodcast } from "@/lib/ownedPodcasts";
+import { bookablePodcasts } from "@/lib/lessonScope";
 import { getT } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 
@@ -17,10 +18,13 @@ import { getSession } from "@/lib/session";
  * zmiana terminu (`?zmiana=<id>`: ≥ 12 h przed, bez limitu) albo nowy termin po odwołaniu przez lektora.
  * Od Etapu 11 bez akceptacji lektora: termin jest umówiony od razu.
  */
-export default async function BookPage({ searchParams }: { searchParams: Promise<{ zmiana?: string; error?: string; tydzien?: string; slot?: string }> }) {
+export default async function BookPage({ searchParams }: { searchParams: Promise<{ zmiana?: string; error?: string; tydzien?: string; slot?: string; podcast?: string }> }) {
   const session = await getSession();
   const sp = await searchParams;
-  if (!session) redirect(`/logowanie?next=${encodeURIComponent(`/konto/termin${sp.zmiana ? `?zmiana=${sp.zmiana}` : ""}`)}`);
+  // Podcast wybrany z karty podcastu („Umów lekcję”); tylko przy nowej rezerwacji.
+  const wanted = !sp.zmiana && sp.podcast ? sp.podcast : null;
+  const keep = sp.zmiana ? `zmiana=${sp.zmiana}` : wanted ? `podcast=${encodeURIComponent(wanted)}` : "";
+  if (!session) redirect(`/logowanie?next=${encodeURIComponent(`/konto/termin${keep ? `?${keep}` : ""}`)}`);
   const userId = session.user.id;
   const [t, rules] = await Promise.all([getT(), getRules()]);
   const workdays = new Set(rules.map((r) => r.weekday));
@@ -44,7 +48,10 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
   } else {
     const state = await getLessonState(userId);
     if (state.free <= 0) redirect("/konto#lekcje");
-    owned = await listOwnedPodcasts(userId);
+    const all = await listOwnedPodcasts(userId);
+    // Podcast, do którego mamy pasującą wolną lekcję (lekcja z zamówienia specjalnego tylko do jego podcastów).
+    const fits = await bookablePodcasts(userId, all.map((p) => p.id));
+    owned = all.filter((p) => fits.has(p.id));
     if (owned.length === 0) {
       return (
         <main>
@@ -59,7 +66,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
         </main>
       );
     }
-    until = await poolWindowEnd(userId);
+    until = (await Promise.all(owned.map((p) => poolWindowEnd(userId, p.id)))).reduce((m, x) => Math.max(m, x), 0);
   }
 
   let slots: Slot[] = [];
@@ -116,7 +123,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
           {!rescheduleId && (
             <label>
               {t("account.booking.pickPodcast")}
-              <select name="podcast" required defaultValue={owned.length === 1 ? owned[0].id : ""}>
+              <select name="podcast" required defaultValue={owned.length === 1 ? owned[0].id : owned.some((p) => p.id === wanted) ? (wanted ?? "") : ""}>
                 {owned.length > 1 && <option value="">—</option>}
                 {owned.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -133,7 +140,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
             selected={[]}
             type="radio"
             t={t}
-            weekHref={(w) => `/konto/termin?${rescheduleId ? `zmiana=${rescheduleId}&` : ""}tydzien=${w}`}
+            weekHref={(w) => `/konto/termin?${keep ? `${keep}&` : ""}tydzien=${w}`}
           />
           <button type="submit">{t(rescheduleId ? "account.booking.rescheduleSubmit" : "account.booking.submit")}</button>
         </form>

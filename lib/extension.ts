@@ -2,7 +2,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import { sendTemplateEmail } from "@/lib/email";
 import { formatDate } from "@/lib/format";
 import { getUser, productName } from "@/lib/purchases";
-import { allocateGrants } from "@/lib/validity";
+import { allocateGrants, windowPending } from "@/lib/validity";
 
 /**
  * Przedłużenie okna zakupu na prośbę kursanta (decyzje właściciela 3.12.2026, „model znany z siłowni”):
@@ -43,7 +43,7 @@ export async function listExtensions(userId: string): Promise<ExtensionState[]> 
   ]);
   const out: ExtensionState[] = [];
   for (const p of results) {
-    const own = grants.filter((g) => g.purchase_id === p.id && g.expires_at > now);
+    const own = grants.filter((g) => g.purchase_id === p.id && g.expires_at > now && !windowPending(g.expires_at));
     const free = own.reduce((s, g) => s + g.free, 0);
     if (own.length === 0 || free === 0) continue;
     const availableAt = p.extended_at ? p.extended_at + cooldownSec() : 0;

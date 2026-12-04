@@ -7,7 +7,8 @@ import { recordEvent, type LessonActor } from "@/lib/lessonEvents";
 import { formatMeeting } from "@/lib/lessons";
 import { bookingLines, podcastLabels } from "@/lib/ownedPodcasts";
 import { getUser } from "@/lib/purchases";
-import { allocateGrants } from "@/lib/validity";
+import { eligibleGrants } from "@/lib/lessonScope";
+import { effectiveWindowEnd } from "@/lib/validity";
 
 /**
  * Rezerwacje lekcji (Etap 11, decyzje właściciela 3.12.2026):
@@ -49,10 +50,10 @@ const url = (path: string) => `${env.BETTER_AUTH_URL}${path}`;
 const log = (e: unknown) => console.error("[bookings]", e);
 
 /** Koniec okna na rezerwację lekcji z salda: najpóźniejsza ważna transza z wolnymi lekcjami. */
-export async function poolWindowEnd(userId: string) {
-  const grants = await allocateGrants(env.DB, userId);
+export async function poolWindowEnd(userId: string, podcastId: string | null = null) {
+  const grants = await eligibleGrants(userId, podcastId);
   const t = now();
-  return grants.filter((g) => g.free > 0 && g.expires_at > t).reduce((m, g) => Math.max(m, g.expires_at), 0);
+  return grants.reduce((m, g) => Math.max(m, effectiveWindowEnd(g.expires_at, t)), 0);
 }
 
 /**
@@ -68,7 +69,7 @@ export async function rescheduleWindowEnd(userId: string, b: Pick<BookingRow, "s
   )
     .bind(userId, pause, b.purchase_id, b.purchase_id)
     .first<{ e: number | null }>();
-  return row?.e ? row.e + pause : 0;
+  return row?.e ? effectiveWindowEnd(row.e) + pause : 0;
 }
 
 export async function getBooking(id: number) {

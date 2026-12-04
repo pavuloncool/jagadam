@@ -16,12 +16,14 @@ import { productName } from "@/lib/purchases";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { podcastLabels } from "@/lib/ownedPodcasts";
 import { withdrawLinks } from "@/lib/refunds";
+import { bookablePodcasts } from "@/lib/lessonScope";
 import { getCurrentLegal, getPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
 import PhoneInput from "./PhoneInput";
 import ConfirmBox from "@/app/_components/ConfirmBox";
 import { refundable } from "@/lib/tutorRefund";
+import { windowPending } from "@/lib/validity";
 
 export default async function AccountPage({
   searchParams,
@@ -66,6 +68,10 @@ export default async function AccountPage({
   const results = ents.results;
   const nowSec = Math.floor(Date.now() / 1000);
   const [t, podcasts] = await Promise.all([getT(), getPodcasts([...new Set([...results.map((r) => r.podcast_id), ...offers.flatMap((o) => o.ready)])])]);
+  // Lekcje z zamówienia specjalnego i z prezentu pokazujemy osobno; zakupy z oknem są niżej (przedłużenie).
+  const offerPurchaseIds = new Set(offers.map((o) => o.purchase_id).filter((x): x is number => x !== null));
+  const extensionIds = new Set(extensions.map((x) => x.purchaseId));
+  const ownSources = lessons.sources.filter((v) => v.purchaseId === null || !extensionIds.has(v.purchaseId));
   const byId = new Map(podcasts.map((p) => [p._id, p]));
   const numbers = await getPodcastNumbers(results.filter((r) => r.source !== "demo").map((r) => r.podcast_id));
   const { total } = lessons;
@@ -121,6 +127,11 @@ export default async function AccountPage({
   );
   const late = Number(env.LATE_GRACE_MIN) || 10;
   const custom = new Set(offers.flatMap((o) => o.ready));
+  // Wolna lekcja pasuje do podcastu → „Umów lekcję” zamiast „Dokup lekcję” (lekcja z zamówienia tylko do jego podcastów).
+  const bookable = await bookablePodcasts(session.user.id, [
+    ...new Set([...results.filter((r) => r.source !== "demo").map((r) => r.podcast_id), ...custom]),
+  ]);
+  const bookHref = (id: string) => `/konto/termin?podcast=${encodeURIComponent(id)}`;
   const withdraw = await withdrawLinks(session.user.id, t);
   const notice = (key: string | undefined, cls: "notice" | "error") =>
     key && (
@@ -228,6 +239,9 @@ export default async function AccountPage({
             <article key={o.id} className="card">
               <p className="muted">{t("account.offers.paidAt", { date: formatDate(o.paid_at ?? o.created_at) })}</p>
               {o.lessons > 0 && <p>{t("account.offers.lessons", { n: o.lessons })}</p>}
+              {o.lessons > 0 && o.custom_podcasts > 0 && !o.window_started_at && (
+                <p className="muted">{t("account.lessons.windowPending")}</p>
+              )}
               {o.custom_podcasts > 0 && (
                 <>
                   <p>{t("account.offers.ready", { n: o.ready.length, total: o.custom_podcasts })}</p>
@@ -236,6 +250,12 @@ export default async function AccountPage({
                       {o.ready.map((id) => (
                         <li key={id}>
                           <Link href={`/podcast/${encodeURIComponent(id)}`}>{pick(byId.get(id)?.title) ?? id}</Link>
+                          {bookable.has(id) && (
+                            <>
+                              {" · "}
+                              <Link href={bookHref(id)}>{t("account.booking.book")}</Link>
+                            </>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -339,10 +359,16 @@ export default async function AccountPage({
           )}
           {lessons.free > 0 && (
             <>
-              {lessons.validity.length > 0 && (
+              {ownSources.length > 0 && (
                 <ul>
-                  {lessons.validity.map((v) => (
-                    <li key={v.expiresAt}>{t("account.lessons.validUntil", { n: v.n, date: formatDate(v.expiresAt) })}</li>
+                  {ownSources.map((v) => (
+                    <li key={`${v.purchaseId}-${v.source}-${v.expiresAt}`}>
+                      {t("account.lessons.sourceLine", {
+                        source: t(v.purchaseId !== null && offerPurchaseIds.has(v.purchaseId) ? "account.lessons.sourceOffer" : "account.lessons.sourceGift"),
+                        n: v.n,
+                        date: formatDate(v.expiresAt),
+                      })}
+                    </li>
                   ))}
                 </ul>
               )}
@@ -449,7 +475,8 @@ export default async function AccountPage({
         if (!p) return null;
         return (
           <PodcastCard key={p._id} podcast={p} t={t} number={numbers.get(r.podcast_id)}
-            addLessonHref={r.source !== "demo" && !p.isDemo ? `/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}` : undefined}
+            bookHref={r.source !== "demo" && !p.isDemo && bookable.has(p._id) ? bookHref(p._id) : undefined}
+            addLessonHref={r.source !== "demo" && !p.isDemo && !bookable.has(p._id) ? `/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}` : undefined}
             withdraw={withdraw.get(r.podcast_id)}
             badge={
               r.source === "demo" ? t("account.demoBadge") : custom.has(r.podcast_id) ? t("account.customBadge") : undefined

@@ -272,12 +272,12 @@ Testy: 300 zł w 30 dni → kod po 30 dniach; 299 zł → brak; zwrot poniżej 3
 
 ## 6a. Etap 11: odwołania, zwroty, zgłoszenia, przedłużenie (Julia, Magda, Admin)
 
-1. **Zgłoszenie „lekcja się nie odbyła”:** w e-mailu „Lekcja … rozliczona” albo w „Moje konto” przy rozliczonej lekcji → **Zgłoś** → opis → wyślij. Admin dostaje e-mail na kontakt@, sprawa jest w **Zgłoszenia** (termin odpowiedzi 14 dni). Po 72 h od rozliczenia przycisku nie ma, a link z e-maila pokazuje komunikat. Uznanie zgłoszenia = lekcja wraca do „Saldo lekcji”.
-2. **Przywróć lekcję (Admin):** karta kursanta → „Ostatnie lekcje” → **Przywróć lekcję** przy odbytej albo przepadłej → saldo +1, wpis „Przywrócona”, e-mail do kursanta.
-3. **Lektor odwołuje przed lekcją:** Admin → Kalendarz → **Odwołaj** → kursant dostaje e-mail; w „Moje konto” lekcja „odwołana przez lektora” z wyborem: **Wybierz nowy termin** (okno zakupu wydłuża się o czas od odwołania) albo **Zwrot za lekcję** → potwierdzenie → zwrot w Stripe = wartość jednej lekcji (pakiet 4: 549 × 80 ÷ 516 = 85,12 zł; „Lekcja do podcastu”: 80 zł), podcasty zostają, e-mail „Zwrot za odwołaną lekcję”. Część zapłacona kodem wraca jako nowy kod `ZWROT-…` (3 mies.). Lekcja z prezentu: tylko nowy termin. Oferta indywidualna: zgłoszenie do admina.
-4. **Lektor nieobecny / konflikt z kalendarzem:** Admin → Kalendarz → przy rozpoczętej lekcji **Lektor nieobecny** = jak p. 3. Konflikt: wydarzenie w Google w czasie zapłaconego terminu → odwołanie automatyczne + e-mail na kontakt@.
-5. **Przedłużenie okna:** „Moje konto” → „Saldo lekcji” → **Przedłuż o 2 tygodnie** (zakup z lekcjami bez terminu, okno trwa) → data końca okna +2 tyg., e-mail. Ponowne przedłużenie tego zakupu dopiero po 12 tygodniach (przycisk nieaktywny z datą).
-6. **Wniosek o zwrot (do 28 dni od płatności) i reklamacja:** „Moje konto” → „Zwroty i reklamacje” → wybór zakupu + uzasadnienie / opis → wysłane. Admin → **Zgłoszenia** → **Uznaj** albo **Odrzuć** (odrzucenie wymaga uzasadnienia); zwrot pieniędzy robi przyciskiem „Zwrot z mojej winy” w karcie kursanta. Kursant dostaje e-mail z decyzją. 3 dni przed terminem odpowiedzi kontakt@ dostaje przypomnienie.
+1. **Zgłoszenie „lekcja się nie odbyła”:** w e-mailu „Lekcja … rozliczona” albo w „Moje konto” → zakładka **Historia** → przy rozliczonej lekcji link **Zgłoś problem z tą lekcją** → opis → wyślij. Admin dostaje e-mail na kontakt@, sprawa jest w **Zgłoszenia** (termin odpowiedzi 14 dni). Po 72 h od rozliczenia przycisku nie ma, a link z e-maila pokazuje komunikat. Uznanie zgłoszenia = lekcja wraca do „Saldo lekcji”. ✅
+2. **Przywróć lekcję (Admin):** karta kursanta → „Umawianie lekcji” → zakładka **Historia** → przy odbytej albo przepadłej lekcji link **Przywróć lekcję** → saldo +1, wpis „Przywrócona” w „Historii salda” (z numerem rezerwacji, terminem, podcastem i powodem), e-mail do kursanta. ✅
+3. **Lektor odwołuje przed lekcją:** Admin → Kalendarz → **Odwołaj** → kursant dostaje e-mail; w „Moje konto” lekcja „odwołana przez lektora” z wyborem: **Wybierz nowy termin** (okno zakupu wydłuża się o czas od odwołania) albo **Zwrot za lekcję** → potwierdzenie → zwrot w Stripe = wartość jednej lekcji (pakiet 4: 549 × 80 ÷ 516 = 85,12 zł; „Lekcja do podcastu”: 80 zł), podcasty zostają, e-mail „Zwrot za odwołaną lekcję”. Część zapłacona kodem wraca jako nowy kod `ZWROT-…` (3 mies.). Lekcja z prezentu: tylko nowy termin. Oferta indywidualna: zgłoszenie do admina. Lekcja umówiona z puli też może mieć zwrot: zakup ustala system (kolejność transz); lekcja z prezentu ma tylko nowy termin. ✅ (80 zł i 75,97 zł)
+4. **Lektora nie było na lekcji (kursant zgłasza) / lektor nieobecny / konflikt z kalendarzem:** Kursant → „Moje konto” → „Nadchodzące” → od początku lekcji do rozliczenia (15 min po końcu) link **Lektora nie ma na lekcji** → okno → **Potwierdzam** → lekcja trafia pod nagłówek „Lekcje, na które lektora nie było” z wyborem **Wybierz nowy termin** albo (lekcja z zakupu) **Wolę zwrot za tę lekcję**; e-mail „Lektora nie było na lekcji …” do kursanta i „Kursant zgłasza: lektora nie ma na lekcji” na kontakt@. Admin może to samo: Kalendarz → przy rozpoczętej lekcji **Lektor nieobecny** = jak p. 3. ✅ Konflikt: wydarzenie w Google w czasie zapłaconego terminu → odwołanie automatyczne + e-mail na kontakt@. (Zwrot po nieobecności lektora, ✅ na lekcji z pakietu.)
+5. **Przedłużenie okna:** „Moje konto” → „Saldo lekcji” → **Przedłuż o 2 tygodnie** (zakup z lekcjami bez terminu, okno trwa) → data końca okna +2 tyg., e-mail. Ponowne przedłużenie tego zakupu dopiero po 12 tygodniach (przycisk nieaktywny z datą). ✅
+6. **Wniosek o zwrot (do 28 dni od płatności) i reklamacja:** „Moje konto” → „Zwroty i reklamacje” → wybór zakupu + uzasadnienie / opis → wysłane. Admin → **Zgłoszenia** → **Uznaj** albo **Odrzuć** (odrzucenie wymaga uzasadnienia); zwrot pieniędzy robi przyciskiem **Zwróć z mojej winy** w karcie kursanta (blok zwrotów przy zakupie). Kursant dostaje e-mail z decyzją. 3 dni przed terminem odpowiedzi kontakt@ dostaje przypomnienie (raz na zgłoszenie). ✅
 
 ## 7. Flow 5: oferta „Podcasty i lekcje specjalnie dla Ciebie” (Prospekt)
 
@@ -288,13 +288,14 @@ Testy: 300 zł w 30 dni → kod po 30 dniach; 299 zł → brak; zwrot poniżej 3
 
 ### 7.2. Oferta
 1. Admin → **Zapytania** → otwórz zapytanie (status „Nowe”).
-2. „Nowa oferta”: cena np. 399 zł, lekcje 1, „Podcasty do przygotowania” 1, z biblioteki wybierz np. TEST 4, wiadomość do prospekta → **Utwórz i wyślij ofertę**.
+2. „Nowa oferta”: cena np. 399 zł, lekcje 1, „Podcasty do przygotowania” 1, wiadomość do prospekta → **Utwórz i wyślij ofertę**. Sekcja „Dodaj gotowe podcasty z biblioteki (opcjonalnie…)” jest zwinięta i niczego nie wymaga; rozwiń ją tylko, jeśli chcesz dorzucić gotowy podcast (np. TEST 4). Oferta z podcastem na zamówienie pokazuje „Lekcje ważne N mies. od dostarczenia pierwszego podcastu”.
 3. Prospekt dostaje e-mail z linkiem `/oferta/<token>`; status zapytania „Oferta wysłana”.
 
 ### 7.3. Płatność
 1. Prospekt otwiera link. Jeśli nie jest zalogowany: komunikat, że zakupy są przypisane do konta → logowanie → powrót na ofertę.
 2. „Twoja oferta” pokazuje pozycje i cenę → zgoda → płatność kartą.
 3. Admin → Zapytania: „Opłacone”; Admin → Prospekt: zakup „Oferta indywidualna”, saldo +1 lekcja, dostęp do TEST 4.
+   Jeśli oferta miała podcasty na zamówienie, w ramce „Twoje zamówienia specjalnie dla Ciebie” (Moje konto) jest tekst „Okno ważności lekcji zaczyna się, gdy dostaniesz pierwszy podcast…” (w karcie kursanta: „czeka na start okna”); data końca pojawia się po pierwszym „Przypisz do zakupu” (7.4.3) i drugie przypisanie jej nie przesuwa.
    Lekcję z oferty Prospekt umawia sam: „Moje konto” → **Umów lekcję** (termin w okresie ważności z oferty, umówiony od razu).
 4. Otwórz link oferty jeszcze raz: „Ta oferta jest już opłacona.”
 
@@ -342,42 +343,42 @@ npx wrangler d1 execute <nowa-baza> --remote --file kopia.sql
 
 ## 10. Lista kontrolna
 
-| # | Test | Rozdz. | OK / uwagi |
-|---|---|---|---|
-| 1 | Demo gra bez konta, spis treści przewija | 1 | |
-| 2 | Niezalogowany `/api/audio/podcast-test-paid` → 401 | 1 | |
-| 3 | Rejestracja: Turnstile, regulamin, polityka, poziom; zgoda marketingowa niezaznaczona | 1 | |
-| 4 | E-mail potwierdzający, wersje dokumentów zapisane | 1 | |
-| 5 | Admin: podcast, audio, 3 ćwiczenia; bez zakupu/prezentu brak dostępu | 2 | |
-| 6 | Kalendarz: sekret iCal, godziny pracy, wyjątek, ustawienia | 3.0 | |
-| 7 | Wydarzenie w Google blokuje termin (z przerwą) | 3.0 | |
-| 8 | Podcast 49 zł; e-mail z treścią zgody; strona sukcesu niczego nie nadaje | 3.1 | |
-| 9 | Podcast + lekcja 129 zł z terminem; BLIK; trzymanie 30 min; po 15:30 najbliżej 17:00 | 3.2 | |
-| 10 | Termin od razu umówiony; konflikt z Google = odwołanie | 3.2, 6a.4 | |
-| 11 | Pakiet 4/8: od 1 do N terminów w 12 tyg., checkbox, reszta w saldzie | 3.3 | |
-| 12 | Odwołanie przez lektora: nowy termin albo zwrot wartości lekcji | 6a.3 | |
-| 13 | Porzucona płatność zwalnia terminy po 30 min | 3.4 | |
-| 14 | Dwie równoległe rezerwacje tego samego terminu: przechodzi jedna | 3.4 | |
-| 15 | Katalog: „Twoje podcasty” + „Dokup”; posiadanego nie da się kupić | 3.5 | |
-| 16 | Koszyk: ceny 2/3/4/8 szt. wg wzoru, kwota w Stripe = koszyk, wszystkie podcasty nadane | 3.5 | |
-| 17 | Pakiet tylko przy poziomie i dość podcastach z poziomu | 3.5a | |
-| 18 | Customer Portal | 3.6 | |
-| 19 | Ponowne zdarzenie webhooka nie dubluje | 3.7 | |
-| 20 | Odstąpienie 14 dni: 303,88 zł (pakiet 4), 582,95 zł (pakiet 8), e-mail z wyliczeniem | 3.8 | |
-| 21 | Zwrot z mojej winy: limit kwoty, zabierz/zostaw lekcje | 3.8 | |
-| 22 | Pełny zwrot w Stripe cofa zakup; spór: e-mail i znacznik | 3.8 | |
-| 23 | Player, odpowiedzi niewidoczne przed wysłaniem, wznowienie, URL wygasa, 2 urządzenia | 4 | |
-| 24 | Polecenie: 300 zł w 30 dni → kod 100 zł po 30 dniach | 5.2 | |
-| 25 | Kod: checkbox przy zakupie, zakup za 0 zł, jednorazowy, tylko ambasador | 5.3 | |
-| 26 | 299 zł / zwrot poniżej 300 / po 31 dniach → brak kodu; wstrzymanie w panelu | 5.4 | |
-| 27 | Zmiana terminu ≥ 12 h, bez limitu, od razu | 6 | |
-| 28 | Anulowanie ≥ 12 h wraca do salda; < 12 h i nieobecność przepadają; rozliczenie 15 min po lekcji | 6 | |
-| 29 | Lekcje z prezentu/oferty: rezerwacja w „Moje konto” | 6 | |
-| 29a | Zgłoszenie w 72 h, przywróć lekcję, przedłużenie 2 tyg./12 tyg., wniosek o zwrot i reklamacja | 6a | |
-| 30 | Oferta indywidualna: zapytanie, oferta, płatność z kontem, raz | 7 | |
-| 31 | Konto po ofercie: zamówienie, „gotowe X z Y”, bez zachęt do ponownej płatności | 7.4 | |
-| 32 | Zmiana tekstu w Sanity widoczna; Podgląd | 8 | |
-| 33 | Kopia bazy w R2 | 9 | |
+| #   | Test                                                                                            | Rozdz.    | OK / uwagi |
+| --- | ----------------------------------------------------------------------------------------------- | --------- | ---------- |
+| 1   | Demo gra bez konta, spis treści przewija                                                        | 1         |            |
+| 2   | Niezalogowany `/api/audio/podcast-test-paid` → 401                                              | 1         |            |
+| 3   | Rejestracja: Turnstile, regulamin, polityka, poziom; zgoda marketingowa niezaznaczona           | 1         |            |
+| 4   | E-mail potwierdzający, wersje dokumentów zapisane                                               | 1         |            |
+| 5   | Admin: podcast, audio, 3 ćwiczenia; bez zakupu/prezentu brak dostępu                            | 2         |            |
+| 6   | Kalendarz: sekret iCal, godziny pracy, wyjątek, ustawienia                                      | 3.0       |            |
+| 7   | Wydarzenie w Google blokuje termin (z przerwą)                                                  | 3.0       |            |
+| 8   | Podcast 49 zł; e-mail z treścią zgody; strona sukcesu niczego nie nadaje                        | 3.1       |            |
+| 9   | Podcast + lekcja 129 zł z terminem; BLIK; trzymanie 30 min; po 15:30 najbliżej 17:00            | 3.2       |            |
+| 10  | Termin od razu umówiony; konflikt z Google = odwołanie                                          | 3.2, 6a.4 |            |
+| 11  | Pakiet 4/8: od 1 do N terminów w 12 tyg., checkbox, reszta w saldzie                            | 3.3       |            |
+| 12  | Odwołanie przez lektora: nowy termin albo zwrot wartości lekcji                                 | 6a.3      |            |
+| 13  | Porzucona płatność zwalnia terminy po 30 min                                                    | 3.4       |            |
+| 14  | Dwie równoległe rezerwacje tego samego terminu: przechodzi jedna                                | 3.4       |            |
+| 15  | Katalog: „Twoje podcasty” + „Dokup”; posiadanego nie da się kupić                               | 3.5       |            |
+| 16  | Koszyk: ceny 2/3/4/8 szt. wg wzoru, kwota w Stripe = koszyk, wszystkie podcasty nadane          | 3.5       |            |
+| 17  | Pakiet tylko przy poziomie i dość podcastach z poziomu                                          | 3.5a      |            |
+| 18  | Customer Portal                                                                                 | 3.6       |            |
+| 19  | Ponowne zdarzenie webhooka nie dubluje                                                          | 3.7       |            |
+| 20  | Odstąpienie 14 dni: 303,88 zł (pakiet 4), 582,95 zł (pakiet 8), e-mail z wyliczeniem            | 3.8       |            |
+| 21  | Zwrot z mojej winy: limit kwoty, zabierz/zostaw lekcje                                          | 3.8       |            |
+| 22  | Pełny zwrot w Stripe cofa zakup; spór: e-mail i znacznik                                        | 3.8       |            |
+| 23  | Player, odpowiedzi niewidoczne przed wysłaniem, wznowienie, URL wygasa, 2 urządzenia            | 4         |            |
+| 24  | Polecenie: 300 zł w 30 dni → kod 100 zł po 30 dniach                                            | 5.2       |            |
+| 25  | Kod: checkbox przy zakupie, zakup za 0 zł, jednorazowy, tylko ambasador                         | 5.3       |            |
+| 26  | 299 zł / zwrot poniżej 300 / po 31 dniach → brak kodu; wstrzymanie w panelu                     | 5.4       |            |
+| 27  | Zmiana terminu ≥ 12 h, bez limitu, od razu                                                      | 6         |            |
+| 28  | Anulowanie ≥ 12 h wraca do salda; < 12 h i nieobecność przepadają; rozliczenie 15 min po lekcji | 6         |            |
+| 29  | Lekcje z prezentu/oferty: rezerwacja w „Moje konto”                                             | 6         |            |
+| 29a | Zgłoszenie w 72 h, przywróć lekcję, przedłużenie 2 tyg./12 tyg., wniosek o zwrot i reklamacja   | 6a        |            |
+| 30  | Oferta indywidualna: zapytanie, oferta, płatność z kontem, raz                                  | 7         |            |
+| 31  | Konto po ofercie: zamówienie, „gotowe X z Y”, bez zachęt do ponownej płatności                  | 7.4       |            |
+| 32  | Zmiana tekstu w Sanity widoczna; Podgląd                                                        | 8         |            |
+| 33  | Kopia bazy w R2                                                                                 | 9         |            |
 
 ---
 

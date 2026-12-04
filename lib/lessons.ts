@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
-import { allocateGrants, freeByExpiry } from "@/lib/validity";
+import { allocateGrants, freeByExpiry, windowPending } from "@/lib/validity";
 
 /**
  * Umawianie lekcji. Jedna lekcja = jedno spotkanie 50 minut (meeting1_at; meeting2_at nieużywane od 1.12.2026).
@@ -76,9 +76,11 @@ export async function getLessonState(userId: string) {
     booked,
     pending,
     tutorCancelled,
-    free: Math.max(0, left - open.results.length),
+    free: Math.min(Math.max(0, left - open.results.length), grants.filter((g) => !windowPending(g.expires_at)).reduce((s, g) => s + g.free, 0)),
     /** Lekcje do umówienia z datą ważności (umówienie przed tą datą chroni lekcję). */
     validity: freeByExpiry(grants),
+    /** Wolne lekcje według zakupu (do pokazania osobno przy każdym źródle). */
+    sources: grants.filter((g) => g.free > 0 && !windowPending(g.expires_at)).map((g) => ({ purchaseId: g.purchase_id, source: g.source, n: g.free, expiresAt: g.expires_at })),
   };
 }
 

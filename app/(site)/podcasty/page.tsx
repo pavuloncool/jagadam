@@ -9,6 +9,7 @@ import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import { getUserLevel, type Level } from "@/lib/level";
 import { withdrawLinks } from "@/lib/refunds";
+import { bookablePodcasts } from "@/lib/lessonScope";
 import ConfirmBox from "../../_components/ConfirmBox";
 
 /** Cel przycisku przy podcaście z innego poziomu niż poziom kursanta (`?poziom=<id>&cel=…`). */
@@ -56,6 +57,8 @@ export default async function CatalogPage({
   // W sprzedaży tylko podcasty wystawione przez admina (lib/sale.ts).
   const forSale = podcasts.filter((p) => isSellable(p, onSale) && !owned.has(p._id));
   const hasStuff = yours.length > 0;
+  // Wolna lekcja pasuje do podcastu → „Umów lekcję” zamiast „Dokup lekcję”.
+  const bookable = session ? await bookablePodcasts(session.user.id, yours.map((p) => p._id)) : new Set<string>();
   // Najpierw podcasty z poziomu kursanta, potem pozostałe (kupić można każdy, z ostrzeżeniem).
   const mine = myLevel ? forSale.filter((p) => p.level === myLevel) : forSale;
   const other = myLevel ? forSale.filter((p) => p.level !== myLevel) : [];
@@ -144,9 +147,15 @@ export default async function CatalogPage({
                 <Link className="button" href={`/podcast/${encodeURIComponent(p._id)}`}>
                   {t("catalog.listen")}
                 </Link>{" "}
-                <Link className="button" href={`/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}`}>
-                  {t("catalog.addLesson")}
-                </Link>
+                {bookable.has(p._id) ? (
+                  <Link className="button" href={`/konto/termin?podcast=${encodeURIComponent(p._id)}`}>
+                    {t("account.booking.book")}
+                  </Link>
+                ) : (
+                  <Link className="button" href={`/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}`}>
+                    {t("catalog.addLesson")}
+                  </Link>
+                )}
                 {(withdraw.get(p._id) ?? []).map((w) => (
                   <span key={w.href}>
                     {" "}

@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { parseBusy, type Busy } from "@/lib/ical";
 import { ACTIVE_SLOT_SQL, CANCEL_NOTICE_SEC, HOLD_GRACE_SEC, OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 import { recordEvent } from "@/lib/lessonEvents";
-import { allocateGrants } from "@/lib/validity";
+import { eligibleGrants } from "@/lib/lessonScope";
 import { addDays, fromWarsaw, minToHm, toWarsaw } from "@/lib/tz";
 
 /**
@@ -318,10 +318,8 @@ export const releaseDraftStmt = (draftId: number) =>
  * (ta sama kolejność co allocateGrants). Rezerwacja dostaje jej purchase_id (prezent: NULL), żeby odwołanie
  * przez lektora wiedziało, z którego zakupu zwrócić pieniądze.
  */
-async function poolPurchaseId(userId: string) {
-  const now = Math.floor(Date.now() / 1000);
-  const g = (await allocateGrants(env.DB, userId)).find((x) => x.free > 0 && x.expires_at > now);
-  return g?.purchase_id ?? null;
+async function poolGrant(userId: string, podcastId: string) {
+  return (await eligibleGrants(userId, podcastId))[0] ?? null;
 }
 
 /**
@@ -331,7 +329,10 @@ async function poolPurchaseId(userId: string) {
 export async function bookFromPool(userId: string, start: number, podcastId: string): Promise<number | null> {
   const s = await getSettings();
   const w = toWarsaw(start);
-  const purchaseId = await poolPurchaseId(userId);
+  // Lekcja z zamówienia specjalnego tylko do jego podcastów (lib/lessonScope.ts); brak pasującej lekcji = brak rezerwacji.
+  const grant = await poolGrant(userId, podcastId);
+  if (!grant) return null;
+  const purchaseId = grant.purchase_id;
   const row = await env.DB.prepare(
     `INSERT INTO lesson_requests (user_id, status, meeting1_at, start_ts, day, podcast_id, purchase_id, decided_at, updated_at)
      SELECT ?1, 'scheduled', ?2, ?3, ?4, ?5, ?6, unixepoch(), unixepoch()

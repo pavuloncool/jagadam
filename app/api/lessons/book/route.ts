@@ -4,6 +4,7 @@ import { getBooking, notifyAdmin, notifyStudent, poolWindowEnd, rescheduleWindow
 import { bookFromPool, CalendarUnavailable, freeSlots, moveBooking } from "@/lib/calendar";
 import { formatMeeting } from "@/lib/lessons";
 import { ownsPodcast } from "@/lib/ownedPodcasts";
+import { eligibleGrants } from "@/lib/lessonScope";
 
 /**
  * Rezerwacja z „Moje konto” (lekcja z salda), zmiana terminu (bez limitu, najpóźniej 12 h przed lekcją) albo nowy
@@ -18,7 +19,9 @@ export async function POST(request: Request) {
   const rescheduleId = Number(form.get("reschedule")) || null;
   const userId = session.user.id;
   const back = (path: string) => Response.redirect(new URL(path, request.url), 303);
-  const retry = (error: string) => back(`/konto/termin?${rescheduleId ? `zmiana=${rescheduleId}&` : ""}error=${error}`);
+  // Po błędzie wracamy na wybór terminu z tym samym podcastem (albo tą samą zmianą terminu).
+  const retry = (error: string) =>
+    back(`/konto/termin?${rescheduleId ? `zmiana=${rescheduleId}&` : podcastId ? `podcast=${encodeURIComponent(podcastId)}&` : ""}error=${error}`);
   const log = (e: unknown) => console.error("[bookings]", e);
 
   const booking = rescheduleId ? await getBooking(rescheduleId) : null;
@@ -26,7 +29,8 @@ export async function POST(request: Request) {
   // Nowa rezerwacja z salda: podcast z konta, którego dotyczy lekcja (zmiana terminu zostawia podcast).
   const podcastId = String(form.get("podcast") ?? "");
   if (!booking && !(podcastId && (await ownsPodcast(userId, podcastId)))) return retry("account.booking.errPodcast");
-  const until = booking ? await rescheduleWindowEnd(userId, booking) : await poolWindowEnd(userId);
+  if (!booking && (await eligibleGrants(userId, podcastId)).length === 0) return retry("account.booking.errNoLesson");
+  const until = booking ? await rescheduleWindowEnd(userId, booking) : await poolWindowEnd(userId, podcastId);
   try {
     const free = await freeSlots(until, { excludeIds: rescheduleId ? [rescheduleId] : [] });
     if (!free.some((s) => s.start === start)) return retry("account.booking.errTaken");

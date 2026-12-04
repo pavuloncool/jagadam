@@ -1,0 +1,13 @@
+{
+  "_note": "Lekcje z zamówienia specjalnego osobno od reszty (4.12.2026): źródła lekcji na koncie i błąd braku pasującej lekcji.",
+  "copy": {
+    "copyAccount": {
+      "account.lessons.sourceLine": "{source}: {n} do umówienia, do {date}",
+      "account.lessons.sourceOffer": "Zamówienie specjalne",
+      "account.lessons.sourceGift": "Prezent"
+    },
+    "copyBook": {
+      "account.booking.errNoLesson": "Nie masz wolnej lekcji do tego podcastu. Lekcje z zamówienia specjalnego umawiasz tylko do podcastów z tego zamówienia."
+    }
+  }
+}

@@ -27,7 +27,7 @@ import { LEVELS } from "@/lib/level";
 import { getOpenLevelRequest } from "@/lib/levelRequests";
 import ConfirmBox from "@/app/_components/ConfirmBox";
 import { quoteRefund, type RefundQuote } from "@/lib/refunds";
-import { allocateGrants } from "@/lib/validity";
+import { allocateGrants, windowPending } from "@/lib/validity";
 import { listClaims } from "@/lib/claims";
 import { listOwnedPodcasts, type OwnedPodcast } from "@/lib/ownedPodcasts";
 
@@ -559,7 +559,7 @@ export default async function AdminUser({
                 source: t(`admin.grants.source.${g.source}`),
                 qty: g.qty - g.expired,
                 free: g.free,
-                date: formatDate(g.expires_at),
+                date: windowPending(g.expires_at) ? t("admin.grants.windowPending") : formatDate(g.expires_at),
               })}
               {g.purchase_id !== null && ` (#${g.purchase_id})`}
             </li>

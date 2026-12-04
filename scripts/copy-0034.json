@@ -1,0 +1,15 @@
+{
+  "_note": "Oferta indywidualna (4.12.2026): biblioteka opcjonalna; okno lekcji startuje od dostarczenia pierwszego podcastu na zamówienie.",
+  "copy": {
+    "copyAdmin": {
+      "admin.offer.existing": "Dodaj gotowe podcasty z biblioteki (opcjonalnie, nadawane od razu po płatności)",
+      "admin.grants.windowPending": "czeka na start okna (po dostarczeniu pierwszego podcastu)"
+    },
+    "copyAccount": {
+      "account.lessons.windowPending": "Lekcje do umówienia: {n}. Okno ważności zaczyna się, gdy dostaniesz pierwszy podcast przygotowany dla Ciebie."
+    },
+    "copyOffer": {
+      "offer.item.validityDelivery": "Lekcje ważne {months} mies. od dostarczenia pierwszego podcastu"
+    }
+  }
+}

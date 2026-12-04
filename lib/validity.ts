@@ -15,6 +15,17 @@ import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 
 /** Domyślne okno oferty indywidualnej (miesiące) i ważność wyborów podcastów. */
 export const VALIDITY_MONTHS = 3;
+/**
+ * Znacznik „okno nie wystartowało”: transza oferty z podcastami na zamówienie ma tę datę końca (rok 2100),
+ * dopóki admin nie przypisze pierwszego podcastu (wtedy dostaje now + validity_months). Przesunięcia
+ * (pauseWindow, przedłużenie) tylko ją zwiększają, więc rozpoznajemy ją progiem.
+ */
+export const WINDOW_PENDING = 4102444800;
+export const windowPending = (ts: number) => ts >= 4000000000;
+/** Koniec okna do rezerwacji: transza w oczekiwaniu na start okna pozwala rezerwować najdalej 12 tygodni naprzód. */
+export const effectiveWindowEnd = (ts: number, now = Math.floor(Date.now() / 1000)) =>
+  windowPending(ts) ? now + 12 * 7 * 86400 : ts;
+
 /** Okno na lekcje z zakupu i z prezentu admina (tygodnie od zakupu / otrzymania; decyzja 3.12.2026). */
 export const LESSON_WINDOW_WEEKS = 12;
 export const GIFT_WINDOW_WEEKS = LESSON_WINDOW_WEEKS;
@@ -50,20 +61,40 @@ export type AllocatedGrant = GrantRow & { used: number; allocated: number; free:
 export async function allocateGrants(db: D1Database, userId: string): Promise<AllocatedGrant[]> {
   const [balance, open, grants] = await db.batch([
     db.prepare("SELECT lessons_used AS n FROM lesson_balance WHERE user_id = ?").bind(userId),
-    db.prepare(`SELECT COUNT(*) AS n FROM lesson_requests WHERE user_id = ? AND ${OPEN_LESSON_SQL}`).bind(userId),
+    db.prepare(
+      `SELECT purchase_id, COUNT(*) AS n FROM lesson_requests WHERE user_id = ? AND ${OPEN_LESSON_SQL} GROUP BY purchase_id`,
+    ).bind(userId),
     db.prepare("SELECT * FROM lesson_grants WHERE user_id = ? AND qty > expired ORDER BY expires_at, id").bind(userId),
   ]);
-  // Najpierw odbyte (od najwcześniej wygasającej transzy), potem umówione i czekające.
+  // Najpierw odbyte (od najwcześniej wygasającej transzy), potem umówione i czekające: rezerwacja przypisana
+  // do zakupu liczy się w jego transzy (ekran zgadza się z tym, co system zapisał przy rezerwacji),
+  // reszta (prezent, bez zakupu, nadwyżka) od najwcześniej wygasającej.
   let used = (balance.results[0] as { n: number } | undefined)?.n ?? 0;
-  let open_ = (open.results[0] as { n: number } | undefined)?.n ?? 0;
-  return (grants.results as GrantRow[]).map((g) => {
+  const openBy = new Map<number | null, number>();
+  let openRest = 0;
+  for (const r of open.results as { purchase_id: number | null; n: number }[]) {
+    openBy.set(r.purchase_id, r.n);
+    openRest += r.n;
+  }
+  const rows = (grants.results as GrantRow[]).map((g) => {
     const eff = g.qty - g.expired;
     const u = Math.min(used, eff);
     used -= u;
-    const o = Math.min(open_, eff - u);
-    open_ -= o;
-    return { ...g, used: u, allocated: u + o, free: eff - u - o };
+    return { ...g, used: u, o: 0, eff };
   });
+  for (const g of rows) {
+    if (g.purchase_id === null) continue;
+    const mine = Math.min(openBy.get(g.purchase_id) ?? 0, g.eff - g.used);
+    openBy.set(g.purchase_id, (openBy.get(g.purchase_id) ?? 0) - mine);
+    g.o += mine;
+    openRest -= mine;
+  }
+  for (const g of rows) {
+    const x = Math.min(openRest, g.eff - g.used - g.o);
+    g.o += x;
+    openRest -= x;
+  }
+  return rows.map(({ o, eff, ...g }) => ({ ...g, allocated: g.used + o, free: eff - g.used - o }));
 }
 
 /** Lekcje do wykorzystania pogrupowane po dacie ważności (tylko jeszcze ważne). */

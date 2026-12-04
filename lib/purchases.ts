@@ -13,7 +13,7 @@ import { bookingLines } from "@/lib/ownedPodcasts";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { getSellablePodcast } from "@/lib/sale";
 import { formatPLN, getPrice, stripe } from "@/lib/stripe";
-import { allocateGrants, expiresSql, expiresWeeksSql, shrinkGrants, VALIDITY_MONTHS, windowWeeks } from "@/lib/validity";
+import { allocateGrants, expiresSql, expiresWeeksSql, shrinkGrants, VALIDITY_MONTHS, WINDOW_PENDING, windowWeeks } from "@/lib/validity";
 import { priceId } from "@/lib/products";
 
 /**
@@ -79,7 +79,7 @@ async function resolveGrant(product: string, s: CheckoutSession): Promise<Grant 
       offerId: offer.id,
       draftId: null,
       validityMonths: offer.validity_months || VALIDITY_MONTHS,
-      lessonsExpireSql: expiresSql(offer.validity_months || VALIDITY_MONTHS),
+      lessonsExpireSql: offer.custom_podcasts > 0 ? String(WINDOW_PENDING) : expiresSql(offer.validity_months || VALIDITY_MONTHS),
       offerInactive: offer.status === "cancelled" || offer.status === "refunded",
     };
   }

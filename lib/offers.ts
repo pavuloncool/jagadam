@@ -54,6 +54,8 @@ export type Offer = {
   custom_podcasts: number;
   /** Ważność lekcji z oferty w miesiącach (lib/validity.ts). */
   validity_months: number;
+  /** Start okna lekcji (pierwszy dostarczony podcast na zamówienie); NULL = jeszcze nie. */
+  window_started_at: number | null;
   note: string | null;
   status: "sent" | "paid" | "cancelled" | "refunded";
   user_id: string | null;
@@ -100,7 +102,12 @@ export function offerItems(
   titles: Map<string, string>,
 ) {
   const items: string[] = [];
-  if (o.lessons > 0) items.push(t("offer.item.lessons", { n: o.lessons }), t("offer.item.validity", { months: o.validity_months }));
+  if (o.lessons > 0) {
+    items.push(
+      t("offer.item.lessons", { n: o.lessons }),
+      t(o.custom_podcasts > 0 ? "offer.item.validityDelivery" : "offer.item.validity", { months: o.validity_months }),
+    );
+  }
   if (o.custom_podcasts > 0) items.push(t("offer.item.custom", { n: o.custom_podcasts }));
   for (const id of offerPodcastIds(o)) items.push(t("offer.item.podcast", { title: titles.get(id) ?? id }));
   return items;
@@ -111,7 +118,7 @@ export function offerItems(
  * spoza podcastów z biblioteki (`podcast_ids`). Jedna reguła dla panelu i „Moje konto”.
  * Wymaga aliasu `o` dla tabeli offers.
  */
-const CUSTOM_ENT_WHERE = `e.purchase_id = o.purchase_id AND e.source = 'purchase'
+export const CUSTOM_ENT_WHERE = `e.purchase_id = o.purchase_id AND e.source = 'purchase'
   AND e.podcast_id NOT IN (SELECT value FROM json_each(o.podcast_ids))`;
 export const DELIVERED_COUNT_SQL = `(SELECT COUNT(*) FROM entitlements e WHERE ${CUSTOM_ENT_WHERE})`;
 
