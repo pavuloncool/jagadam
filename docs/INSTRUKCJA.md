@@ -212,7 +212,7 @@ Po rozwinięciu „Zwrot (do zwrotu zostało X zł)” są **dwa osobne formular
 
 ---
 
-## 4. Flow 3: słuchanie z ćwiczeniami (Julia) ✅ warunkowo
+## 4. Flow 3: słuchanie z ćwiczeniami (Julia) ✅
 
 1. Otwórz podcast z prezentu (TEST 5) albo TEST 3: **Słuchaj**.
 2. Player:
@@ -262,11 +262,11 @@ Testy: 300 zł w 30 dni → kod po 30 dniach; 299 zł → brak; zwrot poniżej 3
 1. **Zmiana terminu:** Julia → „Twoje terminy” → **Zmień termin** (najpóźniej 12 h przed lekcją, bez limitu zmian) → nowy termin w oknie zakupu → **Potwierdzam** → termin zmieniony od razu; Admin dostaje e-mail, Julia nowe zaproszenie `.ics`. ✅
 2. **Anulowanie ≥ 12 h:** **Anuluj** → okno „Anulować lekcję …?” → **Potwierdzam** (sprawdź też „Nie, wróć”) → lekcja wraca do „Saldo lekcji”; Admin dostaje e-mail. Julia → **Umów lekcję** → nowy termin od razu umówiony.✅
 3. **Anulowanie < 12 h:** przycisk „Anuluj (lekcja przepadnie)” → okno z ostrzeżeniem → **Potwierdzam** → lekcja przepada (historia salda: „Przepadła”), e-mail do Julii od razu.✅
-4. **Nieobecność kursanta:** przygotowanie: Admin → karta Julii → „Umawianie lekcji” → wpisz termin **dzisiaj, o pełnej lub półgodzinie już za Tobą** (admin może wpisać termin z przeszłości), podcast Julii → zapisz. Potem **Nieobecność kursanta** jest w dwóch miejscach, tylko przy lekcji, która już się zaczęła (przed startem jest „Odwołaj” = odwołanie przez lektora): Admin → karta Julii → przy umówionej lekcji (obok „Odbyta” i „Odwołaj”) albo Admin → Kalendarz (obok „Lektor nieobecny”). Przycisk jest do rozliczenia lekcji (15 min po końcu). Klik → okno z ostrzeżeniem → **Potwierdzam** → lekcja przepada („Przepadła” w historii salda), e-mail do Julii od razu.
+4. **Nieobecność kursanta:** przygotowanie: Admin → karta Julii → „Umawianie lekcji” → wpisz termin **dzisiaj, o pełnej lub półgodzinie już za Tobą** (admin może wpisać termin z przeszłości), podcast Julii → zapisz. Potem **Nieobecność kursanta** jest w dwóch miejscach, tylko przy lekcji, która już się zaczęła (przed startem jest „Odwołaj” = odwołanie przez lektora): Admin → karta Julii → przy umówionej lekcji (obok „Odbyta” i „Odwołaj”) albo Admin → Kalendarz (obok „Lektor nieobecny”). Przycisk jest do rozliczenia lekcji (15 min po końcu). Klik → okno z ostrzeżeniem → **Potwierdzam** → lekcja przepada („Przepadła” w historii salda), e-mail do Julii od razu. ✅
 5. **Odbyta:** rozlicza się sama 15 min po końcu lekcji (cron co 10 min; e-mail „Lekcja … rozliczona” z linkiem do zgłoszenia). Admin może też kliknąć **Odbyta** w karcie kursanta. Saldo: wykorzystane +1.✅
 6. **Lekcje bez rezerwacji przy zakupie** (prezent admina, oferta indywidualna): Julia → **Umów lekcję** w oknie (prezent: 12 tygodni od otrzymania, oferta: okres z oferty); nieumówione po oknie przepadają (cron dzienny). Przy rezerwacji Julia wybiera **podcast z konta** (kupiony albo z prezentu, nie demo), którego dotyczy lekcja; bez takiego podcastu rezerwacja z puli jest niemożliwa (komunikat z linkiem do katalogu).✅
 7. **Lekcja do posiadanego podcastu (80 zł):** Julia (ma podcast kupiony albo z prezentu) → Podcasty → „Twoje podcasty” → **Dokup lekcję** (albo „Moje konto” → przy podcaście „Dokup lekcję do tego podcastu”) → termin w oknie 12 tygodni → zgoda → płatność 80 zł. Po płatności: saldo +1 lekcja, termin umówiony, **dostęp do podcastu bez zmian** (prezent zostaje prezentem). Admin → Kalendarz: przy rezerwacji „podcast: P-00x · tytuł”. Odwołanie przez lektora + wybór zwrotu = zwrot 80 zł, podcast zostaje. Przy demo przycisku nie ma, a adres `/zakup/lesson_addon?podcast=<demo>` pokazuje komunikat.✅
-8. **Podcast przy każdej lekcji (Admin):** Kalendarz (najbliższe, odwołane)✅, Panel (umówione lekcje)✅, karta kursanta („Umawianie lekcji”)✅, e-maile do kontakt@ (rezerwacja, zmiana, anulowanie, przepadek)✅  i wydarzenie w Kalendarzu Google ✅ pokazują podcast lekcji.✅ Pakiet 4/8: na podsumowaniu zakupu każdy termin dostaje jeden z wybranych podcastów (każdy podcast dokładnie raz)✅. Ręczne umówienie lekcji przez admina wymaga wyboru podcastu kursanta. Stare rezerwacje sprzed zmiany mają „—”.
+8. **Podcast przy każdej lekcji (Admin):** Kalendarz (lista „Najbliższe”; lista „Odwołane, czekają na wybór kursanta” jest widoczna tylko do czasu, aż kursant wybierze nowy termin albo zwrot)✅, Panel (umówione lekcje)✅, karta kursanta („Umawianie lekcji”)✅, e-maile do kontakt@ (rezerwacja, zmiana, anulowanie, przepadek)✅  i wydarzenie w Kalendarzu Google ✅ pokazują podcast lekcji.✅ Pakiet 4/8: na podsumowaniu zakupu każdy termin dostaje jeden z wybranych podcastów (każdy podcast dokładnie raz)✅. Ręczne umówienie lekcji przez admina wymaga wyboru podcastu kursanta. Stare rezerwacje sprzed zmiany mają „—”.
 
 ---
 
@@ -274,12 +274,12 @@ Testy: 300 zł w 30 dni → kod po 30 dniach; 299 zł → brak; zwrot poniżej 3
 
 1. **Zgłoszenie „lekcja się nie odbyła”:** w e-mailu „Lekcja … rozliczona” albo w „Moje konto” → zakładka **Historia** → przy rozliczonej lekcji link **Zgłoś problem z tą lekcją** → opis → wyślij. Admin dostaje e-mail na kontakt@, sprawa jest w **Zgłoszenia** (termin odpowiedzi 14 dni). Po 72 h od rozliczenia przycisku nie ma, a link z e-maila pokazuje komunikat. Uznanie zgłoszenia = lekcja wraca do „Saldo lekcji”. ✅
 2. **Przywróć lekcję (Admin):** karta kursanta → „Umawianie lekcji” → zakładka **Historia** → przy odbytej albo przepadłej lekcji link **Przywróć lekcję** → saldo +1, wpis „Przywrócona” w „Historii salda” (z numerem rezerwacji, terminem, podcastem i powodem), e-mail do kursanta. ✅
-3. **Lektor odwołuje przed lekcją:** Admin → Kalendarz → **Odwołaj** → kursant dostaje e-mail; w „Moje konto” lekcja „odwołana przez lektora” z wyborem: **Wybierz nowy termin** (okno zakupu wydłuża się o czas od odwołania) albo **Zwrot za lekcję** → potwierdzenie → zwrot w Stripe = wartość jednej lekcji (pakiet 4: 549 × 80 ÷ 516 = 85,12 zł; „Lekcja do podcastu”: 80 zł), podcasty zostają, e-mail „Zwrot za odwołaną lekcję”. Część zapłacona kodem wraca jako nowy kod `ZWROT-…` (3 mies.). Lekcja z prezentu: tylko nowy termin. Oferta indywidualna: zgłoszenie do admina. Lekcja umówiona z puli też może mieć zwrot: zakup ustala system (kolejność transz); lekcja z prezentu ma tylko nowy termin. ✅ (80 zł i 75,97 zł)
+3. **Lektor odwołuje przed lekcją:** Admin → Kalendarz → **Odwołaj** → kursant dostaje e-mail; w „Moje konto” lekcja „odwołana przez lektora” z wyborem: **Wybierz nowy termin** (okno zakupu wydłuża się o czas od odwołania) albo **Zwrot za lekcję** → potwierdzenie → zwrot w Stripe = wartość jednej lekcji (pakiet 4: 490 × 80 ÷ 516 = 75,97 zł; „Lekcja do podcastu”: 80 zł), podcasty zostają, e-mail „Zwrot za odwołaną lekcję”. Część zapłacona kodem wraca jako nowy kod `ZWROT-…` (3 mies.). Lekcja z prezentu: tylko nowy termin. Oferta indywidualna: zgłoszenie do admina. Lekcja umówiona z puli też może mieć zwrot: zakup ustala system (kolejność transz); lekcja z prezentu ma tylko nowy termin. ✅ (80 zł i 75,97 zł)
 4. **Lektora nie było na lekcji (kursant zgłasza) / lektor nieobecny / konflikt z kalendarzem:** Kursant → „Moje konto” → „Nadchodzące” → od początku lekcji do rozliczenia (15 min po końcu) link **Lektora nie ma na lekcji** → okno → **Potwierdzam** → lekcja trafia pod nagłówek „Lekcje, na które lektora nie było” z wyborem **Wybierz nowy termin** albo (lekcja z zakupu) **Wolę zwrot za tę lekcję**; e-mail „Lektora nie było na lekcji …” do kursanta i „Kursant zgłasza: lektora nie ma na lekcji” na kontakt@. Admin może to samo: Kalendarz → przy rozpoczętej lekcji **Lektor nieobecny** = jak p. 3. ✅ Konflikt: wydarzenie w Google w czasie zapłaconego terminu → odwołanie automatyczne + e-mail na kontakt@. (Zwrot po nieobecności lektora, ✅ na lekcji z pakietu.)
 5. **Przedłużenie okna:** „Moje konto” → „Saldo lekcji” → **Przedłuż o 2 tygodnie** (zakup z lekcjami bez terminu, okno trwa) → data końca okna +2 tyg., e-mail. Ponowne przedłużenie tego zakupu dopiero po 12 tygodniach (przycisk nieaktywny z datą). ✅
 6. **Wniosek o zwrot (do 28 dni od płatności) i reklamacja:** „Moje konto” → „Zwroty i reklamacje” → wybór zakupu + uzasadnienie / opis → wysłane. Admin → **Zgłoszenia** → **Uznaj** albo **Odrzuć** (odrzucenie wymaga uzasadnienia); zwrot pieniędzy robi przyciskiem **Zwróć z mojej winy** w karcie kursanta (blok zwrotów przy zakupie). Kursant dostaje e-mail z decyzją. 3 dni przed terminem odpowiedzi kontakt@ dostaje przypomnienie (raz na zgłoszenie). ✅
 
-## 7. Flow 5: oferta „Podcasty i lekcje specjalnie dla Ciebie” (Prospekt)
+## 7. Flow 5: oferta „Podcasty i lekcje specjalnie dla Ciebie” (Prospekt) ✅
 
 ### 7.1. Zapytanie
 1. Prospekt (zalogowany albo nie) → **Specjalnie dla Ciebie**.
@@ -375,19 +375,17 @@ npx wrangler d1 execute <nowa-baza> --remote --file kopia.sql
 | 28  | Anulowanie ≥ 12 h wraca do salda; < 12 h i nieobecność przepadają; rozliczenie 15 min po lekcji | 6         |            |
 | 29  | Lekcje z prezentu/oferty: rezerwacja w „Moje konto”                                             | 6         |            |
 | 29a | Zgłoszenie w 72 h, przywróć lekcję, przedłużenie 2 tyg./12 tyg., wniosek o zwrot i reklamacja   | 6a        |            |
-| 30  | Oferta indywidualna: zapytanie, oferta, płatność z kontem, raz                                  | 7         |            |
-| 31  | Konto po ofercie: zamówienie, „gotowe X z Y”, bez zachęt do ponownej płatności                  | 7.4       |            |
+| 30  | Oferta indywidualna: zapytanie, oferta, płatność z kontem, raz                                  | 7         | ✅         |
+| 31  | Konto po ofercie: zamówienie, „gotowe X z Y”, bez zachęt do ponownej płatności                  | 7.4       | ✅         |
 | 32  | Zmiana tekstu w Sanity widoczna; Podgląd                                                        | 8         |            |
 | 33  | Kopia bazy w R2                                                                                 | 9         |            |
 
 ---
 
-## 11. Znane ograniczenia i rzeczy przed startem
+## 11. Przed startem dla prawdziwych kursantów
 
-- **Domena:** aplikacja działa na `jagadam.pavulon-cool.workers.dev`. Podpięcie `jagadam.online` (oraz zmiana `BETTER_AUTH_URL`, adresu webhooka Stripe, CORS i Presentation w Sanity) jest po tym teście.
-- **Płatności prawdziwe:** po teście (klucze live, ceny live przez `scripts/stripe-setup.mjs`, nowy webhook).
-- **Przed testem na workers.dev:** migracje 0013–0016 zdalnie (`npx wrangler d1 migrations apply jagadam-db --remote`), wdrożenie (`npm run build` + `npm run deploy`), sekret `GOOGLE_CALENDAR_ICS_URL`, w Stripe Dashboard przy endpoincie webhooka zdarzenia `charge.dispute.created`, `charge.dispute.closed`, `checkout.session.expired`, `checkout.session.async_payment_failed`.
+- **Przed betą (etap UI):** regulamin i polityka prywatności w Sanity w wersji, którą znajomi zaakceptują (ostatecznej albo oznaczonej jako beta; lista zapisów: CLAUDE.md, rozdz. 10).
+- **Beta u znajomych:** działa na `jagadam.pavulon-cool.workers.dev` (plan Workers Paid), Stripe w trybie Sandbox (płatności nieprawdziwe; znajomi dostają karty testowe z rozdz. 0). Domenę `jagadam.online` podpinamy dopiero po becie.
+- **Po becie, przed startem:** usunąć dane z beta testów razem z danymi z developmentu (konta testowe i konta znajomych, ich zakupy, rezerwacje i zgłoszenia, podcasty „TEST — …” w Sanity i ich ćwiczenia w D1); podpiąć domenę `jagadam.online`; przełączyć Stripe na prawdziwe płatności (klucze i ceny live, nowy webhook) i sprawdzić je jedną własną płatnością z późniejszym zwrotem.
 - **Kod za polecenie** pokrywa najwyżej kwotę zamówienia; niewykorzystana reszta przepada (kod jednorazowy).
-- **Do usunięcia przed startem:** podcasty „TEST — …” w Sanity i ich ćwiczenia w D1, konta testowe.
-- **Regulamin i polityka prywatności:** treść dostarcza właściciel (lista zapisów: CLAUDE.md, rozdz. 10).
 - **Poza prototypem:** wielu lektorów, język ukraiński, faktury i KSeF, newsletter, praca nad wyglądem (CLAUDE.md, rozdz. 9).
