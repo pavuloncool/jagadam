@@ -1,0 +1,18 @@
+{
+  "_note": "Kursant zgłasza, że lektora nie ma na lekcji (4.12.2026).",
+  "copy": {
+    "copyAccount": {
+      "account.booking.tutorAbsent": "Lektora nie ma na lekcji",
+      "account.booking.confirmTutorAbsent": "Zgłosić, że lektora nie ma na lekcji {date}? Lekcja nie przepadnie: wybierzesz nowy termin albo zwrot za tę lekcję, a lektor dostanie powiadomienie.",
+      "account.booking.tutorAbsentSent": "Zgłoszenie wysłane. Lekcja nie przepadła: wybierz poniżej nowy termin albo zwrot. Lektor dostał powiadomienie.",
+      "account.booking.errTutorAbsent": "Nie można zgłosić nieobecności lektora: lekcja jeszcze się nie zaczęła albo została już rozliczona."
+    }
+  },
+  "email": {
+    "emailTemplate-admin-tutorAbsentReported": {
+      "key": "admin.tutorAbsentReported",
+      "subject": "Kursant zgłasza: lektora nie ma na lekcji: {name}, {date}",
+      "body": "{name} ({email}) zgłasza, że na lekcji {date} (podcast: {podcast}) nie było lektora. System odwołał lekcję jak „Lektor nieobecny”: kursant wybiera nowy termin albo zwrot. Jeśli zgłoszenie jest błędne, wyjaśnij to z kursantem i w razie potrzeby użyj „Przywróć lekcję”.\n\n{url}"
+    }
+  }
+}

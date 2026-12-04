@@ -21,11 +21,12 @@ import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
 import PhoneInput from "./PhoneInput";
 import ConfirmBox from "@/app/_components/ConfirmBox";
+import { refundable } from "@/lib/tutorRefund";
 
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string; anuluj?: string; zwrot?: string; lekcje?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; anuluj?: string; nieobecny?: string; zwrot?: string; lekcje?: string }>;
 }) {
   const session = await getSession();
   if (!session) redirect("/logowanie");
@@ -69,6 +70,48 @@ export default async function AccountPage({
   const numbers = await getPodcastNumbers(results.filter((r) => r.source !== "demo").map((r) => r.podcast_id));
   const { total } = lessons;
   const lessonPodcasts = await podcastLabels([...lessons.booked, ...lessons.tutorCancelled].map((r) => r.podcast_id));
+  const canRefund = new Set(
+    (await Promise.all(lessons.tutorCancelled.map(async (r) => ((await refundable(r)) ? r.id : null)))).filter((x): x is number => x !== null),
+  );
+  const tutorAbsentRows = lessons.tutorCancelled.filter((r) => r.cancel_reason === "tutor_absent");
+  const cancelledByTutor = lessons.tutorCancelled.filter((r) => r.cancel_reason !== "tutor_absent");
+  const tutorRows = (kind: "cancel" | "absent", rows: typeof lessons.tutorCancelled) =>
+    rows.length > 0 && (
+      <>
+        <h3>{t(`account.tutorCancel.${kind}Title`)}</h3>
+        <ul>
+                {rows.map((r) => (
+                  <li key={r.id} id={`lekcja-${r.id}`} className="notice">
+                    {t(`account.tutorCancel.${kind}Line`, { date: formatMeeting(r.meeting1_at ?? "") })}
+                    {r.podcast_id && (
+                      <small className="muted"> · {t("account.lessons.podcast", { podcast: lessonPodcasts.get(r.podcast_id) ?? r.podcast_id })}</small>
+                    )}
+                    <br />
+                    <small className="muted">{t(canRefund.has(r.id) ? `account.tutorCancel.${kind}Choose` : `account.tutorCancel.${kind}ChooseNoRefund`)}</small>
+                    {Number(params.zwrot) === r.id ? (
+                      <ConfirmBox
+                        message={t("account.tutorCancel.confirmRefund", { date: formatMeeting(r.meeting1_at ?? "") })}
+                        confirmLabel={t("common.confirm")}
+                        cancelLabel={t("common.dismiss")}
+                        cancelHref="/konto#lekcje"
+                        action="/api/lessons/refund"
+                      >
+                        <input type="hidden" name="id" value={r.id} />
+                        <input type="hidden" name="confirm" value="on" />
+                      </ConfirmBox>
+                    ) : (
+                      <span className="row">
+                        <Link className="button" href={`/konto/termin?zmiana=${r.id}`}>
+                          {t("account.tutorCancel.newDate")}
+                        </Link>
+                        {canRefund.has(r.id) && <Link href={`/konto?zwrot=${r.id}#lekcja-${r.id}`}>{t("account.tutorCancel.refund")}</Link>}
+                      </span>
+                    )}
+                  </li>
+                ))}
+        </ul>
+      </>
+    );
   const products = new Map(
     await Promise.all(
       [...new Set([...extensions.map((x) => x.productType), ...goodwill.map((g) => g.product_type)])].map(
@@ -212,46 +255,13 @@ export default async function AccountPage({
             <strong>
               {t("account.lessons.summary", { total, free: lessons.free, booked: lessons.booked.length, used: lessons.used })}
             </strong>
-            {lessons.tutorCancelled.length > 0 && <> {t("account.lessons.summaryCancelled", { n: lessons.tutorCancelled.length })}</>}
+            {cancelledByTutor.length > 0 && <> {t("account.lessons.summaryCancelled", { n: cancelledByTutor.length })}</>}
+            {tutorAbsentRows.length > 0 && <> {t("account.lessons.summaryAbsent", { n: tutorAbsentRows.length })}</>}
           </p>
           {isLessonMsg(ok) && notice(ok, "notice")}
           {isLessonMsg(error) && notice(error, "error")}
-          {lessons.tutorCancelled.length > 0 && (
-            <>
-              <h3>{t("account.tutorCancel.title")}</h3>
-              <ul>
-                {lessons.tutorCancelled.map((r) => (
-                  <li key={r.id} id={`lekcja-${r.id}`} className="notice">
-                    {t("account.tutorCancel.line", { date: formatMeeting(r.meeting1_at ?? "") })}
-                    {r.podcast_id && (
-                      <small className="muted"> · {t("account.lessons.podcast", { podcast: lessonPodcasts.get(r.podcast_id) ?? r.podcast_id })}</small>
-                    )}
-                    <br />
-                    <small className="muted">{t(r.purchase_id ? "account.tutorCancel.choose" : "account.tutorCancel.chooseNoRefund")}</small>
-                    {Number(params.zwrot) === r.id ? (
-                      <ConfirmBox
-                        message={t("account.tutorCancel.confirmRefund", { date: formatMeeting(r.meeting1_at ?? "") })}
-                        confirmLabel={t("common.confirm")}
-                        cancelLabel={t("common.dismiss")}
-                        cancelHref="/konto#lekcje"
-                        action="/api/lessons/refund"
-                      >
-                        <input type="hidden" name="id" value={r.id} />
-                        <input type="hidden" name="confirm" value="on" />
-                      </ConfirmBox>
-                    ) : (
-                      <span className="row">
-                        <Link className="button" href={`/konto/termin?zmiana=${r.id}`}>
-                          {t("account.tutorCancel.newDate")}
-                        </Link>
-                        {r.purchase_id && <Link href={`/konto?zwrot=${r.id}#lekcja-${r.id}`}>{t("account.tutorCancel.refund")}</Link>}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          {tutorRows("cancel", cancelledByTutor)}
+          {tutorRows("absent", tutorAbsentRows)}
           <nav className="row" aria-label={t("account.lessons.tabsLabel")}>
             {tab === "nadchodzace" ? <strong aria-current="page">{t("account.lessons.tabUpcoming", { n: lessons.booked.length })}</strong> : <Link href="/konto?lekcje=nadchodzace#lekcje">{t("account.lessons.tabUpcoming", { n: lessons.booked.length })}</Link>}
             {tab === "historia" ? <strong aria-current="page">{t("account.lessons.tabHistory", { n: history.length })}</strong> : <Link href="/konto?lekcje=historia#lekcje">{t("account.lessons.tabHistory", { n: history.length })}</Link>}
@@ -272,6 +282,22 @@ export default async function AccountPage({
                           · {t("account.lessons.podcast", { podcast: lessonPodcasts.get(r.podcast_id) ?? r.podcast_id })}
                         </small>
                       )}
+                      {ahead <= 0 &&
+                        (Number(params.nieobecny) === r.id ? (
+                          <ConfirmBox
+                            message={t("account.booking.confirmTutorAbsent", { date: formatMeeting(r.meeting1_at ?? "") })}
+                            confirmLabel={t("common.confirm")}
+                            cancelLabel={t("common.dismiss")}
+                            cancelHref="/konto#lekcje"
+                            action="/api/lessons/tutor-absent"
+                          >
+                            <input type="hidden" name="id" value={r.id} />
+                          </ConfirmBox>
+                        ) : (
+                          <span className="row">
+                            <Link href={`/konto?nieobecny=${r.id}#lekcje`}>{t("account.booking.tutorAbsent")}</Link>
+                          </span>
+                        ))}
                       {ahead > 0 && Number(params.anuluj) === r.id ? (
                         // Ostrzeżenie przed anulowaniem: < 12 h przed lekcją przepada.
                         <ConfirmBox

@@ -163,6 +163,14 @@ type User = {
 
 const isoDate = (v: string) => formatDate(Date.parse(v) / 1000);
 
+/** Powód zmiany salda z zdarzeń rezerwacji: pierwsza przyczyna z listy, od najważniejszej (klucze history.event.*). */
+const REASONS = ["tutor_absent", "conflict_cancelled", "tutor_cancelled", "forfeited_no_show", "forfeited_late_cancel", "claim_accepted", "cancelled_student"];
+function ledgerReason(events: string | null): string | null {
+  if (!events) return null;
+  const list = events.split(",").map((e) => (e.endsWith(":tutor_absent") ? "tutor_absent" : e.split(":")[0]));
+  return REASONS.find((r) => list.includes(r)) ?? null;
+}
+
 export default async function AdminUser({
   params,
   searchParams,
@@ -209,7 +217,8 @@ export default async function AdminUser({
       }>(),
     env.DB.prepare(
       `SELECT l.id, l.kind, l.delta_total, l.delta_used, l.created_at, l.purchase_id, l.booking_id,
-              p.product_type, r.meeting1_at AS booking_at, r.podcast_id AS booking_podcast
+              p.product_type, r.meeting1_at AS booking_at, r.podcast_id AS booking_podcast,
+              (SELECT group_concat(e.kind || ':' || COALESCE(e.note, ''), ',') FROM lesson_events e WHERE e.booking_id = l.booking_id) AS booking_events
        FROM lesson_ledger l
        LEFT JOIN purchases p ON p.id = l.purchase_id
        LEFT JOIN lesson_requests r ON r.id = l.booking_id
@@ -227,6 +236,7 @@ export default async function AdminUser({
         product_type: string | null;
         booking_at: string | null;
         booking_podcast: string | null;
+        booking_events: string | null;
       }>(),
     getLessonState(id),
     allocateGrants(env.DB, id),
@@ -579,6 +589,7 @@ export default async function AdminUser({
                       <>
                         {" "}
                         · <a href={`#lekcja-${l.booking_id}`}>#{l.booking_id}</a> {formatMeeting(l.booking_at)} · {podcastLabel(l.booking_podcast)}
+                        {ledgerReason(l.booking_events) && ` · ${t(`history.event.${ledgerReason(l.booking_events)}`)}`}
                       </>
                     )}
                   </td>

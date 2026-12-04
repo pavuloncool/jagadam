@@ -569,9 +569,9 @@ export function lessonRemoval(
   return [
     ...shrinkGrants(env.DB, grants, n, purchase.id),
     env.DB.prepare(
-      `INSERT INTO lesson_ledger (user_id, kind, delta_total, purchase_id)
-       SELECT user_id, 'refund', ?, ? FROM lesson_balance WHERE user_id = ? AND lessons_total - ? >= lessons_used`,
-    ).bind(-n, purchase.id, purchase.user_id, n),
+      `INSERT INTO lesson_ledger (user_id, kind, delta_total, purchase_id, booking_id)
+       SELECT user_id, 'refund', ?, ?, ? FROM lesson_balance WHERE user_id = ? AND lessons_total - ? >= lessons_used`,
+    ).bind(-n, purchase.id, bookingIds?.length === 1 ? bookingIds[0] : null, purchase.user_id, n),
     env.DB.prepare(
       `UPDATE lesson_balance SET lessons_total = lessons_total - ?, updated_at = unixepoch()
        WHERE user_id = ? AND lessons_total - ? >= lessons_used`,

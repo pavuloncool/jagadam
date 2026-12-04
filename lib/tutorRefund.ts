@@ -1,4 +1,6 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
+import { allocateGrants } from "@/lib/validity";
 import { getBooking, notifyStudent, syncSoon, type BookingRow } from "@/lib/bookings";
 import { openClaim } from "@/lib/claims";
 import { recordEvent } from "@/lib/lessonEvents";
@@ -24,8 +26,32 @@ import { formatPLN, getOrCreateCustomer, getPrice, stripe } from "@/lib/stripe";
 
 export type TutorRefundResult = "done" | "claim" | "none" | "stripe";
 
-/** Czy dla tej lekcji kursant może wybrać zwrot (lekcja z zakupu). */
-export const refundable = (b: Pick<BookingRow, "status" | "purchase_id">) => b.status === "tutor_cancelled" && b.purchase_id != null;
+/**
+ * Zakup, z którego opłacono odwołaną lekcję. Rezerwacja z zakupu ma go w `purchase_id`. Lekcja z puli (umówiona z salda,
+ * np. zwolniona wcześniejszym anulowaniem) nie ma, więc ustalamy go tak jak przydział transz w `allocateGrants`:
+ * zużyte, potem otwarte lekcje (wg numeru rezerwacji) zajmują transze od najwcześniej wygasającej. Transza bez zakupu
+ * (prezent) = nic nie zapłacono, zwrotu nie ma (tylko nowy termin).
+ */
+export async function fundingPurchase(b: Pick<BookingRow, "id" | "user_id" | "status" | "purchase_id">): Promise<number | null> {
+  if (b.status !== "tutor_cancelled") return null;
+  if (b.purchase_id != null) return b.purchase_id;
+  const [grants, open] = await Promise.all([
+    allocateGrants(env.DB, b.user_id),
+    env.DB.prepare(`SELECT id FROM lesson_requests WHERE user_id = ? AND ${OPEN_LESSON_SQL} ORDER BY id`).bind(b.user_id).all<{ id: number }>(),
+  ]);
+  let k = open.results.findIndex((r) => r.id === b.id);
+  if (k < 0) return null;
+  for (const g of grants) {
+    const cap = g.qty - g.expired - g.used;
+    if (cap <= 0) continue;
+    if (k < cap) return g.purchase_id ?? null;
+    k -= cap;
+  }
+  return null;
+}
+
+/** Czy dla tej lekcji kursant może wybrać zwrot (lekcja z zakupu, także umówiona z puli). */
+export const refundable = async (b: Pick<BookingRow, "id" | "user_id" | "status" | "purchase_id">) => (await fundingPurchase(b)) != null;
 
 const maxAttempts = () => Number(env.REFUND_MAX_ATTEMPTS) || 3;
 
@@ -49,8 +75,9 @@ async function amountsFor(purchaseId: number): Promise<(Amounts & { pi: string |
 /** Kursant wybrał zwrot za lekcję odwołaną przez lektora (albo cron ponawia nieudaną próbę). */
 export async function refundTutorCancelled(userId: string, bookingId: number): Promise<TutorRefundResult> {
   const b = await getBooking(bookingId);
-  if (!b || b.user_id !== userId || !refundable(b)) return "none";
-  const purchaseId = b.purchase_id!;
+  if (!b || b.user_id !== userId) return "none";
+  const purchaseId = await fundingPurchase(b);
+  if (purchaseId == null) return "none";
   const a = await amountsFor(purchaseId);
   if (!a) {
     // Oferta indywidualna / zakup do weryfikacji / spór: decyzję i kwotę podejmuje lektor.
@@ -78,6 +105,12 @@ export async function refundTutorCancelled(userId: string, bookingId: number): P
       await failedAttempt(b, String(e));
       return "stripe";
     }
+  }
+  // Lekcja z puli: po udanym zwrocie wiążemy ją z zakupem, z którego została opłacona (dalej jak lekcja z zakupu).
+  if (b.purchase_id == null) {
+    await env.DB.prepare("UPDATE lesson_requests SET purchase_id = ?, updated_at = unixepoch() WHERE id = ? AND purchase_id IS NULL")
+      .bind(purchaseId, bookingId)
+      .run();
   }
   const p = (await loadPurchase(purchaseId))!;
   await applyRefund(refundId, p, "fault", a.cash, 1, [bookingId]).catch((e) =>

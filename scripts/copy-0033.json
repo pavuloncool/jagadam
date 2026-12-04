@@ -1,0 +1,23 @@
+{
+  "_note": "Nieobecność lektora: osobne teksty i e-mail (4.12.2026). Stare account.tutorCancel.title/line/choose/chooseNoRefund zastąpione przez cancel*.",
+  "copy": {
+    "copyAccount": {
+      "account.tutorCancel.cancelTitle": "Lekcje odwołane przez lektora",
+      "account.tutorCancel.cancelLine": "Lektor odwołał lekcję {date}.",
+      "account.tutorCancel.cancelChoose": "Lekcja nie przepada. Wybierz nowy termin albo zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności stoi w miejscu.",
+      "account.tutorCancel.cancelChooseNoRefund": "Lekcja nie przepada. Wybierz nowy termin. Ta lekcja pochodzi z prezentu, więc zwrotu pieniędzy nie ma. Do Twojej decyzji okno ważności stoi w miejscu.",
+      "account.tutorCancel.absentTitle": "Lekcje, na które lektora nie było",
+      "account.tutorCancel.absentLine": "Lektora nie było na lekcji {date}.",
+      "account.tutorCancel.absentChoose": "Lekcja nie przepada. Wybierz nowy termin albo zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności stoi w miejscu.",
+      "account.tutorCancel.absentChooseNoRefund": "Lekcja nie przepada. Wybierz nowy termin. Ta lekcja pochodzi z prezentu, więc zwrotu pieniędzy nie ma. Do Twojej decyzji okno ważności stoi w miejscu.",
+      "account.lessons.summaryAbsent": "Lektora nie było na lekcji, czekają na Twój wybór: {n}."
+    }
+  },
+  "email": {
+    "emailTemplate-booking-tutorAbsent": {
+      "key": "booking.tutorAbsent",
+      "subject": "Lektora nie było na lekcji {date}: wybierz nowy termin",
+      "body": "Cześć {name},\n\nprzepraszam, że nie było mnie na lekcji {date} (podcast: {podcast}). Lekcja nie przepada.\n\nW „Moje konto” wybierz nowy termin. Jeśli lekcja pochodzi z zakupu, możesz zamiast tego wybrać zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności lekcji stoi w miejscu.\n{choiceUrl}\n\nPaweł Kuligowski\nJagadam"
+    }
+  }
+}

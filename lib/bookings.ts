@@ -233,7 +233,7 @@ export async function restoreLesson(
  * Lekcja nie przepada: czeka na wybór kursanta w „Moje konto” (nowy termin albo zwrot), okno zakupu jest
  * wstrzymane od tej chwili. Kursant dostaje e-mail; przy kolizji (system) także lektor.
  */
-export async function cancelByTutor(id: number, reason: TutorCancelReason, by: { userId?: string } = {}) {
+export async function cancelByTutor(id: number, reason: TutorCancelReason, by: { userId?: string; student?: boolean } = {}) {
   const b = await getBooking(id);
   if (!b || !["pending", "scheduled"].includes(b.status)) return false;
   const res = await env.DB.prepare(
@@ -248,19 +248,33 @@ export async function cancelByTutor(id: number, reason: TutorCancelReason, by: {
     bookingId: id,
     userId: b.user_id,
     kind: reason === "conflict" ? "conflict_cancelled" : "tutor_cancelled",
-    actor: reason === "conflict" ? "system" : "admin",
+    actor: reason === "conflict" ? "system" : by.student ? "student" : "admin",
     actorUserId: by.userId,
     note: reason === "tutor_absent" ? "tutor_absent" : null,
   });
   syncSoon();
   waitUntil(
-    notifyStudent(reason === "conflict" ? "booking.conflictCancelled" : "booking.tutorCancelled", b, {
+    notifyStudent(reason === "conflict" ? "booking.conflictCancelled" : reason === "tutor_absent" ? "booking.tutorAbsent" : "booking.tutorCancelled", b, {
       date: formatMeeting(b.meeting1_at),
       choiceUrl: url(`/konto#lekcja-${b.id}`),
     }).catch(log),
   );
   if (reason === "conflict") waitUntil(notifyAdmin("admin.bookingConflict", b).catch(log));
+  if (by.student) waitUntil(notifyAdmin("admin.tutorAbsentReported", b).catch(log));
   return true;
+}
+
+/**
+ * Kursant zgłasza, że lektora nie ma na lekcji: od planowanego początku do rozliczenia (cron, SETTLE_AFTER_MIN po końcu).
+ * Lekcja idzie ścieżką „lektor odwołuje” (kursant wybiera nowy termin albo zwrot), a lektor dostaje e-mail z prośbą
+ * o sprawdzenie (kursant nie traci lekcji przez to, że nikogo nie było).
+ */
+export async function reportTutorAbsent(userId: string, id: number): Promise<boolean> {
+  const b = await getBooking(id);
+  if (!b || b.user_id !== userId || b.status !== "scheduled" || b.start_ts == null) return false;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (b.start_ts > nowSec) return false;
+  return cancelByTutor(id, "tutor_absent", { userId, student: true });
 }
 
 /**

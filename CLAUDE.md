@@ -109,6 +109,8 @@ Hasło: **„Poleć znajomego. Gdy wyda u nas 300 zł, dostajesz 100 zł na kole
 
 ## 8. Kolejność prac i scenariusze testowe
 
+> **URGENT: audyt redundancji UI zaraz po zakończeniu testów (zgłoszone 4.12.2026 przy teście 6a).** Interfejs urósł do tego stopnia, że właściciel z trudem go rozumie: te same informacje powtarzają się w kilku miejscach (np. saldo lekcji w kilku formach, historia i „Nadchodzące” w koncie i w karcie kursanta, długie dopiski pod listami), a ekran jest zawalony szczegółami. Przed jakąkolwiek nową funkcją, językiem ukraińskim czy newsletterem: przejść ekran po ekranie („Moje konto”, katalog, zakup, karta kursanta w panelu, Kalendarz, Zgłoszenia), spisać, co się powtarza lub nic nie wnosi, i zaproponować właścicielowi wersję uproszczoną (co zostaje, co znika, co przenosimy do podglądu na żądanie). Zgodnie z zasadą nr 1 (minimalny UI) bez nowych elementów; usuwamy i łączymy. Nic nie usuwamy bez zgody właściciela.
+
 Osoby testowe: **Admin** (Paweł), **Julia** (obecna uczennica, ambasadorka), **Magda** (polecona przez Julię), **Prospekt** (osoba z zewnątrz, Flow 5). Karty testowe Stripe; BLIK testowy kod `123456`.
 
 ### Etap 0: szkielet
@@ -215,6 +217,10 @@ wielu lektorów i Stripe Connect (prowizja), język ukraiński, B2B i dofinansow
 **Do zrobienia: dokładna identyfikacja w „Historii salda” u admina** (zgłoszone 3.12.2026 przy teście 6.5).
 - Problem: tabela w karcie kursanta ma tylko datę dnia, „Skąd” i „Zmianę” (np. dwa wiersze „Odbyta lekcja · odbyte: 1” z 3 grudnia). Przy reklamacji nie wiadomo, która lekcja, o której godzinie i do jakiego podcastu się odnosi.
 - Do zbudowania: przy wpisach `lesson_ledger` związanych z rezerwacją (used, forfeited, restored, refund, tutor cancel) pokazać: numer rezerwacji (`lesson_requests.id`), termin lekcji (data i godzina, czas Warszawy), podcast (numer `P-007` i tytuł) oraz zakup (`purchase_id`). Dla wpisów bez rezerwacji (prezent, korekta admina, oferta, zakup) pokazać powód, autora zmiany i zakup. Data wpisu z godziną, nie sam dzień. Wymaga powiązania wpisu z rezerwacją (kolumna `booking_id` w `lesson_ledger` albo odczyt z `lesson_requests` po czasie rozliczenia, ale nie zgadywać). Dotyczy też tabeli widocznej u kursanta, jeśli ją pokażemy.
+
+**Do zrobienia: odzyskiwanie hasła** (zgłoszone 4.12.2026 przy teście 6a, gdy hasło konta Prospekta w D1 nie pasowało do `.test-accounts`).
+- Problem: obieg logowania (Better Auth) nie ma „Nie pamiętasz hasła?” ani resetu hasła. Kursant, który zapomni hasło, nie ma jak wrócić na konto; dziś pomaga tylko ręczna zmiana skrótu w D1.
+- Do zbudowania: link „Nie pamiętasz hasła?” na `/logowanie` → formularz z adresem e-mail (Turnstile, ta sama odpowiedź niezależnie od tego, czy konto istnieje) → e-mail z jednorazowym linkiem (Resend, szablon w Sanity, ważny krótko) → strona ustawienia nowego hasła; po zmianie wylogowanie pozostałych sesji. Funkcje `requestPasswordReset` / `resetPassword` w Better Auth; wszystkie teksty (etykiety, komunikaty błędów, e-mail) w Sanity, nie w kodzie. Dodać też zmianę hasła w „Moje konto” dla zalogowanego.
 
 **Po prototypie: newsletter i zgoda marketingowa.**
 - Na listę trafiają wyłącznie osoby z wyraźną zgodą marketingową: dziś `users.marketingConsent = 1` (checkbox przy rejestracji). Konta bez zgody i leady z Flow 5 (ich zgoda dotyczy tylko przygotowania oferty) nie trafiają.

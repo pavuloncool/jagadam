@@ -34,7 +34,7 @@ export default function LessonHistory({
             </li>
             {r.events.map((e) => (
               <li key={e.id} className="muted">
-                {t(`history.event.${e.kind}`)} · {formatDateTime(e.created_at)} · {t(`history.actor.${e.actor}`)}
+                {t(`history.event.${e.kind === "tutor_cancelled" && e.note === "tutor_absent" ? "tutor_absent" : e.kind}`)} · {formatDateTime(e.created_at)} · {t(`history.actor.${e.actor}`)}
               </li>
             ))}
           </ul>
