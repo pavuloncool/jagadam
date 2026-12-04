@@ -336,6 +336,20 @@ export default async function AdminUser({
             )}
           </article>
         ))}
+        <nav className="row" aria-label={t("account.lessons.tabsLabel")}>
+          {showHistory ? (
+            <Link href={`/admin/uzytkownicy/${id}#lekcje`}>{t("account.lessons.tabUpcoming", { n: lessons.scheduled.length })}</Link>
+          ) : (
+            <strong aria-current="page">{t("account.lessons.tabUpcoming", { n: lessons.scheduled.length })}</strong>
+          )}
+          {showHistory ? (
+            <strong aria-current="page">{t("account.lessons.tabHistory", { n: past.length })}</strong>
+          ) : (
+            <Link href={`/admin/uzytkownicy/${id}?lekcje=historia#lekcje`}>{t("account.lessons.tabHistory", { n: past.length })}</Link>
+          )}
+        </nav>
+        {!showHistory && (
+          <>
         {lessons.scheduled.map((r) => (
           <article key={r.id} className="card">
             <p>
@@ -404,18 +418,8 @@ export default async function AdminUser({
             <p className="muted">{t("admin.schedule.tutorCancelledHint")}</p>
           </article>
         ))}
-        <nav className="row" aria-label={t("account.lessons.tabsLabel")}>
-          {showHistory ? (
-            <Link href={`/admin/uzytkownicy/${id}#lekcje`}>{t("account.lessons.tabUpcoming", { n: lessons.scheduled.length })}</Link>
-          ) : (
-            <strong aria-current="page">{t("account.lessons.tabUpcoming", { n: lessons.scheduled.length })}</strong>
-          )}
-          {showHistory ? (
-            <strong aria-current="page">{t("account.lessons.tabHistory", { n: past.length })}</strong>
-          ) : (
-            <Link href={`/admin/uzytkownicy/${id}?lekcje=historia#lekcje`}>{t("account.lessons.tabHistory", { n: past.length })}</Link>
-          )}
-        </nav>
+          </>
+        )}
         {showHistory && (
           <>
         <h3>{t("history.title")}</h3>

@@ -282,7 +282,6 @@ export const COPY_DOCS: CopyDoc[] = [
         f("account.lessons.tabUpcoming", "Zakładka: nadchodzące lekcje · {n}"),
         f("account.lessons.tabHistory", "Zakładka: historia lekcji · {n}"),
         f("account.lessons.upcomingEmpty", "Brak nadchodzących lekcji"),
-        f("account.lessons.attentionTitle", "Nagłówek: lekcje wymagające reakcji (okno zgłoszenia)"),
         f("account.lessons.meeting1", "Spotkanie 50 min · {date}"),
         f("account.lessons.podcast", "Przy terminie: którego podcastu dotyczy lekcja · {podcast}"),
         f("account.lessons.pending", "Prośba o termin wysłana · {date}"),

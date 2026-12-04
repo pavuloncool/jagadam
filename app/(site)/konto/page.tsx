@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { formatMeeting, getLessonState } from "@/lib/lessons";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getPendingOffer, listUserOffers } from "@/lib/offers";
@@ -249,22 +249,6 @@ export default async function AccountPage({
                     )}
                   </li>
                 ))}
-              </ul>
-            </>
-          )}
-          {history.some((h) => h.reportUntil) && (
-            <>
-              <h3>{t("account.lessons.attentionTitle")}</h3>
-              <ul>
-                {history
-                  .filter((h) => h.reportUntil)
-                  .map((h) => (
-                    <li key={h.id} className="notice">
-                      <strong>{formatMeeting(h.meeting1_at)}</strong>
-                      {h.podcast && <> · {h.podcast}</>} ·{" "}
-                      <Link href={`/konto/zgloszenie/${h.id}`}>{t("history.report", { until: formatDateTime(h.reportUntil ?? 0) })}</Link>
-                    </li>
-                  ))}
               </ul>
             </>
           )}
