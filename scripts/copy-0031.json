@@ -1,0 +1,12 @@
+{
+  "_note": "Zakładki lekcji w Moje konto (4.12.2026). Teksty napisał Claude, właściciel poprawia.",
+  "copy": {
+    "copyAccount": {
+      "account.lessons.tabsLabel": "Lekcje",
+      "account.lessons.tabUpcoming": "Nadchodzące ({n})",
+      "account.lessons.tabHistory": "Historia ({n})",
+      "account.lessons.upcomingEmpty": "Nie masz teraz umówionych lekcji.",
+      "account.lessons.attentionTitle": "Do sprawdzenia"
+    }
+  }
+}

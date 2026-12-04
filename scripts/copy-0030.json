@@ -1,0 +1,85 @@
+{
+  "_note": "Historia lekcji i zgłoszenia per lekcja (4.12.2026): e-maile o lekcjach z {podcast} i {reportUrl}; teksty „Historia lekcji”. Teksty napisał Claude, właściciel poprawia.",
+  "copy": {
+    "copyAccount": {
+      "history.title": "Historia lekcji",
+      "history.empty": "Na razie brak zakończonych lekcji.",
+      "history.status.done": "odbyta",
+      "history.status.forfeited": "przepadła",
+      "history.status.cancelled_student": "anulowana przez Ciebie, wróciła do salda",
+      "history.status.cancelled_restored": "przywrócona do salda",
+      "history.status.cancelled_refund": "odwołana, zwrot pieniędzy",
+      "history.status.cancelled_other": "anulowana",
+      "history.event.booked": "Lekcja umówiona",
+      "history.event.rescheduled": "Zmiana terminu",
+      "history.event.cancelled_student": "Anulowanie przez kursanta (co najmniej 12 h przed lekcją)",
+      "history.event.cancelled_admin": "Anulowanie przez lektora",
+      "history.event.forfeited_late_cancel": "Anulowanie mniej niż 12 h przed lekcją, lekcja przepadła",
+      "history.event.forfeited_no_show": "Nieobecność kursanta, lekcja przepadła",
+      "history.event.forfeited": "Lekcja przepadła",
+      "history.event.done": "Lekcja rozliczona jako odbyta",
+      "history.event.tutor_cancelled": "Odwołana przez lektora",
+      "history.event.conflict_cancelled": "Termin zajęty w kalendarzu lektora, lekcja odwołana",
+      "history.event.restored": "Lekcja przywrócona do salda",
+      "history.event.refund": "Zwrot pieniędzy za lekcję",
+      "history.event.claim_opened": "Zgłoszenie złożone",
+      "history.event.claim_accepted": "Zgłoszenie uznane",
+      "history.event.claim_rejected": "Zgłoszenie odrzucone",
+      "history.actor.student": "kursant",
+      "history.actor.admin": "lektor",
+      "history.actor.tutor": "lektor",
+      "history.actor.cron": "system",
+      "history.actor.system": "system",
+      "history.report": "Zgłoś problem z tą lekcją (do {until})",
+      "history.reported": "Zgłoszenie: {status}",
+      "history.claimLink": "Otwórz zgłoszenie"
+    },
+    "copyReport": {
+      "account.report.forfeitedTitle": "Lekcja zapisana jako przepadła",
+      "account.report.forfeitedLine": "Lekcja {date} (podcast: {podcast}) jest zapisana jako przepadła. Jeśli lekcja się odbyła albo przepadek jest błędem, opisz to poniżej.",
+      "account.report.forfeitedSubmit": "Zgłoś błąd w zapisie lekcji"
+    }
+  },
+  "email": {
+    "emailTemplate-booking-forfeited": {
+      "key": "booking.forfeited",
+      "subject": "Lekcja {date} przepadła",
+      "body": "Cześć {name},\n\nlekcja {date} (podcast: {podcast}) została anulowana na mniej niż 12 godzin przed terminem, więc zgodnie z regulaminem przepadła.\n\nJeśli to pomyłka albo lekcja się odbyła, zgłoś to do {until} ({hours} godziny) w „Moje konto”:\n{reportUrl}\n\nPozostałe lekcje:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-noShow": {
+      "key": "booking.noShow",
+      "subject": "Lekcja {date} przepadła (nieobecność)",
+      "body": "Cześć {name},\n\nczekałem na Ciebie {late} minut, ale lekcja {date} (podcast: {podcast}) się nie odbyła. Zgodnie z regulaminem lekcja przepadła.\n\nJeśli to pomyłka, zgłoś ją do {until} ({hours} godziny) pod tym linkiem (zgłoszenie dotyczy tej jednej lekcji):\n{reportUrl}\n\nHistoria Twoich lekcji:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-settled": {
+      "key": "booking.settled",
+      "subject": "Lekcja {date} rozliczona",
+      "body": "Cześć {name},\n\nlekcja {date} (podcast: {podcast}) została rozliczona jako odbyta.\n\nJeśli lekcja się nie odbyła, zgłoś to do {until} ({hours} godziny):\n{reportUrl}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-restored": {
+      "key": "booking.restored",
+      "subject": "Lekcja {date} wróciła do salda",
+      "body": "Cześć {name},\n\nprzywróciłem lekcję {date} (podcast: {podcast}) do Twojego salda. Możesz umówić nowy termin w „Moje konto”:\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-tutorCancelled": {
+      "key": "booking.tutorCancelled",
+      "subject": "Odwołana lekcja {date}: wybierz nowy termin",
+      "body": "Cześć {name},\n\nprzepraszam, muszę odwołać lekcję {date} (podcast: {podcast}). Lekcja nie przepada.\n\nW „Moje konto” wybierz nowy termin. Jeśli lekcja pochodzi z zakupu, możesz zamiast tego wybrać zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności lekcji stoi w miejscu.\n{choiceUrl}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-booking-conflictCancelled": {
+      "key": "booking.conflictCancelled",
+      "subject": "Termin {date} jest już zajęty: wybierz nowy",
+      "body": "Cześć {name},\n\ndziękujemy za zakup. Niestety termin {date} (podcast: {podcast}) zajął się w kalendarzu lektora w czasie Twojej płatności. Lekcja nie przepada.\n\nW „Moje konto” wybierz nowy termin albo zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności lekcji stoi w miejscu.\n{choiceUrl}\n\nPrzepraszamy za kłopot.\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-claim-received-lesson": {
+      "key": "claim.received.lesson",
+      "subject": "Zgłoszenie lekcji {lesson} przyjęte",
+      "body": "Cześć {name},\n\nprzyjęliśmy Twoje zgłoszenie dotyczące lekcji {lesson} (podcast: {podcast}; w systemie zapisana jako: {lessonStatus}). Odpowiemy do {due}.\n\nTwoja wiadomość:\n{message}\n\n{url}\n\nPaweł Kuligowski\nJagadam"
+    },
+    "emailTemplate-claim-admin-lesson": {
+      "key": "claim.admin.lesson",
+      "subject": "Zgłoszenie: lekcja się nie odbyła ({name})",
+      "body": "{name} ({email}) zgłasza problem z lekcją {lesson}, podcast: {podcast}. W systemie lekcja jest zapisana jako: {lessonStatus}.\n\nWiadomość:\n{message}\n\nOdpowiedź do {due}:\n{url}"
+    }
+  }
+}

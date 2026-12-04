@@ -3,6 +3,7 @@ import { listClaims } from "@/lib/claims";
 import { formatDateTime } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
 import { messageKey } from "@/lib/messages";
+import { podcastLabels } from "@/lib/ownedPodcasts";
 import { getT } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 import { decide } from "./actions";
@@ -18,6 +19,7 @@ export default async function AdminClaims({ searchParams }: { searchParams: Prom
   const error = messageKey(sp.error, ["admin.claims."]);
   const closed = sp.zamkniete === "1";
   const [t, claims] = await Promise.all([getT(), listClaims({ status: closed ? "closed" : "open" })]);
+  const labels = await podcastLabels(claims.map((c) => c.podcast_id));
   const now = Math.floor(Date.now() / 1000);
 
   return (
@@ -42,7 +44,13 @@ export default async function AdminClaims({ searchParams }: { searchParams: Prom
             <strong>{t(`admin.claims.kind.${c.kind}`)}</strong> ·{" "}
             <Link href={`/admin/uzytkownicy/${c.user_id}#zgloszenia`}>{c.name}</Link> ({c.email}) · {formatDateTime(c.created_at)}
           </p>
-          {c.meeting1_at && <p>{t("admin.claims.lesson", { date: formatMeeting(c.meeting1_at) })}</p>}
+          {c.meeting1_at && (
+            <p>
+              {t("admin.claims.lesson", { date: formatMeeting(c.meeting1_at) })}
+              {c.podcast_id && <> · {labels.get(c.podcast_id) ?? c.podcast_id}</>}
+              {c.booking_status && ["done", "forfeited"].includes(c.booking_status) && <> · {t(`history.status.${c.booking_status}`)}</>}
+            </p>
+          )}
           {c.product_type && (
             <p>
               {t("admin.claims.purchaseLine", {

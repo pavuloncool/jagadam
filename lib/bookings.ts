@@ -3,6 +3,7 @@ import { CANCEL_NOTICE_SEC, getSettings, releaseStaleHoldsStmt } from "@/lib/cal
 import { syncCalendars } from "@/lib/calendarSync";
 import { sendTemplateEmail } from "@/lib/email";
 import { formatDateTime } from "@/lib/format";
+import { recordEvent, type LessonActor } from "@/lib/lessonEvents";
 import { formatMeeting } from "@/lib/lessons";
 import { bookingLines, podcastLabels } from "@/lib/ownedPodcasts";
 import { getUser } from "@/lib/purchases";
@@ -33,6 +34,7 @@ export type BookingRow = {
   cancel_reason: string | null;
   tutor_cancelled_at: number | null;
   settled_at: number | null;
+  decided_at: number | null;
   refund_attempts: number;
   refund_alerted_at: number | null;
 };
@@ -74,13 +76,15 @@ export async function getBooking(id: number) {
 }
 
 /** Zużycie lekcji z salda z wpisem w historii (jeden batch; `kind`: used albo forfeited). */
-function useStmts(userId: string, kind: "used" | "forfeited") {
+function useStmts(userId: string, kind: "used" | "forfeited", bookingId: number) {
   return [
     env.DB.prepare(
       `UPDATE lesson_balance SET lessons_used = lessons_used + 1, updated_at = unixepoch()
        WHERE user_id = ? AND lessons_used < lessons_total AND changes() = 1`,
     ).bind(userId),
-    env.DB.prepare(`INSERT INTO lesson_ledger (user_id, kind, delta_used) SELECT ?, '${kind}', 1 WHERE changes() = 1`).bind(userId),
+    env.DB.prepare(
+      `INSERT INTO lesson_ledger (user_id, kind, delta_used, booking_id) SELECT ?, '${kind}', 1, ? WHERE changes() = 1`,
+    ).bind(userId, bookingId),
   ];
 }
 
@@ -91,7 +95,7 @@ function forfeitStmts(b: BookingRow, statusFrom: string) {
       `UPDATE lesson_requests SET status = 'forfeited', decided_at = unixepoch(), notified_at = unixepoch(), updated_at = unixepoch()
        WHERE id = ? AND status = ?`,
     ).bind(b.id, statusFrom),
-    ...useStmts(b.user_id, "forfeited"),
+    ...useStmts(b.user_id, "forfeited", b.id),
   ];
 }
 
@@ -107,16 +111,18 @@ export async function cancelByStudent(userId: string, id: number): Promise<Cance
   const early = b.start_ts - now() >= CANCEL_NOTICE_SEC;
   if (early) {
     const res = await env.DB.prepare(
-      `UPDATE lesson_requests SET status = 'cancelled', decided_at = unixepoch(), updated_at = unixepoch()
+      `UPDATE lesson_requests SET status = 'cancelled', cancel_reason = 'student', decided_at = unixepoch(), updated_at = unixepoch()
        WHERE id = ? AND status = ?`,
     )
       .bind(id, b.status)
       .run();
     if (res.meta.changes !== 1) return "none";
+    await recordEvent({ bookingId: id, userId, kind: "cancelled_student", actor: "student", actorUserId: userId });
   } else {
     const [res] = await env.DB.batch(forfeitStmts(b, b.status));
     if (res.meta.changes !== 1) return "none";
-    waitUntil(notifyStudent("booking.forfeited", b, { date: formatMeeting(b.meeting1_at) }).catch(log));
+    await recordEvent({ bookingId: id, userId, kind: "forfeited_late_cancel", actor: "student", actorUserId: userId });
+    waitUntil(notifyStudent("booking.forfeited", b, { date: formatMeeting(b.meeting1_at), ...reportVars() }).catch(log));
   }
   syncSoon();
   waitUntil(notifyAdmin(early ? "admin.bookingCancelled" : "admin.bookingForfeited", b).catch(log));
@@ -124,13 +130,16 @@ export async function cancelByStudent(userId: string, id: number): Promise<Cance
 }
 
 /** Nieobecność kursanta (lektor czekał LATE_GRACE_MIN): lekcja przepada, e-mail do kursanta od razu. */
-export async function markNoShow(id: number) {
+export async function markNoShow(id: number, by: { userId?: string } = {}) {
   const b = await getBooking(id);
   if (!b || b.status !== "scheduled") return false;
   const [res] = await env.DB.batch(forfeitStmts(b, "scheduled"));
   if (res.meta.changes !== 1) return false;
+  await recordEvent({ bookingId: id, userId: b.user_id, kind: "forfeited_no_show", actor: "admin", actorUserId: by.userId });
   syncSoon();
-  waitUntil(notifyStudent("booking.noShow", b, { date: formatMeeting(b.meeting1_at), late: env.LATE_GRACE_MIN }).catch(log));
+  waitUntil(
+    notifyStudent("booking.noShow", b, { date: formatMeeting(b.meeting1_at), late: env.LATE_GRACE_MIN, ...reportVars() }).catch(log),
+  );
   return true;
 }
 
@@ -140,7 +149,7 @@ export async function markNoShow(id: number) {
  * Rozliczenie lekcji (automatyczne z crona albo „Odbyta” w panelu): status done, lekcja zużyta, e-mail
  * `booking.settled` z linkiem do zgłoszenia problemu (REPORT_WINDOW_HOURS). Zwraca false, gdy już rozliczona.
  */
-export async function settleBooking(id: number) {
+export async function settleBooking(id: number, by: { userId?: string } = {}) {
   const b = await getBooking(id);
   if (!b || b.status !== "scheduled") return false;
   const [res] = await env.DB.batch([
@@ -149,9 +158,16 @@ export async function settleBooking(id: number) {
          notified_at = unixepoch(), updated_at = unixepoch()
        WHERE id = ? AND status = 'scheduled'`,
     ).bind(id),
-    ...useStmts(b.user_id, "used"),
+    ...useStmts(b.user_id, "used", b.id),
   ]);
   if (res.meta.changes !== 1) return false;
+  await recordEvent({
+    bookingId: id,
+    userId: b.user_id,
+    kind: "done",
+    actor: by.userId ? "admin" : "cron",
+    actorUserId: by.userId,
+  });
   const until = now() + reportWindowSec();
   waitUntil(
     notifyStudent("booking.settled", b, {
@@ -166,8 +182,20 @@ export async function settleBooking(id: number) {
 
 export const reportWindowSec = () => (Number(env.REPORT_WINDOW_HOURS) || 72) * 3600;
 
+/** Zmienne e-maili o przepadku/przywróceniu: link do zgłoszenia tej jednej lekcji i termin (od teraz). */
+function reportVars() {
+  return { until: formatDateTime(now() + reportWindowSec()), hours: env.REPORT_WINDOW_HOURS };
+}
+
+/** Moment, od którego liczy się okno zgłoszenia: rozliczenie (odbyta) albo przepadek. */
+export const reportBase = (b: Pick<BookingRow, "status" | "settled_at" | "decided_at">) =>
+  b.status === "done" ? b.settled_at : b.status === "forfeited" ? b.decided_at : null;
+
 /** Przywrócenie lekcji (wyjątek na uznanie lektora): przepadła albo rozliczona lekcja wraca do salda. */
-export async function restoreLesson(id: number, opts: { silent?: boolean } = {}) {
+export async function restoreLesson(
+  id: number,
+  opts: { silent?: boolean; actor?: LessonActor; actorUserId?: string; note?: string } = {},
+) {
   const b = await getBooking(id);
   if (!b || !["forfeited", "done"].includes(b.status)) return false;
   const [res] = await env.DB.batch([
@@ -179,9 +207,20 @@ export async function restoreLesson(id: number, opts: { silent?: boolean } = {})
       `UPDATE lesson_balance SET lessons_used = lessons_used - 1, updated_at = unixepoch()
        WHERE user_id = ? AND lessons_used > 0 AND changes() = 1`,
     ).bind(b.user_id),
-    env.DB.prepare("INSERT INTO lesson_ledger (user_id, kind, delta_used) SELECT ?, 'restored', -1 WHERE changes() = 1").bind(b.user_id),
+    env.DB.prepare("INSERT INTO lesson_ledger (user_id, kind, delta_used, booking_id) SELECT ?, 'restored', -1, ? WHERE changes() = 1").bind(
+      b.user_id,
+      id,
+    ),
   ]);
   if (res.meta.changes !== 1) return false;
+  await recordEvent({
+    bookingId: id,
+    userId: b.user_id,
+    kind: "restored",
+    actor: opts.actor ?? "admin",
+    actorUserId: opts.actorUserId,
+    note: opts.note ?? null,
+  });
   // silent: decyzję w sprawie zgłoszenia kursant dostaje osobnym e-mailem (lib/claims.ts).
   if (!opts.silent) waitUntil(notifyStudent("booking.restored", b, { date: formatMeeting(b.meeting1_at) }).catch(log));
   return true;
@@ -194,7 +233,7 @@ export async function restoreLesson(id: number, opts: { silent?: boolean } = {})
  * Lekcja nie przepada: czeka na wybór kursanta w „Moje konto” (nowy termin albo zwrot), okno zakupu jest
  * wstrzymane od tej chwili. Kursant dostaje e-mail; przy kolizji (system) także lektor.
  */
-export async function cancelByTutor(id: number, reason: TutorCancelReason) {
+export async function cancelByTutor(id: number, reason: TutorCancelReason, by: { userId?: string } = {}) {
   const b = await getBooking(id);
   if (!b || !["pending", "scheduled"].includes(b.status)) return false;
   const res = await env.DB.prepare(
@@ -205,6 +244,14 @@ export async function cancelByTutor(id: number, reason: TutorCancelReason) {
     .bind(reason, id, b.status)
     .run();
   if (res.meta.changes !== 1) return false;
+  await recordEvent({
+    bookingId: id,
+    userId: b.user_id,
+    kind: reason === "conflict" ? "conflict_cancelled" : "tutor_cancelled",
+    actor: reason === "conflict" ? "system" : "admin",
+    actorUserId: by.userId,
+    note: reason === "tutor_absent" ? "tutor_absent" : null,
+  });
   syncSoon();
   waitUntil(
     notifyStudent(reason === "conflict" ? "booking.conflictCancelled" : "booking.tutorCancelled", b, {
@@ -292,14 +339,21 @@ export async function bookingsCron() {
 
 export async function notifyStudent(
   key: string,
-  b: { user_id: string; podcast_id?: string | null },
+  b: { id?: number; user_id: string; podcast_id?: string | null },
   vars: Record<string, string | number>,
 ) {
   const user = await getUser(b.user_id);
   if (!user) return;
   // Którego podcastu dotyczy lekcja („P-007 · Tytuł”), jak w e-mailach do admina; „—” w starych rezerwacjach.
   const podcast = b.podcast_id ? ((await podcastLabels([b.podcast_id])).get(b.podcast_id) ?? b.podcast_id) : "—";
-  await sendTemplateEmail(key, user.email, { name: user.name, url: url("/konto#lekcje"), late: env.LATE_GRACE_MIN, podcast, ...vars });
+  await sendTemplateEmail(key, user.email, {
+    name: user.name,
+    url: url(b.id ? `/konto#lekcja-${b.id}` : "/konto#lekcje"),
+    reportUrl: b.id ? url(`/konto/zgloszenie/${b.id}`) : url("/konto#lekcje"),
+    late: env.LATE_GRACE_MIN,
+    podcast,
+    ...vars,
+  });
 }
 
 export async function notifyAdmin(

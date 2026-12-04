@@ -71,14 +71,14 @@ export async function deleteException(id: number) {
  * wybiera w „Moje konto” nowy termin albo zwrot za tę lekcję; okno zakupu wstrzymane do wyboru.
  */
 export async function tutorCancel(id: number, reason: TutorCancelReason) {
-  await assertAdmin();
-  const ok = await cancelByTutor(id, reason === "tutor_absent" ? "tutor_absent" : "tutor");
+  const admin = await assertAdmin();
+  const ok = await cancelByTutor(id, reason === "tutor_absent" ? "tutor_absent" : "tutor", { userId: admin.user.id });
   redirect(back(ok ? { ok: "admin.calendar.tutorCancelled" } : { error: "admin.calendar.errState" }));
 }
 
 /** Nieobecność kursanta (lektor czekał LATE_GRACE_MIN): lekcja przepada, kursant dostaje e-mail od razu. */
 export async function noShow(id: number) {
-  await assertAdmin();
-  const ok = await markNoShow(id);
+  const admin = await assertAdmin();
+  const ok = await markNoShow(id, { userId: admin.user.id });
   redirect(back(ok ? { ok: "admin.calendar.noShowDone" } : { error: "admin.calendar.errState" }));
 }

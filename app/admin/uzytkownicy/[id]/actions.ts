@@ -6,7 +6,7 @@ import { assertAdmin } from "@/lib/admin";
 import { CAN_SCHEDULE_SQL, isMeetingTime } from "@/lib/lessons";
 import { fromWarsaw } from "@/lib/tz";
 import { ownsPodcast } from "@/lib/ownedPodcasts";
-import { cancelByTutor, getBooking, restoreLesson, settleBooking, syncSoon } from "@/lib/bookings";
+import { cancelByTutor, getBooking, markNoShow, restoreLesson, settleBooking, syncSoon } from "@/lib/bookings";
 import { openClaim } from "@/lib/claims";
 import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 import { isLevel } from "@/lib/level";
@@ -142,9 +142,9 @@ export async function scheduleLesson(userId: string, requestId: number | null, f
  * „Odbyta” przed automatycznym rozliczeniem: to samo co cron (lekcja zużyta, e-mail z 72 h na zgłoszenie problemu).
  */
 export async function completeLesson(userId: string, requestId: number) {
-  await assertAdmin();
+  const admin = await assertAdmin();
   const b = await getBooking(requestId);
-  const ok = b?.user_id === userId && (await settleBooking(requestId));
+  const ok = b?.user_id === userId && (await settleBooking(requestId, { userId: admin.user.id }));
   redirect(back(userId, ok ? { ok: "admin.lessons.used" } : { error: "admin.lessons.errNone" }));
 }
 
@@ -153,11 +153,11 @@ export async function completeLesson(userId: string, requestId: number) {
  * okno wstrzymane). Stara prośba o termin: anulowana, lekcja wraca do salda.
  */
 export async function cancelLessonRequest(userId: string, requestId: number) {
-  await assertAdmin();
+  const admin = await assertAdmin();
   const b = await getBooking(requestId);
   if (!b || b.user_id !== userId) redirect(back(userId, { error: "admin.lessons.errNone" }));
   if (b.status === "scheduled" || b.status === "pending") {
-    const ok = await cancelByTutor(requestId, "tutor");
+    const ok = await cancelByTutor(requestId, "tutor", { userId: admin.user.id });
     redirect(back(userId, ok ? { ok: "admin.schedule.tutorCancelled" } : { error: "admin.lessons.errNone" }));
   }
   await env.DB.prepare(
@@ -169,11 +169,19 @@ export async function cancelLessonRequest(userId: string, requestId: number) {
   redirect(back(userId, { ok: "admin.schedule.cancelled" }));
 }
 
+/** Nieobecność kursanta (lekcja się zaczęła, lektor czekał): lekcja przepada, kursant dostaje e-mail od razu. */
+export async function noShowLesson(userId: string, requestId: number) {
+  const admin = await assertAdmin();
+  const b = await getBooking(requestId);
+  const ok = b?.user_id === userId && b.status === "scheduled" && (await markNoShow(requestId, { userId: admin.user.id }));
+  redirect(back(userId, ok ? { ok: "admin.calendar.noShowDone" } : { error: "admin.calendar.errState" }));
+}
+
 /** „Przywróć lekcję”: przepadła albo rozliczona lekcja wraca do salda (wyjątek na uznanie lektora). */
 export async function restoreLessonAction(userId: string, requestId: number) {
-  await assertAdmin();
+  const admin = await assertAdmin();
   const b = await getBooking(requestId);
-  const ok = b?.user_id === userId && (await restoreLesson(requestId));
+  const ok = b?.user_id === userId && (await restoreLesson(requestId, { actorUserId: admin.user.id }));
   redirect(back(userId, ok ? { ok: "admin.lessons.restored" } : { error: "admin.lessons.errNone" }));
 }
 

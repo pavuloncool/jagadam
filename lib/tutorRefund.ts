@@ -1,6 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { getBooking, notifyStudent, syncSoon, type BookingRow } from "@/lib/bookings";
 import { openClaim } from "@/lib/claims";
+import { recordEvent } from "@/lib/lessonEvents";
 import { sendTemplateEmail } from "@/lib/email";
 import { formatDate } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
@@ -83,6 +84,7 @@ export async function refundTutorCancelled(userId: string, bookingId: number): P
     console.error("[refund] zapis w D1 nieudany, dokończy webhook", purchaseId, refundId, e),
   );
   await env.DB.prepare("UPDATE lesson_requests SET cancel_reason = 'refund', updated_at = unixepoch() WHERE id = ?").bind(bookingId).run();
+  await recordEvent({ bookingId, userId, kind: "refund", actor: "student", actorUserId: userId, note: `purchase:${purchaseId}` });
   syncSoon();
 
   let code: { code: string; expires: number } | null = null;

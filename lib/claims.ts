@@ -1,9 +1,12 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { getBooking, reportWindowSec, restoreLesson } from "@/lib/bookings";
+import { getBooking, reportBase, reportWindowSec, restoreLesson } from "@/lib/bookings";
+import { recordEvent } from "@/lib/lessonEvents";
 import { sendTemplateEmail } from "@/lib/email";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { formatMeeting } from "@/lib/lessons";
+import { podcastLabels } from "@/lib/ownedPodcasts";
 import { getUser, productName } from "@/lib/purchases";
+import { getT } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 
 /**
@@ -64,15 +67,30 @@ export async function openClaim(c: {
     .bind(c.userId, c.kind, c.bookingId ?? null, c.purchaseId ?? null, message, responseSec())
     .first<{ id: number }>();
   if (!row) return null;
+  if (c.kind === "lesson" && c.bookingId) {
+    await recordEvent({
+      bookingId: c.bookingId,
+      userId: c.userId,
+      kind: "claim_opened",
+      actor: c.byAdmin ? "admin" : "student",
+      actorUserId: c.byAdmin ? null : c.userId,
+      note: `claim:${row.id}`,
+    });
+  }
   waitUntil(notifyNew(row.id, !!c.byAdmin).catch(log));
   return row.id;
 }
 
-/** Zgłoszenie „lekcja się nie odbyła”: tylko rozliczona lekcja kursanta, w REPORT_WINDOW_HOURS od rozliczenia. */
+/**
+ * Zgłoszenie dotyczące jednej lekcji: rozliczonej („lekcja się nie odbyła”) albo przepadłej („lekcja się odbyła,
+ * a zapisano przepadek/nieobecność”). Okno REPORT_WINDOW_HOURS od rozliczenia albo od przepadku (`reportBase`).
+ * Jedno zgłoszenie na rezerwację (indeks claims_lesson_once_idx).
+ */
 export async function reportLesson(userId: string, bookingId: number, message: string | null) {
   const b = await getBooking(bookingId);
-  if (!b || b.user_id !== userId || b.status !== "done" || !b.settled_at) return "none" as const;
-  if (Date.now() / 1000 > b.settled_at + reportWindowSec()) return "late" as const;
+  const base = b ? reportBase(b) : null;
+  if (!b || b.user_id !== userId || !base) return "none" as const;
+  if (Date.now() / 1000 > base + reportWindowSec()) return "late" as const;
   const id = await openClaim({ userId, kind: "lesson", bookingId, purchaseId: b.purchase_id, message });
   return id ? ("done" as const) : ("duplicate" as const);
 }
@@ -103,7 +121,7 @@ export async function requestGoodwill(userId: string, purchaseId: number, messag
  * (goodwill, refund, reklamacja) lektor robi przyciskiem „Zwrot z mojej winy” w karcie kursanta, a tu zamyka sprawę.
  * Kursant dostaje e-mail z decyzją i uzasadnieniem.
  */
-export async function decideClaim(id: number, accept: boolean, note: string | null) {
+export async function decideClaim(id: number, accept: boolean, note: string | null, adminId?: string) {
   const c = await env.DB.prepare("SELECT * FROM claims WHERE id = ?").bind(id).first<Claim>();
   if (!c || c.status !== "open") return false;
   const res = await env.DB.prepare(
@@ -112,7 +130,17 @@ export async function decideClaim(id: number, accept: boolean, note: string | nu
     .bind(accept ? "accepted" : "rejected", note?.trim().slice(0, MAX_MESSAGE) || null, id)
     .run();
   if (res.meta.changes !== 1) return false;
-  if (accept && c.kind === "lesson" && c.booking_id) await restoreLesson(c.booking_id, { silent: true });
+  if (c.kind === "lesson" && c.booking_id) {
+    await recordEvent({
+      bookingId: c.booking_id,
+      userId: c.user_id,
+      kind: accept ? "claim_accepted" : "claim_rejected",
+      actor: "admin",
+      actorUserId: adminId,
+      note: `claim:${id}`,
+    });
+    if (accept) await restoreLesson(c.booking_id, { silent: true, actorUserId: adminId, note: `claim:${id}` });
+  }
   waitUntil(notifyDecision(c, accept, note).catch(log));
   return true;
 }
@@ -127,7 +155,7 @@ export async function listClaims(filter: { userId?: string; status?: "open" | "c
   if (filter.status === "open") where.push("c.status = 'open'");
   if (filter.status === "closed") where.push("c.status != 'open'");
   const { results } = await env.DB.prepare(
-    `SELECT c.*, u.name, u.email, r.meeting1_at, p.product_type, p.created_at AS purchase_at, p.amount_pln
+    `SELECT c.*, u.name, u.email, r.meeting1_at, r.status AS booking_status, r.podcast_id, p.product_type, p.created_at AS purchase_at, p.amount_pln
      FROM claims c JOIN users u ON u.id = c.user_id
      LEFT JOIN lesson_requests r ON r.id = c.booking_id
      LEFT JOIN purchases p ON p.id = c.purchase_id
@@ -140,6 +168,8 @@ export async function listClaims(filter: { userId?: string; status?: "open" | "c
         name: string;
         email: string;
         meeting1_at: string | null;
+        booking_status: string | null;
+        podcast_id: string | null;
         product_type: string | null;
         purchase_at: number | null;
         amount_pln: number | null;
@@ -169,6 +199,8 @@ export async function claimsCron() {
 async function claimVars(c: Claim) {
   const user = await getUser(c.user_id);
   const b = c.booking_id ? await getBooking(c.booking_id) : null;
+  const t = await getT();
+  const podcast = b?.podcast_id ? ((await podcastLabels([b.podcast_id])).get(b.podcast_id) ?? b.podcast_id) : "—";
   const p = c.purchase_id
     ? await env.DB.prepare("SELECT product_type, created_at, amount_pln FROM purchases WHERE id = ?")
         .bind(c.purchase_id)
@@ -181,6 +213,8 @@ async function claimVars(c: Claim) {
       email: user?.email ?? "",
       kind: c.kind,
       lesson: b?.meeting1_at ? formatMeeting(b.meeting1_at) : "—",
+      podcast,
+      lessonStatus: b && ["done", "forfeited"].includes(b.status) ? t(`history.status.${b.status}`) : "—",
       purchase: p ? `${await productName(p.product_type)}, ${formatDate(p.created_at)}, ${formatPLN(p.amount_pln)}` : "—",
       message: c.message ?? "—",
       due: formatDateTime(c.due_at),

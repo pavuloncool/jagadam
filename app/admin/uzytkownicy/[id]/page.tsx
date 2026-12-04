@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
+import LessonHistory from "@/app/_components/LessonHistory";
+import { listLessonHistory } from "@/lib/lessonHistory";
 import { getAllPodcasts, getT, pick, type T } from "@/lib/sanity";
 import { formatPLN } from "@/lib/stripe";
 import { formatMeeting, getLessonState, type LessonRow } from "@/lib/lessons";
@@ -10,6 +12,7 @@ import {
   addComplaint,
   cancelLessonRequest,
   completeLesson,
+  noShowLesson,
   restoreLessonAction,
   giftLessons,
   giftPodcast,
@@ -165,10 +168,11 @@ export default async function AdminUser({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; anuluj?: string; zmien?: string; termin?: string; przywroc?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; anuluj?: string; zmien?: string; termin?: string; przywroc?: string; nieobecnosc?: string; lekcje?: string }>;
 }) {
   const { id } = await params;
-  const { error, ok, anuluj, zmien, termin, przywroc } = await searchParams;
+  const { error, ok, anuluj, zmien, termin, przywroc, nieobecnosc, lekcje: lekcjeTab } = await searchParams;
+  const showHistory = lekcjeTab === "historia" || !!przywroc;
   const user = await env.DB.prepare(
     `SELECT id, name, email, emailVerified, role, marketingConsent, termsVersionAccepted, privacyVersionAccepted,
             createdAt, lastLoginAt, level, levelDeclaredAt, levelVerifiedAt FROM users WHERE id = ?`,
@@ -204,10 +208,11 @@ export default async function AdminUser({
         dispute_status: string | null;
       }>(),
     env.DB.prepare(
-      `SELECT l.id, l.kind, l.delta_total, l.delta_used, l.created_at, l.purchase_id,
-              p.product_type
+      `SELECT l.id, l.kind, l.delta_total, l.delta_used, l.created_at, l.purchase_id, l.booking_id,
+              p.product_type, r.meeting1_at AS booking_at, r.podcast_id AS booking_podcast
        FROM lesson_ledger l
        LEFT JOIN purchases p ON p.id = l.purchase_id
+       LEFT JOIN lesson_requests r ON r.id = l.booking_id
        WHERE l.user_id = ? ORDER BY l.created_at DESC, l.id DESC`,
     )
       .bind(id)
@@ -218,19 +223,16 @@ export default async function AdminUser({
         delta_used: number;
         created_at: number;
         purchase_id: number | null;
+        booking_id: number | null;
         product_type: string | null;
+        booking_at: string | null;
+        booking_podcast: string | null;
       }>(),
     getLessonState(id),
     allocateGrants(env.DB, id),
     getOpenLevelRequest(id),
-    // Rozliczone i przepadłe lekcje z ostatnich 90 dni: „Przywróć lekcję” (wyjątek na uznanie lektora).
-    env.DB.prepare(
-      `SELECT id, status, meeting1_at, podcast_id, settled_at, cancel_reason FROM lesson_requests
-       WHERE user_id = ? AND status IN ('done', 'forfeited') AND start_ts > unixepoch() - 90 * 86400
-       ORDER BY start_ts DESC`,
-    )
-      .bind(id)
-      .all<{ id: number; status: string; meeting1_at: string; podcast_id: string | null; settled_at: number | null }>(),
+    // Historia lekcji (odbyte, przepadłe, anulowane) ze zdarzeniami; „Przywróć lekcję” przy odbytych i przepadłych.
+    listLessonHistory(id, 100),
     listClaims({ userId: id }),
   ]);
   // Wycena „Zwrot za niewykorzystane” dla zakupów, przy których to możliwe.
@@ -355,6 +357,18 @@ export default async function AdminUser({
               >
                 <input type="hidden" name="meeting1" value={termin} />
               </ConfirmBox>
+            ) : Number(nieobecnosc) === r.id ? (
+              <ConfirmBox
+                message={t("admin.calendar.confirmNoShow", {
+                  name: user.name,
+                  date: formatMeeting(r.meeting1_at ?? ""),
+                  late: Number(env.LATE_GRACE_MIN) || 10,
+                })}
+                confirmLabel={t("admin.common.confirm")}
+                cancelLabel={t("admin.common.dismiss")}
+                cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
+                action={noShowLesson.bind(null, id, r.id)}
+              />
             ) : Number(anuluj) === r.id ? (
               <ConfirmBox
                 message={t("admin.schedule.confirmCancel", { name: user.name, date: formatMeeting(r.meeting1_at ?? "") })}
@@ -370,6 +384,9 @@ export default async function AdminUser({
                   <form action={completeLesson.bind(null, id, r.id)}>
                     <button type="submit">{t("admin.schedule.complete")}</button>
                   </form>
+                  {r.start_ts !== null && r.start_ts <= Math.floor(Date.now() / 1000) && (
+                    <Link href={`/admin/uzytkownicy/${id}?nieobecnosc=${r.id}#lekcje`}>{t("admin.calendar.noShow")}</Link>
+                  )}
                   <Link href={`/admin/uzytkownicy/${id}?anuluj=${r.id}#lekcje`}>{t("admin.schedule.cancelScheduled")}</Link>
                 </div>
               </>
@@ -387,27 +404,39 @@ export default async function AdminUser({
             <p className="muted">{t("admin.schedule.tutorCancelledHint")}</p>
           </article>
         ))}
-        {past.results.length > 0 && (
+        <nav className="row" aria-label={t("account.lessons.tabsLabel")}>
+          {showHistory ? (
+            <Link href={`/admin/uzytkownicy/${id}#lekcje`}>{t("account.lessons.tabUpcoming", { n: lessons.scheduled.length })}</Link>
+          ) : (
+            <strong aria-current="page">{t("account.lessons.tabUpcoming", { n: lessons.scheduled.length })}</strong>
+          )}
+          {showHistory ? (
+            <strong aria-current="page">{t("account.lessons.tabHistory", { n: past.length })}</strong>
+          ) : (
+            <Link href={`/admin/uzytkownicy/${id}?lekcje=historia#lekcje`}>{t("account.lessons.tabHistory", { n: past.length })}</Link>
+          )}
+        </nav>
+        {showHistory && (
           <>
-            <h3>{t("admin.schedule.pastTitle")}</h3>
-            <ul>
-              {past.results.map((r) => (
-                <li key={r.id}>
-                  {formatMeeting(r.meeting1_at)} · {t(`admin.schedule.past.${r.status}`)} · {podcastLabel(r.podcast_id)}{" "}
-                  {Number(przywroc) === r.id ? (
-                    <ConfirmBox
-                      message={t("admin.schedule.confirmRestore", { name: user.name, date: formatMeeting(r.meeting1_at) })}
-                      confirmLabel={t("admin.common.confirm")}
-                      cancelLabel={t("admin.common.dismiss")}
-                      cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
-                      action={restoreLessonAction.bind(null, id, r.id)}
-                    />
-                  ) : (
-                    <Link href={`/admin/uzytkownicy/${id}?przywroc=${r.id}#lekcje`}>{t("admin.schedule.restore")}</Link>
-                  )}
-                </li>
-              ))}
-            </ul>
+        <h3>{t("history.title")}</h3>
+        <LessonHistory
+          rows={past}
+          t={t}
+          mode="admin"
+          extra={(r) =>
+            r.status === "cancelled" ? null : Number(przywroc) === r.id ? (
+              <ConfirmBox
+                message={t("admin.schedule.confirmRestore", { name: user.name, date: formatMeeting(r.meeting1_at) })}
+                confirmLabel={t("admin.common.confirm")}
+                cancelLabel={t("admin.common.dismiss")}
+                cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
+                action={restoreLessonAction.bind(null, id, r.id)}
+              />
+            ) : (
+              <Link href={`/admin/uzytkownicy/${id}?przywroc=${r.id}#lekcje`}>{t("admin.schedule.restore")}</Link>
+            )
+          }
+        />
           </>
         )}
         {total - used - lessons.scheduled.length > 0 && (
@@ -538,10 +567,16 @@ export default async function AdminUser({
             <tbody>
               {ledger.results.map((l) => (
                 <tr key={l.id}>
-                  <td>{formatDate(l.created_at)}</td>
+                  <td>{formatDateTime(l.created_at)}</td>
                   <td>
                     {t(`admin.ledger.kind.${l.kind}`)}
                     {l.product_type && ` · ${t(`admin.product.${l.product_type}`)} (#${l.purchase_id})`}
+                    {l.booking_id && l.booking_at && (
+                      <>
+                        {" "}
+                        · <a href={`#lekcja-${l.booking_id}`}>#{l.booking_id}</a> {formatMeeting(l.booking_at)} · {podcastLabel(l.booking_podcast)}
+                      </>
+                    )}
                   </td>
                   <td>
                     {l.delta_total !== 0 && t("admin.ledger.deltaTotal", { n: l.delta_total > 0 ? `+${l.delta_total}` : l.delta_total })}

@@ -1,18 +1,18 @@
 import { env } from "cloudflare:workers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { formatMeeting, getLessonState } from "@/lib/lessons";
 import { messageKey, VERIFY_LINK_ERROR } from "@/lib/messages";
 import { getPendingOffer, listUserOffers } from "@/lib/offers";
 import { getUserLevel, LEVELS } from "@/lib/level";
 import { getOpenLevelRequest } from "@/lib/levelRequests";
 import { CANCEL_NOTICE_SEC } from "@/lib/lessonStatus";
-import { reportWindowSec } from "@/lib/bookings";
+import { listLessonHistory } from "@/lib/lessonHistory";
+import LessonHistory from "@/app/_components/LessonHistory";
 import { goodwillPurchases, listClaims } from "@/lib/claims";
 import { listExtensions } from "@/lib/extension";
 import { productName } from "@/lib/purchases";
-import { formatDateTime } from "@/lib/format";
 import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { podcastLabels } from "@/lib/ownedPodcasts";
 import { withdrawLinks } from "@/lib/refunds";
@@ -25,11 +25,12 @@ import ConfirmBox from "@/app/_components/ConfirmBox";
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string; anuluj?: string; zwrot?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; anuluj?: string; zwrot?: string; lekcje?: string }>;
 }) {
   const session = await getSession();
   if (!session) redirect("/logowanie");
   const params = await searchParams;
+  const tab = params.lekcje === "historia" ? "historia" : "nadchodzace";
   const ok = messageKey(params.ok, ["account."]);
   const error = messageKey(params.error, ["account."], VERIFY_LINK_ERROR);
   // Komunikaty prośby o termin pokazujemy przy lekcjach, resztę na górze strony.
@@ -38,7 +39,7 @@ export default async function AccountPage({
   const isClaimMsg = (k?: string) => !!k?.startsWith("account.goodwill.") || !!k?.startsWith("account.complaint.");
   const isLevelMsg = (k?: string) => !!k?.startsWith("account.level.") || !!k?.startsWith("account.levelRequest.");
 
-  const [ents, lessons, userRow, offers, pending, level, levelRequest, settled, extensions, goodwill, claims, paidCount] = await Promise.all([
+  const [ents, lessons, userRow, offers, pending, level, levelRequest, history, extensions, goodwill, claims, paidCount] = await Promise.all([
     env.DB.prepare("SELECT podcast_id, source FROM entitlements WHERE user_id = ? ORDER BY created_at")
       .bind(session.user.id)
       .all<{ podcast_id: string; source: string }>(),
@@ -50,15 +51,8 @@ export default async function AccountPage({
     getPendingOffer(session.user.id, session.user.email),
     getUserLevel(session.user.id),
     getOpenLevelRequest(session.user.id),
-    // Lekcje rozliczone w ostatnich 72 h bez zgłoszenia: link „Lekcja się nie odbyła”.
-    env.DB.prepare(
-      `SELECT r.id, r.meeting1_at, r.settled_at FROM lesson_requests r
-       WHERE r.user_id = ? AND r.status = 'done' AND r.settled_at > unixepoch() - ?
-         AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.booking_id = r.id AND c.kind = 'lesson')
-       ORDER BY r.start_ts DESC`,
-    )
-      .bind(session.user.id, reportWindowSec())
-      .all<{ id: number; meeting1_at: string; settled_at: number }>(),
+    // Historia lekcji: odbyte, przepadłe, anulowane ze zdarzeniami; link zgłoszenia w oknie 72 h.
+    listLessonHistory(session.user.id),
     listExtensions(session.user.id),
     goodwillPurchases(session.user.id),
     listClaims({ userId: session.user.id }),
@@ -258,9 +252,29 @@ export default async function AccountPage({
               </ul>
             </>
           )}
-          {lessons.booked.length > 0 && (
+          {history.some((h) => h.reportUntil) && (
             <>
-              <h3>{t("account.lessons.scheduledTitle")}</h3>
+              <h3>{t("account.lessons.attentionTitle")}</h3>
+              <ul>
+                {history
+                  .filter((h) => h.reportUntil)
+                  .map((h) => (
+                    <li key={h.id} className="notice">
+                      <strong>{formatMeeting(h.meeting1_at)}</strong>
+                      {h.podcast && <> · {h.podcast}</>} ·{" "}
+                      <Link href={`/konto/zgloszenie/${h.id}`}>{t("history.report", { until: formatDateTime(h.reportUntil ?? 0) })}</Link>
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
+          <nav className="row" aria-label={t("account.lessons.tabsLabel")}>
+            {tab === "nadchodzace" ? <strong aria-current="page">{t("account.lessons.tabUpcoming", { n: lessons.booked.length })}</strong> : <Link href="/konto?lekcje=nadchodzace#lekcje">{t("account.lessons.tabUpcoming", { n: lessons.booked.length })}</Link>}
+            {tab === "historia" ? <strong aria-current="page">{t("account.lessons.tabHistory", { n: history.length })}</strong> : <Link href="/konto?lekcje=historia#lekcje">{t("account.lessons.tabHistory", { n: history.length })}</Link>}
+          </nav>
+          {tab === "nadchodzace" && lessons.booked.length === 0 && <p className="muted">{t("account.lessons.upcomingEmpty")}</p>}
+          {tab === "nadchodzace" && lessons.booked.length > 0 && (
+            <>
               <ul>
                 {lessons.booked.map((r) => {
                   const ahead = (r.start_ts ?? 0) - nowSec;
@@ -302,19 +316,10 @@ export default async function AccountPage({
               <p className="muted">{t("account.lessons.lateNote", { late })}</p>
             </>
           )}
-          {settled.results.length > 0 && (
+          {tab === "historia" && (
             <>
-              <h3>{t("account.report.title")}</h3>
-              <ul>
-                {settled.results.map((r) => (
-                  <li key={r.id}>
-                    {t("account.report.line", { date: formatMeeting(r.meeting1_at) })}{" "}
-                    <Link href={`/konto/zgloszenie/${r.id}`}>
-                      {t("account.report.link", { until: formatDateTime(r.settled_at + reportWindowSec()) })}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <h3 id="historia">{t("history.title")}</h3>
+              <LessonHistory rows={history} t={t} mode="student" />
             </>
           )}
           {lessons.pending.length > 0 && (

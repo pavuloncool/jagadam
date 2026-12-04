@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { parseBusy, type Busy } from "@/lib/ical";
 import { ACTIVE_SLOT_SQL, CANCEL_NOTICE_SEC, HOLD_GRACE_SEC, OPEN_LESSON_SQL } from "@/lib/lessonStatus";
+import { recordEvent } from "@/lib/lessonEvents";
 import { allocateGrants } from "@/lib/validity";
 import { addDays, fromWarsaw, minToHm, toWarsaw } from "@/lib/tz";
 
@@ -377,6 +378,7 @@ export async function moveBooking(userId: string, id: number, start: number): Pr
       throw e;
     });
   if (!res) return false;
+  await recordEvent({ bookingId: id, userId, kind: "rescheduled", actor: "student", actorUserId: userId, note: w.local });
   if (before.status === "tutor_cancelled" && before.tutor_cancelled_at) {
     await pauseWindow(userId, before.purchase_id, Math.floor(Date.now() / 1000) - before.tutor_cancelled_at);
   }
