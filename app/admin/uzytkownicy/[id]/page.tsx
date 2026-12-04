@@ -467,7 +467,7 @@ export default async function AdminUser({
         <ul>
           {claims.map((c) => (
             <li key={c.id}>
-              {t(`admin.claims.kind.${c.kind}`)} · {formatDate(c.created_at)} · {t(`admin.claims.status.${c.status}`)}
+              {t(`admin.claims.kind.${c.kind}`)} #{c.id} · {formatDate(c.created_at)} · {t(`admin.claims.status.${c.status}`)}
               {c.status === "open" && ` · ${t("admin.claims.due", { date: formatDateTime(c.due_at) })}`}{" "}
               <Link href={`/admin/zgloszenia#zgloszenie-${c.id}`}>{t("admin.claims.open")}</Link>
             </li>

@@ -41,7 +41,7 @@ export default async function AdminClaims({ searchParams }: { searchParams: Prom
       {claims.map((c) => (
         <article key={c.id} id={`zgloszenie-${c.id}`} className={c.status === "open" && c.due_at - now < 3 * 86400 ? "card notice" : "card"}>
           <p>
-            <strong>{t(`admin.claims.kind.${c.kind}`)}</strong> ·{" "}
+            <strong>{t(`admin.claims.kind.${c.kind}`)}</strong> #{c.id} ·{" "}
             <Link href={`/admin/uzytkownicy/${c.user_id}#zgloszenia`}>{c.name}</Link> ({c.email}) · {formatDateTime(c.created_at)}
           </p>
           {c.meeting1_at && (

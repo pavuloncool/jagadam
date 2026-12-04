@@ -397,7 +397,7 @@ export default async function AccountPage({
             <ul>
               {claims.map((c) => (
                 <li key={c.id}>
-                  {t(`account.claims.kind.${c.kind}`)} · {formatDate(c.created_at)} · {t(`account.claims.status.${c.status}`)}
+                  {t(`account.claims.kind.${c.kind}`)} #{c.id} · {formatDate(c.created_at)} · {t(`account.claims.status.${c.status}`)}
                   {c.status === "open" && ` · ${t("account.claims.due", { date: formatDate(c.due_at) })}`}
                   {c.decision_note && <small className="muted"> · {c.decision_note}</small>}
                 </li>
