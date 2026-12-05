@@ -8,12 +8,10 @@ import PackageUnavailable from "../_components/PackageUnavailable";
 import { getAllPodcasts, getT, pick } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import { getUserLevel, type Level } from "@/lib/level";
-import { withdrawLinks } from "@/lib/refunds";
-import { bookablePodcasts } from "@/lib/lessonScope";
 import ConfirmBox from "../../_components/ConfirmBox";
 
 /** Cel przycisku przy podcaście z innego poziomu niż poziom kursanta (`?poziom=<id>&cel=…`). */
-const TARGETS = ["buy", "cart", "lesson"] as const;
+const TARGETS = ["cart", "lesson"] as const;
 type Target = (typeof TARGETS)[number];
 
 export default async function CatalogPage({
@@ -36,9 +34,7 @@ export default async function CatalogPage({
   const avail: Record<string, PackageAvailability> = {};
   const inCart = new Set<string>();
   let myLevel: Level | null = null;
-  let withdraw = new Map<string, { href: string; label: string }[]>();
   if (session) {
-    withdraw = await withdrawLinks(session.user.id, t);
     myLevel = (await getUserLevel(session.user.id)).level;
     const [ents] = await Promise.all([
       env.DB.prepare("SELECT podcast_id FROM entitlements WHERE user_id = ?")
@@ -52,13 +48,10 @@ export default async function CatalogPage({
     cart.results.forEach((r) => inCart.add(r.podcast_id));
     for (const k of PACKAGES) avail[k] = await packageAvailability(session.user.id, PRODUCTS[k].picks);
   }
-  // Posiadane podcasty (bez demo, także na zamówienie) tylko do słuchania; sprzedaż osobno w „Dokup”.
-  const yours = podcasts.filter((p) => owned.has(p._id) && !p.isDemo);
+  // Katalog = tylko to, co można kupić; posiadane podcasty są na „Moje konto” (audyt UI 2.1).
+  const hasStuff = podcasts.some((p) => owned.has(p._id) && !p.isDemo);
   // W sprzedaży tylko podcasty wystawione przez admina (lib/sale.ts).
   const forSale = podcasts.filter((p) => isSellable(p, onSale) && !owned.has(p._id));
-  const hasStuff = yours.length > 0;
-  // Wolna lekcja pasuje do podcastu → „Umów lekcję” zamiast „Dokup lekcję”.
-  const bookable = session ? await bookablePodcasts(session.user.id, yours.map((p) => p._id)) : new Set<string>();
   // Najpierw podcasty z poziomu kursanta, potem pozostałe (kupić można każdy, z ostrzeżeniem).
   const mine = myLevel ? forSale.filter((p) => p.level === myLevel) : forSale;
   const other = myLevel ? forSale.filter((p) => p.level !== myLevel) : [];
@@ -69,12 +62,11 @@ export default async function CatalogPage({
     const id = encodeURIComponent(p._id);
     const q = `?podcast=${id}`;
     const href: Record<Target, string> = {
-      buy: `/zakup/podcast${q}`,
       cart: "",
       lesson: `/zakup/podcast_lesson${q}`,
     };
     const ask = (x: Target) => `/podcasty?poziom=${id}&cel=${x}#p-${id}`;
-    const cartLabel = t(inCart.has(p._id) ? "catalog.inCart" : "catalog.addToCart");
+    const cartLabel = inCart.has(p._id) ? t("catalog.inCart") : t("catalog.addToCart", { price: catalog.podcast.price });
     return (
       <article key={p._id} id={`p-${p._id}`} className="card">
         <h3>
@@ -94,20 +86,17 @@ export default async function CatalogPage({
           </ConfirmBox>
         ) : (
           <div className="row">
-            <Link className="button" href={warn ? ask("buy") : href.buy}>
-              {t("catalog.buy", { price: catalog.podcast.price })}
-            </Link>
-            {session &&
-              (warn && !inCart.has(p._id) ? (
-                <Link className="button" href={ask("cart")}>
-                  {cartLabel}
-                </Link>
-              ) : (
-                <form method="post" action="/api/cart/add">
-                  <input type="hidden" name="podcastId" value={p._id} />
-                  <button type="submit">{cartLabel}</button>
-                </form>
-              ))}
+            {/* Jeden podcast kupuje się przez koszyk (audyt UI 2.2); bez konta /api/cart/add prowadzi do logowania. */}
+            {session && warn && !inCart.has(p._id) ? (
+              <Link className="button" href={ask("cart")}>
+                {cartLabel}
+              </Link>
+            ) : (
+              <form method="post" action="/api/cart/add">
+                <input type="hidden" name="podcastId" value={p._id} />
+                <button type="submit">{cartLabel}</button>
+              </form>
+            )}
             <Link className="button" href={warn ? ask("lesson") : href.lesson}>
               {t("catalog.buyWithLesson", { price: catalog.podcast_lesson.price })}
             </Link>
@@ -134,49 +123,7 @@ export default async function CatalogPage({
         </p>
       )}
 
-      {yours.length > 0 && (
-        <section id="twoje">
-          <h2>{t("catalog.yours")}</h2>
-          {yours.map((p) => (
-            <article key={p._id} className="card">
-              <h3>
-                {pick(p.title)} {p.level && <small className="muted">· {p.level}</small>}
-              </h3>
-              {p.topic && <p className="muted">{pick(p.topic)}</p>}
-              <p>
-                <Link className="button" href={`/podcast/${encodeURIComponent(p._id)}`}>
-                  {t("catalog.listen")}
-                </Link>{" "}
-                {bookable.has(p._id) ? (
-                  <Link className="button" href={`/konto/termin?podcast=${encodeURIComponent(p._id)}`}>
-                    {t("account.booking.book")}
-                  </Link>
-                ) : (
-                  <Link className="button" href={`/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}`}>
-                    {t("catalog.addLesson")}
-                  </Link>
-                )}
-                {(withdraw.get(p._id) ?? []).map((w) => (
-                  <span key={w.href}>
-                    {" "}
-                    <Link className="button" href={w.href}>
-                      {w.label}
-                    </Link>
-                  </span>
-                ))}
-              </p>
-            </article>
-          ))}
-        </section>
-      )}
-
       <section id="dokup">
-        {hasStuff && (
-          <>
-            <h2>{t("catalog.buyMore")}</h2>
-            <p className="muted">{t("catalog.buyMoreIntro")}</p>
-          </>
-        )}
 
         {PACKAGES.map((k) => {
           const pkg = catalog[k];
@@ -196,7 +143,7 @@ export default async function CatalogPage({
           );
         })}
 
-        {forSale.length === 0 && <p className="muted">{t(yours.length > 0 ? "catalog.allOwned" : "catalog.empty")}</p>}
+        {forSale.length === 0 && <p className="muted">{t(hasStuff ? "catalog.allOwned" : "catalog.empty")}</p>}
         {myLevel && mine.length > 0 && <h2>{t("catalog.levelMine", { level: myLevel })}</h2>}
         {mine.map((p) => card(p, false))}
         {other.length > 0 && <h2>{t("catalog.levelOther")}</h2>}

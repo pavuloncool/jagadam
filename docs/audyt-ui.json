@@ -1,0 +1,1061 @@
+{
+  "format": "audit-overlay/1",
+  "id": "jagadam-ui-2026-12-04",
+  "title": "Audyt UI Jagadam (4.12.2026)",
+  "source": "docs/AUDYT-UI.md",
+  "locale": "pl",
+  "states": {
+    "julia-pakiet": "Julia (workers.dev): pakiet + prezent, wolne lekcje",
+    "julia-umowiona": "Julia: przyszła umówiona lekcja (zakładka „Nadchodzące”)",
+    "julia-odwolana": "Julia: lekcja odwołana przez lektora i lekcja bez lektora",
+    "historia": "zakładka „Historia” na /konto?lekcje=historia",
+    "prospekt-oferta": "Prospekt: opłacone zamówienie specjalne",
+    "prosba-new": "stara prośba o termin (status new; na workers.dev jej nie ma)",
+    "zakup-terminy": "zakup pakietu, krok wyboru terminów",
+    "zakup-podsumowanie": "zakup pakietu, podsumowanie z 1 z 4 terminów",
+    "ola": "karta kursanta z umówionymi lekcjami (Ola)"
+  },
+  "points": [
+    {
+      "id": "1.1a",
+      "group": "1.1",
+      "action": "shorten",
+      "title": "Jedna linia podsumowania bez „Każda lekcja trwa 50 minut.”",
+      "body": "Zostaje: „Lekcje: 6 · do umówienia: 2 · umówione: 1 · odbyte: 3”. Znika „Każda lekcja trwa 50 minut.” (50 minut jest w opisie produktu, na stronie zakupu i w e-mailu).",
+      "requiresState": "julia-pakiet",
+      "copyKeys": {
+        "edit": [
+          "account.lessons.summary"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "strike",
+          "anchors": [
+            {
+              "type": "text",
+              "value": "Każda lekcja trwa 50 minut.",
+              "within": {
+                "type": "copyKey",
+                "value": "account.lessons.summary"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.1b",
+      "group": "1.1",
+      "action": "merge",
+      "title": "Źródła lekcji i „Okno ważności lekcji” w jedną listę „Do umówienia”",
+      "body": "Jeden wiersz na źródło, np. „Pakiet 4 z 1.12: 1, do 23.02 [Przedłuż o 2 tygodnie]” albo „Prezent: 1, do 18.12”. Pod listą jeden przycisk „Umów lekcję”. Znika nagłówek „Okno ważności lekcji” i dopisek „Okno przedłużasz dla całego zakupu, najwyżej raz na 12 tygodni.”",
+      "requiresState": "julia-pakiet",
+      "copyKeys": {
+        "remove": [
+          "account.extension.title",
+          "account.extension.hint"
+        ],
+        "edit": [
+          "account.lessons.sourceLine",
+          "account.extension.line"
+        ],
+        "add": [
+          "Do umówienia (nagłówek listy)"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "account.lessons.sourceLine",
+              "closest": "ul"
+            }
+          ]
+        },
+        {
+          "route": "/konto",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "account.extension.title"
+            }
+          ]
+        },
+        {
+          "route": "/konto",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "account.extension.line",
+              "closest": "ul"
+            }
+          ]
+        },
+        {
+          "route": "/konto",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "account.extension.hint"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.1c",
+      "group": "1.1",
+      "action": "remove",
+      "title": "Zamówienie specjalne bez „Lekcje w zamówieniu: 4…”",
+      "body": "Lekcje są w liście z 1.1b jako „Zamówienie specjalne: 4, …”. Dopisek „Okno ważności lekcji zaczyna się, gdy dostaniesz pierwszy podcast…” przechodzi do tego wiersza zamiast daty.",
+      "dependsOn": "1.1b",
+      "requiresState": "prospekt-oferta",
+      "copyKeys": {
+        "remove": [
+          "account.offers.lessons"
+        ],
+        "edit": [
+          "account.lessons.windowPending"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "account.offers.lessons"
+            }
+          ]
+        },
+        {
+          "route": "/konto",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "account.lessons.windowPending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.2",
+      "action": "remove",
+      "title": "Stałe dopiski z zasadami lekcji znikają z konta",
+      "body": "Znikają: „Lekcja kończy się o planowanej godzinie. Jeśli się spóźnisz…” (pod nadchodzącymi) i „Termin możesz zmienić albo anulować najpóźniej 12 godzin…” (na dole sekcji). Skutki zostają w etykiecie „Anuluj (lekcja przepadnie)” i w oknach potwierdzenia. Zasady są w regulaminie, na stronie zakupu i w e-mailu.",
+      "variants": [
+        {
+          "id": "zwin",
+          "title": "oba teksty pod rozwijanym „Zasady lekcji”"
+        }
+      ],
+      "requiresState": "julia-umowiona",
+      "copyKeys": {
+        "remove": [
+          "account.lessons.lateNote",
+          "account.lessonsHint"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "account.lessons.lateNote"
+            }
+          ],
+          "variantShow": {
+            "zwin": "collapse"
+          }
+        },
+        {
+          "route": "/konto",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "account.lessonsHint"
+            }
+          ],
+          "variantShow": {
+            "zwin": "collapse"
+          }
+        }
+      ]
+    },
+    {
+      "id": "1.3a",
+      "group": "1.3",
+      "action": "remove",
+      "title": "Bez liczby odwołanych lekcji w linii podsumowania",
+      "body": "„Odwołane przez lektora, czekają na Twój wybór: 1.” (i „Lektora nie było na lekcji…: 1.”) znika, bo lista jest tuż pod linią.",
+      "requiresState": "julia-odwolana",
+      "copyKeys": {
+        "remove": [
+          "account.lessons.summaryCancelled",
+          "account.lessons.summaryAbsent"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "strike",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": [
+                "account.lessons.summaryCancelled",
+                "account.lessons.summaryAbsent"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.3b",
+      "group": "1.3",
+      "action": "merge",
+      "title": "Dwie listy odwołanych lekcji w jedną „Czekają na Twój wybór”",
+      "body": "W wierszu zostaje powód („Lektor odwołał lekcję 5.12, 10:00” / „Lektora nie było na lekcji 5.12, 10:00”) i przyciski „Wybierz nowy termin” / „Wolę zwrot za tę lekcję”.",
+      "requiresState": "julia-odwolana",
+      "copyKeys": {
+        "remove": [
+          "account.tutorCancel.cancelTitle",
+          "account.tutorCancel.absentTitle"
+        ],
+        "edit": [
+          "account.tutorCancel.cancelLine",
+          "account.tutorCancel.absentLine"
+        ],
+        "add": [
+          "Czekają na Twój wybór (nagłówek)"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": [
+                "account.tutorCancel.cancelTitle",
+                "account.tutorCancel.absentTitle"
+              ],
+              "siblingsUntil": "h3,nav"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.3c",
+      "group": "1.3",
+      "action": "shorten",
+      "title": "Dopisek pod odwołaną lekcją: tylko „Do Twojej decyzji okno ważności stoi w miejscu.”",
+      "body": "Resztę mówią przyciski. Ten sam tekst jest w czterech polach (z prawem do zwrotu i bez, dla odwołania i nieobecności lektora): skracamy wszystkie.",
+      "requiresState": "julia-odwolana",
+      "copyKeys": {
+        "edit": [
+          "account.tutorCancel.cancelChoose",
+          "account.tutorCancel.absentChoose",
+          "account.tutorCancel.cancelChooseNoRefund",
+          "account.tutorCancel.absentChooseNoRefund"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "strike",
+          "anchors": [
+            {
+              "type": "text",
+              "value": "Lekcja nie przepada. Wybierz nowy termin albo zwrot pieniędzy za tę lekcję."
+            }
+          ]
+        },
+        {
+          "route": "/konto",
+          "show": "strike",
+          "anchors": [
+            {
+              "type": "text",
+              "value": "Lekcja nie przepada. Wybierz nowy termin. Ta lekcja pochodzi z prezentu, więc zwrotu pieniędzy nie ma."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.4a",
+      "group": "1.4",
+      "action": "remove",
+      "title": "Bez nagłówka „Historia lekcji” pod zakładką „Historia”",
+      "body": "Zakładka już mówi, co jest niżej.",
+      "requiresState": "historia",
+      "copyKeys": {
+        "remove": []
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "history.title"
+            }
+          ],
+          "query": {
+            "lekcje": "historia"
+          },
+          "href": "/konto?lekcje=historia#lekcje"
+        }
+      ]
+    },
+    {
+      "id": "1.4b",
+      "group": "1.4",
+      "action": "collapse",
+      "title": "Dziennik zdarzeń przy lekcji schowany u kursanta",
+      "body": "Kursantowi wystarczy jedna linia: „3.12, 10:00 · P-006 TEST 4 · odbyta” i „Zgłoś problem z tą lekcją (do …)”. Dziennik pod rozwijanym „szczegóły” albo całkiem usunięty. W karcie kursanta w panelu bez zmian.",
+      "variants": [
+        {
+          "id": "usun",
+          "title": "usunąć dziennik całkiem"
+        }
+      ],
+      "requiresState": "historia",
+      "copyKeys": {
+        "add": [
+          "szczegóły (rozwijany dziennik)"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "collapse",
+          "anchors": [
+            {
+              "type": "selector",
+              "value": "#lekcje li[id^='lekcja-'] > ul"
+            }
+          ],
+          "query": {
+            "lekcje": "historia"
+          },
+          "variantShow": {
+            "usun": "hide"
+          },
+          "href": "/konto?lekcje=historia#lekcje"
+        }
+      ]
+    },
+    {
+      "id": "1.5",
+      "action": "remove",
+      "title": "Zamówienie specjalne bez listy gotowych podcastów",
+      "body": "Zostaje „Podcasty przygotowywane dla Ciebie: gotowe 1 z 3” i „Pozostałe pojawią się tutaj, gdy będą gotowe. Dostaniesz e-mail.” Gotowe tytuły są w „Twoje podcasty”.",
+      "dependsOn": "1.1c",
+      "requiresState": "prospekt-oferta",
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "selector",
+              "value": "#zamowienia article.card > ul"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.6",
+      "action": "collapse",
+      "title": "Zmiana poziomu pod rozwijanym „Zmień poziom”",
+      "body": "Widać tylko „Poziom: B1 · zadeklarowany przez Ciebie”. Lista wyboru, „Zapisz poziom” i dopisek o odpowiedzialności chowają się pod „Zmień poziom”. Formularz „Ustalmy Twój poziom” (konto bez poziomu) bez zmian.",
+      "copyKeys": {
+        "add": [
+          "Zmień poziom (rozwijany blok)"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "collapse",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": [
+                "account.level.change",
+                "account.level.note"
+              ],
+              "closest": "form,p"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.7a",
+      "action": "remove",
+      "title": "Karty podcastów na koncie bez opisu; numer w linii tytułu",
+      "body": "Opis jest na stronie podcastu i w katalogu. Numer („Nr podcastu: P-006”) przechodzi do linii tytułu: „TEST 4 · A2 · P-006”. Wymaga parametru w PodcastCard (katalog zostaje z opisem).",
+      "copyKeys": {
+        "edit": [
+          "podcast.id"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "selector",
+              "value": "main article.card > h3 + p:not(.muted)"
+            }
+          ]
+        },
+        {
+          "route": "/konto",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "podcast.id"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.7b",
+      "action": "question",
+      "title": "„Odstąp od umowy” na każdej karcie pakietu",
+      "body": "Do rozważenia, bez rekomendacji zmiany: przy pakiecie 4 (8) ten sam link jest na 4 (8) kartach. Tak ustalono 2.12 (link zaznacza lekcję klikniętego podcastu).",
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": [
+                "account.withdraw.link",
+                "account.withdraw.linkFor"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1.8",
+      "action": "remove",
+      "title": "Martwy komunikat o prośbie o termin (status new)",
+      "body": "„Prośba o termin wysłana {date}. Odpowiem mailowo.” dotyczy próśb sprzed kalendarza. Od Etapu 11 nic takich próśb nie tworzy (sprawdzone w kodzie). Usuwamy z konta i z panelu (4.4, 5.1).",
+      "requiresState": "prosba-new",
+      "copyKeys": {
+        "remove": [
+          "account.lessons.pending",
+          "admin.home.requestsTitle",
+          "admin.schedule.request",
+          "admin.schedule.cancelRequest",
+          "admin.schedule.confirmCancelRequest"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/konto",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "account.lessons.pending",
+              "closest": "p"
+            }
+          ]
+        },
+        {
+          "route": "/admin",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.home.requestsTitle",
+              "closest": "section"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2.1",
+      "action": "remove",
+      "title": "Katalog bez sekcji „Twoje podcasty”",
+      "body": "Katalog = tylko to, co można kupić. Znika sekcja „Twoje podcasty” i dopisek „Masz już swoje materiały powyżej…”. Zostaje „Masz już wszystkie podcasty z biblioteki.”, gdy nie ma nic do kupienia.",
+      "requiresState": "julia-pakiet",
+      "copyKeys": {
+        "remove": [
+          "catalog.yours",
+          "catalog.buyMoreIntro"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/podcasty",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "selector",
+              "value": "#twoje"
+            }
+          ]
+        },
+        {
+          "route": "/podcasty",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "catalog.buyMoreIntro"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2.2",
+      "action": "question",
+      "kind": "business",
+      "title": "Usunąć „Kup podcast” i zostawić „Do koszyka” + „Podcast z lekcją”?",
+      "body": "Plus: o jeden przycisk mniej przy każdym podcaście i jedna droga zakupu. Minus: zakup jednego podcastu to jeden krok więcej (koszyk). Brak rekomendacji.",
+      "targets": [
+        {
+          "route": "/podcasty",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "catalog.buy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3.1",
+      "group": "3",
+      "action": "remove",
+      "title": "Zakup: bez „Pozostałe lekcje (3) trafią do Twojego salda…”",
+      "body": "Checkbox z potwierdzeniem mówi to samo i trzeba go zaznaczyć.",
+      "requiresState": "zakup-podsumowanie",
+      "copyKeys": {
+        "remove": [
+          "purchase.restInBalance"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/zakup/:product",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "purchase.restInBalance",
+              "closest": "p"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3.2",
+      "group": "3",
+      "action": "shorten",
+      "title": "„Zasady lekcji” bez zdania o oknie 12 tygodni",
+      "body": "Okno jest na górze strony i w checkboxie. Zostaje: 12 h, spóźnienie, 14 dni, odwołanie przez lektora.",
+      "requiresState": "zakup-podsumowanie",
+      "copyKeys": {
+        "edit": [
+          "purchase.rules"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/zakup/:product",
+          "show": "strike",
+          "anchors": [
+            {
+              "type": "text",
+              "value": "Lekcje z zakupu umawiasz w ciągu {a} tygodni; okno możesz przedłużyć o {b} tygodnie (raz na {c} tygodni).",
+              "within": {
+                "type": "copyKey",
+                "value": "purchase.rules"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3.3",
+      "group": "3",
+      "action": "shorten",
+      "title": "Podpowiedź przy terminach: „Zaznacz od 1 do 4 terminów. Godziny są podane w czasie polskim.”",
+      "body": "Znika „Pierwszą lekcję rezerwujesz teraz, pozostałe możesz umówić później.” i „Każda lekcja to jedno spotkanie z lektorem, 50 minut.” (na podsumowaniu jest „(50 min)” przy każdym terminie). Treści zgód (purchase.consent.*) bez zmian: są do prawnika.",
+      "requiresState": "zakup-terminy",
+      "copyKeys": {
+        "edit": [
+          "purchase.slotsHint"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/zakup/:product",
+          "show": "strike",
+          "anchors": [
+            {
+              "type": "text",
+              "value": "Pierwszą lekcję rezerwujesz teraz, pozostałe możesz umówić później.",
+              "within": {
+                "type": "copyKey",
+                "value": "purchase.slotsHint"
+              }
+            }
+          ]
+        },
+        {
+          "route": "/zakup/:product",
+          "show": "strike",
+          "anchors": [
+            {
+              "type": "text",
+              "value": "Każda lekcja to jedno spotkanie z lektorem, 50 minut.",
+              "within": {
+                "type": "copyKey",
+                "value": "purchase.slotsHint"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4.1a",
+      "group": "4.1",
+      "action": "merge",
+      "title": "„Umawianie lekcji” i „Saldo lekcji” w jedną sekcję „Lekcje”",
+      "body": "Na górze jedna linia w tej samej formie co u kursanta: „Lekcje: 6 · do umówienia: 2 · umówione: 1 · odbyte: 3”. Saldo nie powtarza się drugi raz. Znika „prośby czekające: 0” (zob. 1.8).",
+      "copyKeys": {
+        "remove": [
+          "admin.lessons.title"
+        ],
+        "edit": [
+          "admin.lessons.balance",
+          "admin.schedule.summary",
+          "admin.schedule.title"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.lessons.balance"
+            }
+          ]
+        },
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "strike",
+          "anchors": [
+            {
+              "type": "text",
+              "value": "prośby czekające: {n}",
+              "within": {
+                "type": "copyKey",
+                "value": "admin.schedule.summary"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4.1b",
+      "group": "4.1",
+      "action": "collapse",
+      "title": "„Ważność lekcji” i „Historia salda” pod „Szczegóły salda (transze i historia zmian)”",
+      "body": "Potrzebne przy sprawdzaniu reklamacji, nie przy codziennej pracy. „Historia lekcji” zostaje widoczna (4.2).",
+      "copyKeys": {
+        "add": [
+          "Szczegóły salda (transze i historia zmian)"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "collapse",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.grants.title",
+              "siblingsUntil": "h2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4.1c",
+      "group": "4.1",
+      "action": "remove",
+      "title": "Bez dopisku „Lekcje odbyte, umówione i czekające… zużywają transze…”",
+      "body": "Znika albo idzie do środka zwiniętego bloku z 4.1b.",
+      "variants": [
+        {
+          "id": "wbloku",
+          "title": "przenieść do zwiniętego bloku"
+        }
+      ],
+      "copyKeys": {
+        "remove": [
+          "admin.grants.hint"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.grants.hint"
+            }
+          ],
+          "variantShow": {
+            "wbloku": "frame"
+          }
+        }
+      ]
+    },
+    {
+      "id": "4.2",
+      "group": "4.1",
+      "action": "collapse",
+      "sameAs": "4.1b",
+      "title": "Dwie historie: „Historia salda” zwinięta",
+      "body": "Ta sama zmiana co 4.1b. Tabeli nie skracamy, bo przy reklamacji potrzebny jest pełny zapis."
+    },
+    {
+      "id": "4.3a",
+      "group": "4.3",
+      "action": "collapse",
+      "title": "Pole daty pod linkiem „Zmień termin”",
+      "body": "Przy każdej umówionej lekcji pole daty i przycisk chowają się za linkiem „Zmień termin” (jak u kursanta).",
+      "requiresState": "ola",
+      "targets": [
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "collapse",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.schedule.update",
+              "closest": "form"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4.3b",
+      "group": "4.3",
+      "action": "question",
+      "title": "Czy „Odbyta (rozlicz teraz)” jest jeszcze potrzebne?",
+      "body": "Od Etapu 11 lekcje rozlicza cron 15 minut po końcu. Jeśli przycisk nie jest potrzebny, usuwamy.",
+      "requiresState": "ola",
+      "copyKeys": {
+        "remove": [
+          "admin.schedule.complete"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.schedule.complete"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4.3c",
+      "group": "4.3",
+      "action": "question",
+      "title": "Usunąć „Odnotuj odbytą lekcję bez terminu”?",
+      "body": "Zużywa lekcję bez rezerwacji i bez podcastu, a od Etapu 10 każda lekcja ma podcast. Lekcję wstecz można odnotować formularzem „Umów lekcję” z przeszłą datą.",
+      "copyKeys": {
+        "remove": [
+          "admin.lessons.useSubmit"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "frame",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.lessons.useSubmit"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4.3d",
+      "group": "4.3",
+      "action": "shorten",
+      "title": "„Odwołaj (kursant wybierze…)” → „Odwołaj”",
+      "body": "Jak w Kalendarzu. Skutki mówi okno potwierdzenia.",
+      "requiresState": "ola",
+      "copyKeys": {
+        "edit": [
+          "admin.schedule.cancelScheduled"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "strike",
+          "anchors": [
+            {
+              "type": "text",
+              "value": "(kursant wybierze nowy termin albo zwrot)",
+              "within": {
+                "type": "copyKey",
+                "value": "admin.schedule.cancelScheduled"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4.4",
+      "action": "remove",
+      "sameAs": "1.8",
+      "title": "Karta kursanta bez „Prośby czekające na termin”",
+      "body": "Martwe od Etapu 11, zob. 1.8.",
+      "requiresState": "prosba-new",
+      "targets": [
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.schedule.request",
+              "closest": "article"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5.1",
+      "action": "remove",
+      "title": "Pulpit /admin bez „Umówione lekcje”, martwych próśb i dopisku o Studio",
+      "body": "„Umówione lekcje” są w Kalendarzu. Zostaje: „Lekcje do umówienia”, „Podcasty wg poziomu”, linie z liczbami zgłoszeń i zapytań (prowadzą do list).",
+      "copyKeys": {
+        "remove": [
+          "admin.home.scheduledTitle",
+          "admin.home.studioHint"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.home.scheduledTitle",
+              "closest": "section"
+            }
+          ]
+        },
+        {
+          "route": "/admin",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.home.studioHint"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5.2",
+      "action": "move",
+      "title": "Akcje na lekcjach tylko w Kalendarzu",
+      "body": "„Nieobecność kursanta”, „Odwołaj”, „Lektor nieobecny” tylko w Kalendarzu. Karta kursanta pokazuje nadchodzące lekcje jako listę z linkiem do Kalendarza; zostaje ręczne umówienie, „Przywróć lekcję” w historii i zwroty. Alternatywa: akcje w obu miejscach (wtedy tylko 4.3).",
+      "variants": [
+        {
+          "id": "oba",
+          "title": "akcje w obu miejscach (tylko 4.3)"
+        }
+      ],
+      "requiresState": "ola",
+      "copyKeys": {
+        "add": [
+          "link do Kalendarza przy nadchodzących lekcjach"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin/uzytkownicy/:id",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.schedule.cancelScheduled",
+              "closest": "div.row"
+            }
+          ],
+          "variantShow": {
+            "oba": "frame"
+          }
+        }
+      ]
+    },
+    {
+      "id": "5.3",
+      "action": "remove",
+      "title": "Kalendarz bez dopisku o spóźnieniu i rozliczaniu",
+      "body": "Skutek mówi okno potwierdzenia „Nieobecność kursanta”. Informacja o Google (zwinięta) zostaje.",
+      "copyKeys": {
+        "remove": [
+          "admin.calendar.lateHint"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin/kalendarz",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.calendar.lateHint"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5.4",
+      "action": "remove",
+      "title": "Zgłoszenia bez górnego dopisku",
+      "body": "Podpowiedzi przy każdym zgłoszeniu zostają, bo są dopasowane do rodzaju.",
+      "copyKeys": {
+        "remove": [
+          "admin.claims.hint"
+        ]
+      },
+      "targets": [
+        {
+          "route": "/admin/zgloszenia",
+          "show": "hide",
+          "anchors": [
+            {
+              "type": "copyKey",
+              "value": "admin.claims.hint"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "6.1",
+      "action": "remove",
+      "title": "45 martwych pól w Sanity",
+      "body": "Pola w sanity/copyFields.ts i wartości w copy*-pl, których żaden kod nie używa (sprawdzone: także bez dynamicznie składanych kluczy). Głównie po akceptacji w 24 h i prośbach o termin. Teksty z przyjętych punktów 1–5 dołączą do tej listy.",
+      "copyKeys": {
+        "remove": [
+          "account.booking.sent",
+          "account.booking.awaiting",
+          "account.booking.rescheduleAwaiting",
+          "account.booking.rescheduleSent",
+          "account.booking.forfeited",
+          "account.lessons",
+          "account.lessons.balance",
+          "account.lessons.free",
+          "account.lessons.validUntil",
+          "account.lessons.scheduledTitle",
+          "account.report.title",
+          "account.report.link",
+          "admin.calendar.pendingTitle",
+          "admin.calendar.pendingEmpty",
+          "admin.calendar.timeLeft",
+          "admin.calendar.accept",
+          "admin.calendar.reject",
+          "admin.calendar.accepted",
+          "admin.calendar.rejected",
+          "admin.calendar.rejectedRefund",
+          "admin.calendar.rejectRefundHint",
+          "admin.calendar.rejectPoolHint",
+          "admin.calendar.confirmRejectRefund",
+          "admin.calendar.confirmRejectPool",
+          "admin.calendar.timeoutTitle",
+          "admin.calendar.timeoutRefund",
+          "admin.calendar.timeoutPool",
+          "admin.calendar.rescheduleTitle",
+          "admin.calendar.rescheduleLine",
+          "admin.calendar.rescheduleKeep",
+          "admin.calendar.rescheduleAccepted",
+          "admin.calendar.rescheduleRejected",
+          "admin.calendar.errConfirm",
+          "admin.home.pendingBookings",
+          "admin.pulse.bookings",
+          "admin.requests.title",
+          "admin.requests.empty",
+          "admin.schedule.awaiting",
+          "admin.schedule.pastTitle",
+          "admin.schedule.past.done",
+          "admin.schedule.past.forfeited",
+          "catalog.owned",
+          "ex.yourAnswer",
+          "ex.loginToSave",
+          "offer.errVerify"
+        ]
+      }
+    }
+  ]
+}

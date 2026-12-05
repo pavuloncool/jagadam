@@ -25,7 +25,6 @@ export default async function AdminClaims({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1>{t("admin.claims.title")}</h1>
-      <p className="muted">{t("admin.claims.hint")}</p>
       <p>
         <Link href={closed ? "/admin/zgloszenia" : "/admin/zgloszenia?zamkniete=1"}>
           {t(closed ? "admin.claims.showOpen" : "admin.claims.showClosed")}

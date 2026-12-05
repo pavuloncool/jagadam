@@ -8,7 +8,8 @@ import { podcastLabels } from "@/lib/ownedPodcasts";
 import { getT } from "@/lib/sanity";
 import { minToHm, toWarsaw } from "@/lib/tz";
 import ConfirmBox from "@/app/_components/ConfirmBox";
-import { addException, addRule, deleteException, deleteRule, noShow, saveSettings, tutorCancel } from "./actions";
+import { addException, addRule, complete, deleteException, deleteRule, noShow, saveSettings, tutorCancel } from "./actions";
+import { scheduleLesson } from "../uzytkownicy/[id]/actions";
 
 type Row = {
   id: number;
@@ -31,11 +32,11 @@ type Row = {
 export default async function AdminCalendar({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string; pobierz?: string; odwolaj?: string; nieobecny?: string; nieobecnosc?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; pobierz?: string; odwolaj?: string; nieobecny?: string; nieobecnosc?: string; zmien?: string; termin?: string }>;
 }) {
   const sp = await searchParams;
-  const ok = messageKey(sp.ok, ["admin.calendar."]);
-  const error = messageKey(sp.error, ["admin.calendar.", "admin.refund."]);
+  const ok = messageKey(sp.ok, ["admin.calendar.", "admin.schedule.", "admin.lessons."]);
+  const error = messageKey(sp.error, ["admin.calendar.", "admin.refund.", "admin.schedule.", "admin.lessons."]);
   const [t, settings, rules, exceptions, status, rows] = await Promise.all([
     getT(),
     getSettings(),
@@ -112,12 +113,11 @@ export default async function AdminCalendar({
 
       <section>
         <h2>{t("admin.calendar.upcomingTitle")}</h2>
-        <p className="muted">{t("admin.calendar.lateHint", { late })}</p>
         {upcoming.length === 0 && <p className="muted">{t("admin.calendar.upcomingEmpty")}</p>}
         <ul>
           {upcoming.map((r) => {
             const started = r.start_ts <= now;
-            const confirm = (kind: "odwolaj" | "nieobecny" | "nieobecnosc") => Number(sp[kind]) === r.id;
+            const confirm = (kind: "odwolaj" | "nieobecny" | "nieobecnosc" | "zmien") => Number(sp[kind]) === r.id;
             return (
               <li key={r.id}>
                 {formatMeeting(r.meeting1_at)} · <Link href={`/admin/uzytkownicy/${r.user_id}#lekcje`}>{r.name}</Link> ·{" "}
@@ -133,6 +133,32 @@ export default async function AdminCalendar({
                     cancelHref="/admin/kalendarz"
                     action={tutorCancel.bind(null, r.id, confirm("odwolaj") ? "tutor" : "tutor_absent")}
                   />
+                ) : confirm("zmien") && sp.termin ? (
+                  <ConfirmBox
+                    message={t("admin.schedule.confirmChange", {
+                      name: r.name,
+                      from: formatMeeting(r.meeting1_at),
+                      to: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(sp.termin) ? formatMeeting(sp.termin) : sp.termin,
+                    })}
+                    confirmLabel={t("admin.common.confirm")}
+                    cancelLabel={t("admin.common.dismiss")}
+                    cancelHref="/admin/kalendarz"
+                    action={scheduleLesson.bind(null, r.user_id, r.id)}
+                  >
+                    <input type="hidden" name="meeting1" value={sp.termin} />
+                    <input type="hidden" name="from" value="kalendarz" />
+                  </ConfirmBox>
+                ) : confirm("zmien") ? (
+                  // „Zmień termin” schowane za linkiem: pole daty dopiero po kliknięciu (audyt UI 4.3a).
+                  <form method="get" action="/admin/kalendarz" className="row">
+                    <input type="hidden" name="zmien" value={r.id} />
+                    <label>
+                      {t("admin.schedule.meeting1")}
+                      <input type="datetime-local" name="termin" required defaultValue={r.meeting1_at} />
+                    </label>
+                    <button type="submit">{t("admin.schedule.update")}</button>
+                    <Link href="/admin/kalendarz">{t("admin.common.dismiss")}</Link>
+                  </form>
                 ) : confirm("nieobecnosc") ? (
                   <ConfirmBox
                     message={t("admin.calendar.confirmNoShow", { name: r.name, date: formatMeeting(r.meeting1_at), late })}
@@ -144,6 +170,13 @@ export default async function AdminCalendar({
                 ) : (
                   <>
                     {" · "}
+                    {/* „Odbyta (rozlicz teraz)” widoczna zawsze, jak wcześniej w karcie kursanta (decyzja 5.12.2026). */}
+                    <form action={complete.bind(null, r.id)} style={{ display: "inline" }}>
+                      <button type="submit" className="link">
+                        {t("admin.schedule.complete")}
+                      </button>
+                    </form>
+                    {" · "}
                     {started ? (
                       <>
                         <Link href={`/admin/kalendarz?nieobecnosc=${r.id}`}>{t("admin.calendar.noShow")}</Link>
@@ -151,7 +184,11 @@ export default async function AdminCalendar({
                         <Link href={`/admin/kalendarz?nieobecny=${r.id}`}>{t("admin.calendar.tutorAbsent")}</Link>
                       </>
                     ) : (
-                      <Link href={`/admin/kalendarz?odwolaj=${r.id}`}>{t("admin.calendar.tutorCancel")}</Link>
+                      <>
+                        <Link href={`/admin/kalendarz?zmien=${r.id}`}>{t("admin.schedule.update")}</Link>
+                        {" · "}
+                        <Link href={`/admin/kalendarz?odwolaj=${r.id}`}>{t("admin.calendar.tutorCancel")}</Link>
+                      </>
                     )}
                   </>
                 )}

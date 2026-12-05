@@ -21,6 +21,18 @@ export default function LessonHistory({
   extra?: (r: HistoryRow) => ReactNode;
 }) {
   if (rows.length === 0) return <p className="muted">{t("history.empty")}</p>;
+  const events = (r: HistoryRow) => (
+    <ul>
+      <li className="muted">
+        {t("history.event.booked")} · {formatDateTime(r.created_at)}
+      </li>
+      {r.events.map((e) => (
+        <li key={e.id} className="muted">
+          {t(`history.event.${e.kind === "tutor_cancelled" && e.note === "tutor_absent" ? "tutor_absent" : e.kind}`)} · {formatDateTime(e.created_at)} · {t(`history.actor.${e.actor}`)}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <ul>
       {rows.map((r) => (
@@ -28,16 +40,15 @@ export default function LessonHistory({
           <strong>{formatMeeting(r.meeting1_at)}</strong>
           {r.podcast && <> · {r.podcast}</>} · {t(`history.status.${outcomeKey(r)}`)}
           {mode === "admin" && <small className="muted"> · #{r.id}</small>}
-          <ul>
-            <li className="muted">
-              {t("history.event.booked")} · {formatDateTime(r.created_at)}
-            </li>
-            {r.events.map((e) => (
-              <li key={e.id} className="muted">
-                {t(`history.event.${e.kind === "tutor_cancelled" && e.note === "tutor_absent" ? "tutor_absent" : e.kind}`)} · {formatDateTime(e.created_at)} · {t(`history.actor.${e.actor}`)}
-              </li>
-            ))}
-          </ul>
+          {mode === "admin" ? (
+            events(r)
+          ) : (
+            // U kursanta dziennik zdarzeń jest schowany: wystarczy wiersz z wynikiem (audyt UI 1.4b).
+            <details>
+              <summary>{t("history.details")}</summary>
+              {events(r)}
+            </details>
+          )}
           {r.claim && (
             <small>
               {t("history.reported", { status: t(`account.claims.status.${r.claim.status}`) })}

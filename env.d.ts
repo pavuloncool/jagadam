@@ -18,3 +18,9 @@ declare namespace Cloudflare {
     GOOGLE_CALENDAR_ID?: string;
   }
 }
+
+// Import pliku jako tekstu (Vite `?raw`): nakładka audytu i plik audytu (app/api/audit).
+declare module "*?raw" {
+  const content: string;
+  export default content;
+}

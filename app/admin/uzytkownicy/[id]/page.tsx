@@ -10,9 +10,6 @@ import { formatPLN } from "@/lib/stripe";
 import { formatMeeting, getLessonState, type LessonRow } from "@/lib/lessons";
 import {
   addComplaint,
-  cancelLessonRequest,
-  completeLesson,
-  noShowLesson,
   restoreLessonAction,
   giftLessons,
   giftPodcast,
@@ -20,7 +17,6 @@ import {
   withdrawalAction,
   revokeGift,
   scheduleLesson,
-  useLesson,
   verifyLevel,
 } from "./actions";
 import { LEVELS } from "@/lib/level";
@@ -31,41 +27,26 @@ import { allocateGrants, windowPending } from "@/lib/validity";
 import { listClaims } from "@/lib/claims";
 import { listOwnedPodcasts, type OwnedPodcast } from "@/lib/ownedPodcasts";
 
-/** Formularz terminu lekcji (jedno spotkanie 50'), czas lokalny. */
+/** Formularz nowej lekcji (jedno spotkanie 50'), czas lokalny. Zmiana terminu jest w Kalendarzu. */
 function ScheduleForm({
   userId,
-  row,
   owned,
   t,
 }: {
   userId: string;
-  row: LessonRow | null;
   owned: OwnedPodcast[];
   t: (k: string) => string;
 }) {
-  // Zmiana umówionego terminu idzie przez ostrzeżenie (GET na tę stronę z ?zmien=…&termin=…).
-  if (row?.status === "scheduled") {
-    return (
-      <form method="get" action={`/admin/uzytkownicy/${userId}#lekcje`} className="row">
-        <input type="hidden" name="zmien" value={row.id} />
-        <label>
-          {t("admin.schedule.meeting1")}
-          <input type="datetime-local" name="termin" required defaultValue={row.meeting1_at ?? undefined} />
-        </label>
-        <button type="submit">{t("admin.schedule.update")}</button>
-      </form>
-    );
-  }
   return (
-    <form action={scheduleLesson.bind(null, userId, row?.id ?? null)} className="row">
+    <form action={scheduleLesson.bind(null, userId, null)} className="row">
       <label>
         {t("admin.schedule.meeting1")}
-        <input type="datetime-local" name="meeting1" required defaultValue={row?.meeting1_at ?? undefined} />
+        <input type="datetime-local" name="meeting1" required />
       </label>
       {/* Każda lekcja dotyczy podcastu z konta kursanta (kupionego albo z prezentu). */}
       <label>
         {t("admin.schedule.podcast")}
-        <select name="podcast" required defaultValue={row?.podcast_id ?? (owned.length === 1 ? owned[0].id : "")}>
+        <select name="podcast" required defaultValue={owned.length === 1 ? owned[0].id : ""}>
           {owned.length !== 1 && <option value="">—</option>}
           {owned.map((p) => (
             <option key={p.id} value={p.id}>
@@ -176,10 +157,10 @@ export default async function AdminUser({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; anuluj?: string; zmien?: string; termin?: string; przywroc?: string; nieobecnosc?: string; lekcje?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; przywroc?: string; lekcje?: string }>;
 }) {
   const { id } = await params;
-  const { error, ok, anuluj, zmien, termin, przywroc, nieobecnosc, lekcje: lekcjeTab } = await searchParams;
+  const { error, ok, przywroc, lekcje: lekcjeTab } = await searchParams;
   const showHistory = lekcjeTab === "historia" || !!przywroc;
   const user = await env.DB.prepare(
     `SELECT id, name, email, emailVerified, role, marketingConsent, termsVersionAccepted, privacyVersionAccepted,
@@ -316,36 +297,17 @@ export default async function AdminUser({
         <small className="muted">{t("admin.level.hint")}</small>
       </section>
 
-      <section id="lekcje" className={lessons.pending.length > 0 ? "notice" : undefined}>
-        <h2>{t("admin.schedule.title")}</h2>
+      {/* Jedna sekcja „Lekcje” (audyt UI 4.1): linia salda jak u kursanta, nadchodzące bez akcji (są w Kalendarzu, 5.2). */}
+      <section id="lekcje">
+        <h2>{t("admin.lessons.title")}</h2>
         <p>
-          {t("admin.lessons.balance", { left: total - used, total, used })} ·{" "}
-          {t("admin.schedule.summary", { scheduled: lessons.scheduled.length, pending: lessons.pending.length })}
+          {t("account.lessons.summary", { total, free: Math.max(0, total - used - lessons.scheduled.length), booked: lessons.scheduled.length, used })}
         </p>
         {lessons.scheduled.length > total - used && (
           <p className="error" role="alert">
             {t("admin.schedule.overbooked", { scheduled: lessons.scheduled.length, left: total - used })}
           </p>
         )}
-        {lessons.pending.map((r) => (
-          <article key={r.id} className="card">
-            <p>
-              <strong>{t("admin.schedule.request", { date: formatDate(r.created_at) })}</strong> {r.message ?? "—"}
-            </p>
-            <ScheduleForm userId={id} row={r} owned={ownedPodcasts} t={t} />
-            {Number(anuluj) === r.id ? (
-              <ConfirmBox
-                message={t("admin.schedule.confirmCancelRequest", { name: user.name })}
-                confirmLabel={t("admin.common.confirm")}
-                cancelLabel={t("admin.common.dismiss")}
-                cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
-                action={cancelLessonRequest.bind(null, id, r.id)}
-              />
-            ) : (
-              <Link href={`/admin/uzytkownicy/${id}?anuluj=${r.id}#lekcje`}>{t("admin.schedule.cancelRequest")}</Link>
-            )}
-          </article>
-        ))}
         <nav className="row" aria-label={t("account.lessons.tabsLabel")}>
           {showHistory ? (
             <Link href={`/admin/uzytkownicy/${id}#lekcje`}>{t("account.lessons.tabUpcoming", { n: lessons.scheduled.length })}</Link>
@@ -360,79 +322,31 @@ export default async function AdminUser({
         </nav>
         {!showHistory && (
           <>
-        {lessons.scheduled.map((r) => (
-          <article key={r.id} className="card">
-            <p>
-              <strong>{t("admin.schedule.scheduled")}</strong> {formatMeeting(r.meeting1_at ?? "")} (50 min)
-            </p>
-            <p>{t("admin.schedule.podcastLine", { podcast: podcastLabel(r.podcast_id) })}</p>
-            {r.message && <p className="muted">{r.message}</p>}
-            {Number(zmien) === r.id && termin ? (
-              <ConfirmBox
-                message={t("admin.schedule.confirmChange", {
-                  name: user.name,
-                  from: formatMeeting(r.meeting1_at ?? ""),
-                  to: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(termin) ? formatMeeting(termin) : termin,
-                })}
-                confirmLabel={t("admin.common.confirm")}
-                cancelLabel={t("admin.common.dismiss")}
-                cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
-                action={scheduleLesson.bind(null, id, r.id)}
-              >
-                <input type="hidden" name="meeting1" value={termin} />
-              </ConfirmBox>
-            ) : Number(nieobecnosc) === r.id ? (
-              <ConfirmBox
-                message={t("admin.calendar.confirmNoShow", {
-                  name: user.name,
-                  date: formatMeeting(r.meeting1_at ?? ""),
-                  late: Number(env.LATE_GRACE_MIN) || 10,
-                })}
-                confirmLabel={t("admin.common.confirm")}
-                cancelLabel={t("admin.common.dismiss")}
-                cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
-                action={noShowLesson.bind(null, id, r.id)}
-              />
-            ) : Number(anuluj) === r.id ? (
-              <ConfirmBox
-                message={t("admin.schedule.confirmCancel", { name: user.name, date: formatMeeting(r.meeting1_at ?? "") })}
-                confirmLabel={t("admin.common.confirm")}
-                cancelLabel={t("admin.common.dismiss")}
-                cancelHref={`/admin/uzytkownicy/${id}#lekcje`}
-                action={cancelLessonRequest.bind(null, id, r.id)}
-              />
-            ) : (
-              <>
-                <ScheduleForm userId={id} row={r} owned={ownedPodcasts} t={t} />
-                <div className="row">
-                  <form action={completeLesson.bind(null, id, r.id)}>
-                    <button type="submit">{t("admin.schedule.complete")}</button>
-                  </form>
-                  {r.start_ts !== null && r.start_ts <= Math.floor(Date.now() / 1000) && (
-                    <Link href={`/admin/uzytkownicy/${id}?nieobecnosc=${r.id}#lekcje`}>{t("admin.calendar.noShow")}</Link>
-                  )}
-                  <Link href={`/admin/uzytkownicy/${id}?anuluj=${r.id}#lekcje`}>{t("admin.schedule.cancelScheduled")}</Link>
-                </div>
-              </>
+            <ul>
+              {lessons.scheduled.map((r) => (
+                <li key={r.id}>
+                  {formatMeeting(r.meeting1_at ?? "")} · {podcastLabel(r.podcast_id)}
+                </li>
+              ))}
+              {lessons.tutorCancelled.map((r) => (
+                <li key={r.id}>
+                  {formatMeeting(r.meeting1_at ?? "")} · {podcastLabel(r.podcast_id)} · <strong>{t("admin.schedule.tutorCancelled")}</strong> ·{" "}
+                  {t(`admin.calendar.reason.${r.cancel_reason ?? "tutor"}`)}
+                  {r.tutor_cancelled_at && <small className="muted"> · {formatDateTime(r.tutor_cancelled_at)}</small>}
+                  <br />
+                  <small className="muted">{t("admin.schedule.tutorCancelledHint")}</small>
+                </li>
+              ))}
+            </ul>
+            {lessons.scheduled.length > 0 && (
+              <p>
+                <Link href="/admin/kalendarz">{t("admin.schedule.toCalendar")}</Link>
+              </p>
             )}
-          </article>
-        ))}
-        {lessons.tutorCancelled.map((r) => (
-          <article key={r.id} className="card">
-            <p>
-              <strong>{t("admin.schedule.tutorCancelled")}</strong> {formatMeeting(r.meeting1_at ?? "")} ·{" "}
-              {t(`admin.calendar.reason.${r.cancel_reason ?? "tutor"}`)}
-              {r.tutor_cancelled_at && <small className="muted"> · {formatDateTime(r.tutor_cancelled_at)}</small>}
-            </p>
-            <p>{t("admin.schedule.podcastLine", { podcast: podcastLabel(r.podcast_id) })}</p>
-            <p className="muted">{t("admin.schedule.tutorCancelledHint")}</p>
-          </article>
-        ))}
           </>
         )}
         {showHistory && (
           <>
-        <h3>{t("history.title")}</h3>
         <LessonHistory
           rows={past}
           t={t}
@@ -456,9 +370,72 @@ export default async function AdminUser({
         {total - used - lessons.scheduled.length > 0 && (
           <>
             <h3>{t("admin.schedule.newTitle")}</h3>
-            <ScheduleForm userId={id} row={null} owned={ownedPodcasts} t={t} />
+            <ScheduleForm userId={id} owned={ownedPodcasts} t={t} />
           </>
         )}
+        <form action={giftLessons.bind(null, id)} className="row">
+          <input name="lessons" type="number" defaultValue={1} min={-50} max={50} step={1} required />
+          <button type="submit">{t("admin.gift.lessonsSubmit")}</button>
+        </form>
+        <small className="muted">{t("admin.gift.lessonsHint")}</small>
+
+        {/* Transze i historia salda pod jednym rozwijanym blokiem (audyt UI 4.1b, 4.2, 4.1c). */}
+        <details>
+          <summary>{t("admin.balance.details")}</summary>
+        <h3>{t("admin.grants.title")}</h3>
+        {grants.length === 0 && <p className="muted">{t("admin.ledger.empty")}</p>}
+        <ul>
+          {grants.map((g) => (
+            <li key={g.id}>
+              {t("admin.grants.row", {
+                source: t(`admin.grants.source.${g.source}`),
+                qty: g.qty - g.expired,
+                free: g.free,
+                date: windowPending(g.expires_at) ? t("admin.grants.windowPending") : formatDate(g.expires_at),
+              })}
+              {g.purchase_id !== null && ` (#${g.purchase_id})`}
+            </li>
+          ))}
+        </ul>
+        <small className="muted">{t("admin.grants.hint")}</small>
+
+        <h3>{t("admin.ledger.title")}</h3>
+        {ledger.results.length === 0 && <p className="muted">{t("admin.ledger.empty")}</p>}
+        {ledger.results.length > 0 && (
+          <table>
+            <thead>
+              <tr>
+                <th>{t("admin.ledger.colDate")}</th>
+                <th>{t("admin.ledger.colEvent")}</th>
+                <th>{t("admin.ledger.colChange")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ledger.results.map((l) => (
+                <tr key={l.id}>
+                  <td>{formatDateTime(l.created_at)}</td>
+                  <td>
+                    {t(`admin.ledger.kind.${l.kind}`)}
+                    {l.product_type && ` · ${t(`admin.product.${l.product_type}`)} (#${l.purchase_id})`}
+                    {l.booking_id && l.booking_at && (
+                      <>
+                        {" "}
+                        · <a href={`#lekcja-${l.booking_id}`}>#{l.booking_id}</a> {formatMeeting(l.booking_at)} · {podcastLabel(l.booking_podcast)}
+                        {ledgerReason(l.booking_events) && ` · ${t(`history.event.${ledgerReason(l.booking_events)}`)}`}
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {l.delta_total !== 0 && t("admin.ledger.deltaTotal", { n: l.delta_total > 0 ? `+${l.delta_total}` : l.delta_total })}
+                    {l.delta_total !== 0 && l.delta_used !== 0 && " · "}
+                    {l.delta_used !== 0 && t("admin.ledger.deltaUsed", { n: l.delta_used })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        </details>
       </section>
 
       <section id="zgloszenia" className={claims.some((c) => c.status === "open") ? "notice" : undefined}>
@@ -534,77 +511,6 @@ export default async function AdminUser({
         )}
       </section>
 
-      <section>
-        <h2>{t("admin.lessons.title")}</h2>
-        <p>{t("admin.lessons.balance", { left: total - used, total, used })}</p>
-        <div className="row">
-          <form action={giftLessons.bind(null, id)} className="row">
-            <input name="lessons" type="number" defaultValue={1} min={-50} max={50} step={1} required />
-            <button type="submit">{t("admin.gift.lessonsSubmit")}</button>
-          </form>
-          <form action={useLesson.bind(null, id)}>
-            <button type="submit" disabled={total - used - lessons.scheduled.length <= 0}>
-              {t("admin.lessons.useSubmit")}
-            </button>
-          </form>
-        </div>
-        <small className="muted">{t("admin.gift.lessonsHint")}</small>
-
-        <h3>{t("admin.grants.title")}</h3>
-        {grants.length === 0 && <p className="muted">{t("admin.ledger.empty")}</p>}
-        <ul>
-          {grants.map((g) => (
-            <li key={g.id}>
-              {t("admin.grants.row", {
-                source: t(`admin.grants.source.${g.source}`),
-                qty: g.qty - g.expired,
-                free: g.free,
-                date: windowPending(g.expires_at) ? t("admin.grants.windowPending") : formatDate(g.expires_at),
-              })}
-              {g.purchase_id !== null && ` (#${g.purchase_id})`}
-            </li>
-          ))}
-        </ul>
-        <small className="muted">{t("admin.grants.hint")}</small>
-
-        <h3>{t("admin.ledger.title")}</h3>
-        {ledger.results.length === 0 && <p className="muted">{t("admin.ledger.empty")}</p>}
-        {ledger.results.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>{t("admin.ledger.colDate")}</th>
-                <th>{t("admin.ledger.colEvent")}</th>
-                <th>{t("admin.ledger.colChange")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ledger.results.map((l) => (
-                <tr key={l.id}>
-                  <td>{formatDateTime(l.created_at)}</td>
-                  <td>
-                    {t(`admin.ledger.kind.${l.kind}`)}
-                    {l.product_type && ` · ${t(`admin.product.${l.product_type}`)} (#${l.purchase_id})`}
-                    {l.booking_id && l.booking_at && (
-                      <>
-                        {" "}
-                        · <a href={`#lekcja-${l.booking_id}`}>#{l.booking_id}</a> {formatMeeting(l.booking_at)} · {podcastLabel(l.booking_podcast)}
-                        {ledgerReason(l.booking_events) && ` · ${t(`history.event.${ledgerReason(l.booking_events)}`)}`}
-                      </>
-                    )}
-                  </td>
-                  <td>
-                    {l.delta_total !== 0 && t("admin.ledger.deltaTotal", { n: l.delta_total > 0 ? `+${l.delta_total}` : l.delta_total })}
-                    {l.delta_total !== 0 && l.delta_used !== 0 && " · "}
-                    {l.delta_used !== 0 && t("admin.ledger.deltaUsed", { n: l.delta_used })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-      </section>
 
       <section>
         <h2>{t("admin.access.title")}</h2>

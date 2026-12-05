@@ -1,0 +1,30 @@
+{
+  "_note": "Audyt UI (5.12.2026, docs/PLAN-audyt-ui.md): skrócone i połączone teksty, nowe etykiety rozwijanych bloków.",
+  "copy": {
+    "copyAccount": {
+      "account.lessons.summary": "Lekcje: {total} · do umówienia: {free} · umówione: {booked} · odbyte: {used}",
+      "account.lessons.sourceLine": "{source}: {n}, do {date}",
+      "account.lessons.toBookTitle": "Do umówienia",
+      "account.lessons.rulesToggle": "Zasady lekcji",
+      "account.extension.line": "{product} z {date}: {n}, do {until}",
+      "account.tutorCancel.title": "Czekają na Twój wybór",
+      "account.tutorCancel.cancelChoose": "Do Twojej decyzji okno ważności stoi w miejscu.",
+      "account.tutorCancel.cancelChooseNoRefund": "Ta lekcja pochodzi z prezentu, więc zwrotu pieniędzy nie ma. Do Twojej decyzji okno ważności stoi w miejscu.",
+      "account.level.changeToggle": "Zmień poziom",
+      "history.details": "Szczegóły"
+    },
+    "copyPurchase": {
+      "purchase.rules": "Termin możesz zmienić albo anulować najpóźniej 12 godzin przed lekcją; lekcja anulowana później przepada. Na spóźnionego kursanta lektor czeka {late} minut; potem lekcja przepada, a spóźnienie nie przedłuża lekcji. Od nieodbytych lekcji możesz odstąpić w ciągu 14 dni. Jeśli lektor odwoła lekcję, wybierzesz nowy termin albo zwrot za tę lekcję.",
+      "purchase.slotsHint": "Zaznacz od 1 do {n} terminów. Godziny są podane w czasie polskim.",
+      "purchase.errBookingConsent": "Zaznacz potwierdzenie wyboru kolejnych terminów."
+    },
+    "copyAdmin": {
+      "admin.lessons.title": "Lekcje",
+      "admin.schedule.toCalendar": "Akcje w Kalendarzu",
+      "admin.balance.details": "Szczegóły salda (transze i historia zmian)"
+    },
+    "copyCatalog": {
+      "catalog.addToCart": "{price} – do koszyka"
+    }
+  }
+}

@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin";
-import { cancelByTutor, markNoShow, type TutorCancelReason } from "@/lib/bookings";
+import { cancelByTutor, markNoShow, settleBooking, type TutorCancelReason } from "@/lib/bookings";
 import { fromWarsaw, hmToMin, isLocalTime } from "@/lib/tz";
 
 const back = (params: Record<string, string>) => `/admin/kalendarz?${new URLSearchParams(params)}`;
@@ -81,4 +81,11 @@ export async function noShow(id: number) {
   const admin = await assertAdmin();
   const ok = await markNoShow(id, { userId: admin.user.id });
   redirect(back(ok ? { ok: "admin.calendar.noShowDone" } : { error: "admin.calendar.errState" }));
+}
+
+/** „Odbyta (rozlicz teraz)” przed automatycznym rozliczeniem: to samo co cron (lekcja zużyta, e-mail z 72 h na zgłoszenie). */
+export async function complete(id: number) {
+  const admin = await assertAdmin();
+  const ok = await settleBooking(id, { userId: admin.user.id });
+  redirect(back(ok ? { ok: "admin.lessons.used" } : { error: "admin.calendar.errState" }));
 }

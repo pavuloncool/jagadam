@@ -6,7 +6,7 @@ import { assertAdmin } from "@/lib/admin";
 import { CAN_SCHEDULE_SQL, isMeetingTime } from "@/lib/lessons";
 import { fromWarsaw } from "@/lib/tz";
 import { ownsPodcast } from "@/lib/ownedPodcasts";
-import { cancelByTutor, getBooking, markNoShow, restoreLesson, settleBooking, syncSoon } from "@/lib/bookings";
+import { getBooking, restoreLesson, syncSoon } from "@/lib/bookings";
 import { openClaim } from "@/lib/claims";
 import { OPEN_LESSON_SQL } from "@/lib/lessonStatus";
 import { isLevel } from "@/lib/level";
@@ -79,33 +79,17 @@ export async function giftLessons(userId: string, form: FormData) {
 }
 
 /**
- * Odnotowanie odbytej lekcji bez wpisanego terminu (zwiększa lessons_used).
- * Lekcje z terminem zamyka `completeLesson`, więc tu nie ruszamy tych, które są umówione.
- */
-export async function useLesson(userId: string) {
-  await assertAdmin();
-  const [res] = await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE lesson_balance SET lessons_used = lessons_used + 1, updated_at = unixepoch()
-       WHERE user_id = ? AND lessons_used < lessons_total
-         - (SELECT COUNT(*) FROM lesson_requests WHERE user_id = ? AND ${OPEN_LESSON_SQL})`,
-    ).bind(userId, userId),
-    env.DB.prepare(
-      "INSERT INTO lesson_ledger (user_id, kind, delta_used) SELECT ?, 'used', 1 WHERE changes() = 1",
-    ).bind(userId),
-  ]);
-  redirect(back(userId, res.meta.changes ? { ok: "admin.lessons.used" } : { error: "admin.lessons.errNone" }));
-}
-
-/**
- * Termin lekcji: z prośby kursanta (requestId) albo nowy wpis (requestId = null).
+ * Termin lekcji: nowy wpis (requestId = null) albo zmiana terminu umówionej lekcji (z Kalendarza).
  * Nie da się umówić więcej lekcji, niż zostało w saldzie.
  */
 export async function scheduleLesson(userId: string, requestId: number | null, form: FormData) {
   await assertAdmin();
+  // Zmiana terminu z Kalendarza wraca do Kalendarza (akcje na umówionych lekcjach są tam, audyt UI 5.2).
+  const ret = (params: Record<string, string>) =>
+    form.get("from") === "kalendarz" ? `/admin/kalendarz?${new URLSearchParams(params)}` : back(userId, params);
   const m1 = form.get("meeting1");
   if (!isMeetingTime(m1)) {
-    redirect(back(userId, { error: "admin.schedule.errDate" }));
+    redirect(ret( { error: "admin.schedule.errDate" }));
   }
   // Lekcja dotyczy podcastu z konta kursanta. Zmiana samego terminu (potwierdzenie bez pola) zostawia podcast.
   const podcast = form.get("podcast");
@@ -113,7 +97,7 @@ export async function scheduleLesson(userId: string, requestId: number | null, f
   const podcastOk = podcastId
     ? await ownsPodcast(userId, podcastId)
     : !form.has("podcast") && requestId !== null; // potwierdzenie zmiany terminu umówionej lekcji
-  if (!podcastOk) redirect(back(userId, { error: "admin.schedule.errPodcast" }));
+  if (!podcastOk) redirect(ret( { error: "admin.schedule.errPodcast" }));
   // Termin wpisany przez admina: bez akceptacji (od razu umówiony), w kalendarzu jak każda rezerwacja.
   const start = fromWarsaw(m1);
   const day = m1.slice(0, 10);
@@ -131,50 +115,11 @@ export async function scheduleLesson(userId: string, requestId: number | null, f
     .run()
     .catch((e) => {
       // Ten sam początek co inna rezerwacja (unikalny indeks terminu).
-      if (/UNIQUE|constraint/i.test(String(e))) redirect(back(userId, { error: "admin.schedule.errSlot" }));
+      if (/UNIQUE|constraint/i.test(String(e))) redirect(ret( { error: "admin.schedule.errSlot" }));
       throw e;
     });
   if (res.meta.changes) syncSoon();
-  redirect(back(userId, res.meta.changes ? { ok: "admin.schedule.done" } : { error: "admin.schedule.errNoLessons" }));
-}
-
-/**
- * „Odbyta” przed automatycznym rozliczeniem: to samo co cron (lekcja zużyta, e-mail z 72 h na zgłoszenie problemu).
- */
-export async function completeLesson(userId: string, requestId: number) {
-  const admin = await assertAdmin();
-  const b = await getBooking(requestId);
-  const ok = b?.user_id === userId && (await settleBooking(requestId, { userId: admin.user.id }));
-  redirect(back(userId, ok ? { ok: "admin.lessons.used" } : { error: "admin.lessons.errNone" }));
-}
-
-/**
- * Anulowanie wpisu przez lektora. Umówiona lekcja: odwołanie przez lektora (kursant wybiera nowy termin albo zwrot,
- * okno wstrzymane). Stara prośba o termin: anulowana, lekcja wraca do salda.
- */
-export async function cancelLessonRequest(userId: string, requestId: number) {
-  const admin = await assertAdmin();
-  const b = await getBooking(requestId);
-  if (!b || b.user_id !== userId) redirect(back(userId, { error: "admin.lessons.errNone" }));
-  if (b.status === "scheduled" || b.status === "pending") {
-    const ok = await cancelByTutor(requestId, "tutor", { userId: admin.user.id });
-    redirect(back(userId, ok ? { ok: "admin.schedule.tutorCancelled" } : { error: "admin.lessons.errNone" }));
-  }
-  await env.DB.prepare(
-    `UPDATE lesson_requests SET status = 'cancelled', updated_at = unixepoch() WHERE id = ? AND user_id = ? AND status = 'new'`,
-  )
-    .bind(requestId, userId)
-    .run();
-  syncSoon();
-  redirect(back(userId, { ok: "admin.schedule.cancelled" }));
-}
-
-/** Nieobecność kursanta (lekcja się zaczęła, lektor czekał): lekcja przepada, kursant dostaje e-mail od razu. */
-export async function noShowLesson(userId: string, requestId: number) {
-  const admin = await assertAdmin();
-  const b = await getBooking(requestId);
-  const ok = b?.user_id === userId && b.status === "scheduled" && (await markNoShow(requestId, { userId: admin.user.id }));
-  redirect(back(userId, ok ? { ok: "admin.calendar.noShowDone" } : { error: "admin.calendar.errState" }));
+  redirect(ret( res.meta.changes ? { ok: "admin.schedule.done" } : { error: "admin.schedule.errNoLessons" }));
 }
 
 /** „Przywróć lekcję”: przepadła albo rozliczona lekcja wraca do salda (wyjątek na uznanie lektora). */

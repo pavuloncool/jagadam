@@ -247,7 +247,6 @@ export default async function PurchasePage({
               </li>
             ))}
           </ul>
-          {slots.length < cfg.lessons && <p>{t("purchase.restInBalance", { n: cfg.lessons - slots.length })}</p>}
           <p>
             <Link href={query(product, chosen.map((p) => p._id), [])}>{t("purchase.changeSlots")}</Link>
           </p>
@@ -282,7 +281,7 @@ export default async function PurchasePage({
           // Zasady lekcji przed płatnością (Etap 11): 12 h, przepadek, spóźnienie, okno, przedłużenie, odstąpienie.
           <div className="card">
             <h3>{t("purchase.rulesTitle")}</h3>
-            <p>{t("purchase.rules", { late: env.LATE_GRACE_MIN, extension: env.EXTENSION_WEEKS })}</p>
+            <p>{t("purchase.rules", { late: env.LATE_GRACE_MIN })}</p>
           </div>
         )}
         {cfg.lessons > 1 && (

@@ -61,6 +61,9 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
               <strong>{t("cart.total", { total: formatPLN(cart.total), perItem: formatPLN(cart.perItem) })}</strong>
             </p>
             <p className="muted">{t("cart.hint")}</p>
+            <p>
+              <Link href="/podcasty#dokup">{t("cart.continue")}</Link>
+            </p>
           </article>
           {levelOk ? (
             <form method="post" action="/api/cart/checkout" className="form">
@@ -74,9 +77,6 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           ) : (
             <LevelRequired t={t} />
           )}
-          <p>
-            <Link href="/podcasty#dokup">{t("cart.continue")}</Link>
-          </p>
         </>
       )}
     </main>

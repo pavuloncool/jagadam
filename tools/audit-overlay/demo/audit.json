@@ -1,0 +1,20 @@
+{
+  "format": "audit-overlay/1",
+  "id": "demo",
+  "title": "Demo audytu",
+  "states": { "pakiet": "konto z pakietem" },
+  "points": [
+    { "id": "1", "action": "shorten", "title": "Bez „Każda lekcja trwa 50 minut.”", "body": "Zostaje sama linia z liczbami.",
+      "targets": [{ "route": "*", "show": "strike", "anchors": [{ "type": "text", "value": "Każda lekcja trwa {n} minut." }] }] },
+    { "id": "2", "action": "remove", "title": "Bez stałego dopisku o zasadach", "body": "Zasady są w regulaminie.",
+      "variants": [{ "id": "zwin", "title": "zwinąć zamiast usuwać" }],
+      "targets": [{ "route": "*", "show": "hide", "variantShow": { "zwin": "collapse" }, "anchors": [{ "type": "selector", "value": "#lekcje .muted" }] }] },
+    { "id": "3", "action": "collapse", "title": "Formularz poziomu pod „Zmień poziom”",
+      "targets": [{ "route": "*", "show": "collapse", "anchors": [{ "type": "text", "value": "Zapisz poziom", "closest": "form" }] }] },
+    { "id": "4", "action": "merge", "title": "Źródła lekcji w jedną listę",
+      "targets": [{ "route": "*", "show": "frame", "anchors": [{ "type": "selector", "value": ".sources" }] }] },
+    { "id": "5", "action": "remove", "title": "Element, którego nie ma", "requiresState": "pakiet",
+      "targets": [{ "route": "*", "show": "hide", "anchors": [{ "type": "selector", "value": "#nie-ma" }, { "type": "text", "value": "Tego tekstu nie ma" }] }] },
+    { "id": "6", "action": "remove", "title": "Martwe teksty w CMS", "copyKeys": { "remove": ["a.b", "c.d"] } }
+  ]
+}

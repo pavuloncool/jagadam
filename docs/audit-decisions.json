@@ -1,0 +1,339 @@
+{
+  "format": "audit-overlay-decisions/1",
+  "auditId": "jagadam-ui-2026-12-04",
+  "auditHash": "643de71c",
+  "source": "docs/AUDYT-UI.md",
+  "exportedAt": "2026-12-04T23:34:46.430Z",
+  "decisions": {
+    "1.1a": {
+      "title": "Jedna linia podsumowania bez „Każda lekcja trwa 50 minut.”",
+      "action": "shorten",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:29:50.320Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.1b": {
+      "title": "Źródła lekcji i „Okno ważności lekcji” w jedną listę „Do umówienia”",
+      "action": "merge",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:34:02.432Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.1c": {
+      "title": "Zamówienie specjalne bez „Lekcje w zamówieniu: 4…”",
+      "action": "remove",
+      "decision": "no",
+      "variant": null,
+      "note": "Jeśli miałoby to uniemożliwić identyfikację, które lekcje są z oferty specjalnej, a które prospekt kupił sobie sam – musimy zachować rozróżnienie na lekcje, które Prospekt ma jako członek organizacji właściciela zamówienia specjalnego od lekcji, które mógł kupić sobie jako osoba prywatna",
+      "at": "2026-12-04T22:44:20.181Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.2": {
+      "title": "Stałe dopiski z zasadami lekcji znikają z konta",
+      "action": "remove",
+      "decision": "yes",
+      "variant": "zwin",
+      "note": "",
+      "at": "2026-12-04T22:39:32.733Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.3a": {
+      "title": "Bez liczby odwołanych lekcji w linii podsumowania",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:41:03.762Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.3b": {
+      "title": "Dwie listy odwołanych lekcji w jedną „Czekają na Twój wybór”",
+      "action": "merge",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:41:23.481Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.3c": {
+      "title": "Dopisek pod odwołaną lekcją: tylko „Do Twojej decyzji okno ważności stoi w miejscu.”",
+      "action": "shorten",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:41:43.857Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.4a": {
+      "title": "Bez nagłówka „Historia lekcji” pod zakładką „Historia”",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:13:36.347Z",
+      "url": "/",
+      "changedSinceDecision": false
+    },
+    "1.4b": {
+      "title": "Dziennik zdarzeń przy lekcji schowany u kursanta",
+      "action": "collapse",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:16:23.488Z",
+      "url": "/konto?lekcje=historia",
+      "changedSinceDecision": false
+    },
+    "1.5": {
+      "title": "Zamówienie specjalne bez listy gotowych podcastów",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:49:06.598Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.6": {
+      "title": "Zmiana poziomu pod rozwijanym „Zmień poziom”",
+      "action": "collapse",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:42:13.523Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.7a": {
+      "title": "Karty podcastów na koncie bez opisu; numer w linii tytułu",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:46:20.667Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.7b": {
+      "title": "„Odstąp od umowy” na każdej karcie pakietu",
+      "action": "question",
+      "decision": "yes",
+      "variant": null,
+      "note": "W przypadku pakietu 4 (8) przycisk zostaje przy każdej lekcji+podcast, które kursant wybrał przy zakupie pakietu",
+      "at": "2026-12-04T22:50:23.453Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "1.8": {
+      "title": "Martwy komunikat o prośbie o termin (status new)",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:51:43.082Z",
+      "url": "/konto",
+      "changedSinceDecision": false
+    },
+    "2.1": {
+      "title": "Katalog bez sekcji „Twoje podcasty”",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:17:42.451Z",
+      "url": "/podcasty",
+      "changedSinceDecision": false
+    },
+    "2.2": {
+      "title": "Usunąć „Kup podcast” i zostawić „Do koszyka” + „Podcast z lekcją”?",
+      "action": "question",
+      "decision": "yes",
+      "variant": null,
+      "note": "Z zastrzeżeniem: 1 podcast = 49; dodanie do koszyka więcej niż 1 obniża cenę. Na ekranie koszyka trzeba dodać akcję inicjującą przepływ dodania kolejnych podacastów oraz informację, że kupienie więcej niż jednego podcastu obniży cenę",
+      "at": "2026-12-04T23:20:56.830Z",
+      "url": "/podcasty",
+      "changedSinceDecision": false
+    },
+    "3.1": {
+      "title": "Zakup: bez „Pozostałe lekcje (3) trafią do Twojego salda…”",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:33:52.352Z",
+      "url": "/zakup/lesson_package?podcast=podcast-test-a2-1&podcast=podcast-test-a2-2&podcast=podcast-test-a2-7&podcast=podcast-test-a2-8&slot=1796995800",
+      "changedSinceDecision": false
+    },
+    "3.2": {
+      "title": "„Zasady lekcji” bez zdania o oknie 12 tygodni",
+      "action": "shorten",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:31:09.178Z",
+      "url": "/zakup/lesson_package?podcast=podcast-test-a2-1&podcast=podcast-test-a2-2&podcast=podcast-test-a2-7&podcast=podcast-test-a2-8",
+      "changedSinceDecision": false
+    },
+    "3.3": {
+      "title": "Podpowiedź przy terminach: „Zaznacz od 1 do 4 terminów. Godziny są podane w czasie polskim.”",
+      "action": "shorten",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:31:39.395Z",
+      "url": "/zakup/lesson_package?podcast=podcast-test-a2-1&podcast=podcast-test-a2-2&podcast=podcast-test-a2-7&podcast=podcast-test-a2-8",
+      "changedSinceDecision": false
+    },
+    "4.1a": {
+      "title": "„Umawianie lekcji” i „Saldo lekcji” w jedną sekcję „Lekcje”",
+      "action": "merge",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:57:29.946Z",
+      "url": "/admin/uzytkownicy/U7ydWd1DHFcWRT2prpWz6KhGxHZ8X9UI",
+      "changedSinceDecision": false
+    },
+    "4.1b": {
+      "title": "„Ważność lekcji” i „Historia salda” pod „Szczegóły salda (transze i historia zmian)”",
+      "action": "collapse",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:58:36.692Z",
+      "url": "/admin/uzytkownicy/U7ydWd1DHFcWRT2prpWz6KhGxHZ8X9UI",
+      "changedSinceDecision": false
+    },
+    "4.1c": {
+      "title": "Bez dopisku „Lekcje odbyte, umówione i czekające… zużywają transze…”",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:59:46.485Z",
+      "url": "/admin/uzytkownicy/U7ydWd1DHFcWRT2prpWz6KhGxHZ8X9UI",
+      "changedSinceDecision": false
+    },
+    "4.2": {
+      "title": "Dwie historie: „Historia salda” zwinięta",
+      "action": "collapse",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:06:27.262Z",
+      "url": "/admin/uzytkownicy/mwwWmURNeW149PrnGbyNGnpzI4cVaqUQ?lekcje=historia",
+      "changedSinceDecision": false
+    },
+    "4.3a": {
+      "title": "Pole daty pod linkiem „Zmień termin”",
+      "action": "collapse",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T22:58:07.247Z",
+      "url": "/admin/uzytkownicy/U7ydWd1DHFcWRT2prpWz6KhGxHZ8X9UI",
+      "changedSinceDecision": false
+    },
+    "4.3b": {
+      "title": "Czy „Odbyta (rozlicz teraz)” jest jeszcze potrzebne?",
+      "action": "question",
+      "decision": "no",
+      "variant": null,
+      "note": "Może później, przy gotowym docelowym UI.",
+      "at": "2026-12-04T23:01:05.133Z",
+      "url": "/admin/uzytkownicy/U7ydWd1DHFcWRT2prpWz6KhGxHZ8X9UI",
+      "changedSinceDecision": false
+    },
+    "4.3c": {
+      "title": "Usunąć „Odnotuj odbytą lekcję bez terminu”?",
+      "action": "question",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:02:31.749Z",
+      "url": "/admin/uzytkownicy/U7ydWd1DHFcWRT2prpWz6KhGxHZ8X9UI",
+      "changedSinceDecision": false
+    },
+    "4.3d": {
+      "title": "„Odwołaj (kursant wybierze…)” → „Odwołaj”",
+      "action": "shorten",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:02:51.892Z",
+      "url": "/admin/uzytkownicy/U7ydWd1DHFcWRT2prpWz6KhGxHZ8X9UI",
+      "changedSinceDecision": false
+    },
+    "4.4": {
+      "title": "Karta kursanta bez „Prośby czekające na termin”",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:03:07.607Z",
+      "url": "/admin/uzytkownicy/U7ydWd1DHFcWRT2prpWz6KhGxHZ8X9UI",
+      "changedSinceDecision": false
+    },
+    "5.1": {
+      "title": "Pulpit /admin bez „Umówione lekcje”, martwych próśb i dopisku o Studio",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:11:00.351Z",
+      "url": "/admin",
+      "changedSinceDecision": false
+    },
+    "5.2": {
+      "title": "Akcje na lekcjach tylko w Kalendarzu",
+      "action": "move",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:03:55.074Z",
+      "url": "/admin/uzytkownicy/U7ydWd1DHFcWRT2prpWz6KhGxHZ8X9UI",
+      "changedSinceDecision": false
+    },
+    "5.3": {
+      "title": "Kalendarz bez dopisku o spóźnieniu i rozliczaniu",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:11:34.717Z",
+      "url": "/admin/kalendarz",
+      "changedSinceDecision": false
+    },
+    "5.4": {
+      "title": "Zgłoszenia bez górnego dopisku",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:13:14.579Z",
+      "url": "/admin/zgloszenia?zamkniete=1",
+      "changedSinceDecision": false
+    },
+    "6.1": {
+      "title": "45 martwych pól w Sanity",
+      "action": "remove",
+      "decision": "yes",
+      "variant": null,
+      "note": "",
+      "at": "2026-12-04T23:06:48.837Z",
+      "url": "/admin/uzytkownicy/mwwWmURNeW149PrnGbyNGnpzI4cVaqUQ?lekcje=historia",
+      "changedSinceDecision": false
+    }
+  }
+}

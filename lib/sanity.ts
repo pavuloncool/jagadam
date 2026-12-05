@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { createClient } from "next-sanity";
 import { apiVersion, dataset, projectId, studioUrl } from "@/sanity/env";
 import { isPreview } from "@/lib/preview";
+import { auditMarkersEnabled, withAuditMarker } from "@/lib/auditMode";
 import { COPY_INDEX, COPY_LANGUAGES, COPY_TYPES } from "@/sanity/copyFields";
 
 export type Locale = "pl" | "uk" | "en";
@@ -92,7 +93,10 @@ export type T = (key: string, vars?: Record<string, string | number>) => string;
  */
 export async function getT(locale: Locale = DEFAULT_LOCALE, { preview }: { preview?: boolean } = {}): Promise<T> {
   const rows = await loadStrings(preview ?? (await isPreview()));
-  return (key, vars) => interpolate(pick(rows.get(key), locale) ?? key, vars);
+  const t: T = (key, vars) => interpolate(pick(rows.get(key), locale) ?? key, vars);
+  // Tryb audytu UI (lib/auditMode.ts): niewidoczny znacznik klucza dla nakładki; tylko przy renderowaniu strony.
+  if (preview !== false && (await auditMarkersEnabled())) return (key, vars) => withAuditMarker(t(key, vars), key);
+  return t;
 }
 
 /** Słownik wybranych kluczy do przekazania komponentom klienckim. */

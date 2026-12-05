@@ -17,7 +17,7 @@ import { getPodcastNumbers } from "@/lib/podcastNumber";
 import { podcastLabels } from "@/lib/ownedPodcasts";
 import { withdrawLinks } from "@/lib/refunds";
 import { bookablePodcasts } from "@/lib/lessonScope";
-import { getCurrentLegal, getPodcasts, getT, pick } from "@/lib/sanity";
+import { getCurrentLegal, getPodcasts, getT } from "@/lib/sanity";
 import { getSession } from "@/lib/session";
 import PodcastCard from "../_components/PodcastCard";
 import PhoneInput from "./PhoneInput";
@@ -79,21 +79,22 @@ export default async function AccountPage({
   const canRefund = new Set(
     (await Promise.all(lessons.tutorCancelled.map(async (r) => ((await refundable(r)) ? r.id : null)))).filter((x): x is number => x !== null),
   );
-  const tutorAbsentRows = lessons.tutorCancelled.filter((r) => r.cancel_reason === "tutor_absent");
-  const cancelledByTutor = lessons.tutorCancelled.filter((r) => r.cancel_reason !== "tutor_absent");
-  const tutorRows = (kind: "cancel" | "absent", rows: typeof lessons.tutorCancelled) =>
+  // Lekcje odwołane przez lektora i te, na których lektora nie było: jedna lista, powód w wierszu.
+  const tutorRows = (rows: typeof lessons.tutorCancelled) =>
     rows.length > 0 && (
       <>
-        <h3>{t(`account.tutorCancel.${kind}Title`)}</h3>
+        <h3>{t("account.tutorCancel.title")}</h3>
         <ul>
                 {rows.map((r) => (
                   <li key={r.id} id={`lekcja-${r.id}`} className="notice">
-                    {t(`account.tutorCancel.${kind}Line`, { date: formatMeeting(r.meeting1_at ?? "") })}
+                    {t(r.cancel_reason === "tutor_absent" ? "account.tutorCancel.absentLine" : "account.tutorCancel.cancelLine", {
+                      date: formatMeeting(r.meeting1_at ?? ""),
+                    })}
                     {r.podcast_id && (
                       <small className="muted"> · {t("account.lessons.podcast", { podcast: lessonPodcasts.get(r.podcast_id) ?? r.podcast_id })}</small>
                     )}
                     <br />
-                    <small className="muted">{t(canRefund.has(r.id) ? `account.tutorCancel.${kind}Choose` : `account.tutorCancel.${kind}ChooseNoRefund`)}</small>
+                    <small className="muted">{t(canRefund.has(r.id) ? "account.tutorCancel.cancelChoose" : "account.tutorCancel.cancelChooseNoRefund")}</small>
                     {Number(params.zwrot) === r.id ? (
                       <ConfirmBox
                         message={t("account.tutorCancel.confirmRefund", { date: formatMeeting(r.meeting1_at ?? "") })}
@@ -209,21 +210,24 @@ export default async function AccountPage({
           </form>
         )}
         {level.level && (
-        <form method="post" action="/api/account/level" className="row">
-          <select name="level" required defaultValue={level.level ?? ""}>
-            <option value="" disabled>
-              {t("signup.levelChoose")}
-            </option>
-            {LEVELS.map((l) => (
-              <option key={l} value={l}>
-                {t(`level.${l}`)}
-              </option>
-            ))}
-          </select>
-          <button type="submit">{t("account.level.change")}</button>
-        </form>
+          <details>
+            <summary>{t("account.level.changeToggle")}</summary>
+            <form method="post" action="/api/account/level" className="row">
+              <select name="level" required defaultValue={level.level ?? ""}>
+                <option value="" disabled>
+                  {t("signup.levelChoose")}
+                </option>
+                {LEVELS.map((l) => (
+                  <option key={l} value={l}>
+                    {t(`level.${l}`)}
+                  </option>
+                ))}
+              </select>
+              <button type="submit">{t("account.level.change")}</button>
+            </form>
+            <p className="muted">{t("account.level.note")}</p>
+          </details>
         )}
-        {level.level && <p className="muted">{t("account.level.note")}</p>}
       </section>
 
       {pending && (
@@ -244,22 +248,8 @@ export default async function AccountPage({
               )}
               {o.custom_podcasts > 0 && (
                 <>
+                  {/* Gotowe podcasty na zamówienie są w „Twoje podcasty” (odznaka „na zamówienie”), tu tylko licznik. */}
                   <p>{t("account.offers.ready", { n: o.ready.length, total: o.custom_podcasts })}</p>
-                  {o.ready.length > 0 && (
-                    <ul>
-                      {o.ready.map((id) => (
-                        <li key={id}>
-                          <Link href={`/podcast/${encodeURIComponent(id)}`}>{pick(byId.get(id)?.title) ?? id}</Link>
-                          {bookable.has(id) && (
-                            <>
-                              {" · "}
-                              <Link href={bookHref(id)}>{t("account.booking.book")}</Link>
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
                   {o.ready.length < o.custom_podcasts && <p className="muted">{t("account.offers.readyHint")}</p>}
                 </>
               )}
@@ -275,13 +265,10 @@ export default async function AccountPage({
             <strong>
               {t("account.lessons.summary", { total, free: lessons.free, booked: lessons.booked.length, used: lessons.used })}
             </strong>
-            {cancelledByTutor.length > 0 && <> {t("account.lessons.summaryCancelled", { n: cancelledByTutor.length })}</>}
-            {tutorAbsentRows.length > 0 && <> {t("account.lessons.summaryAbsent", { n: tutorAbsentRows.length })}</>}
           </p>
           {isLessonMsg(ok) && notice(ok, "notice")}
           {isLessonMsg(error) && notice(error, "error")}
-          {tutorRows("cancel", cancelledByTutor)}
-          {tutorRows("absent", tutorAbsentRows)}
+          {tutorRows(lessons.tutorCancelled)}
           <nav className="row" aria-label={t("account.lessons.tabsLabel")}>
             {tab === "nadchodzace" ? <strong aria-current="page">{t("account.lessons.tabUpcoming", { n: lessons.booked.length })}</strong> : <Link href="/konto?lekcje=nadchodzace#lekcje">{t("account.lessons.tabUpcoming", { n: lessons.booked.length })}</Link>}
             {tab === "historia" ? <strong aria-current="page">{t("account.lessons.tabHistory", { n: history.length })}</strong> : <Link href="/konto?lekcje=historia#lekcje">{t("account.lessons.tabHistory", { n: history.length })}</Link>}
@@ -343,25 +330,16 @@ export default async function AccountPage({
                   );
                 })}
               </ul>
-              <p className="muted">{t("account.lessons.lateNote", { late })}</p>
             </>
           )}
-          {tab === "historia" && (
+          {tab === "historia" && <LessonHistory rows={history} t={t} mode="student" />}
+          {/* Do umówienia: jeden wiersz na źródło (zamówienie specjalne, prezent, zakup z oknem i przedłużeniem). */}
+          {((lessons.free > 0 && ownSources.length > 0) || extensions.length > 0) && (
             <>
-              <h3 id="historia">{t("history.title")}</h3>
-              <LessonHistory rows={history} t={t} mode="student" />
-            </>
-          )}
-          {lessons.pending.length > 0 && (
-            <p className="notice">
-              {t("account.lessons.pending", { date: formatDate(lessons.pending[lessons.pending.length - 1].created_at) })}
-            </p>
-          )}
-          {lessons.free > 0 && (
-            <>
-              {ownSources.length > 0 && (
-                <ul>
-                  {ownSources.map((v) => (
+              <h3>{t("account.lessons.toBookTitle")}</h3>
+              <ul>
+                {lessons.free > 0 &&
+                  ownSources.map((v) => (
                     <li key={`${v.purchaseId}-${v.source}-${v.expiresAt}`}>
                       {t("account.lessons.sourceLine", {
                         source: t(v.purchaseId !== null && offerPurchaseIds.has(v.purchaseId) ? "account.lessons.sourceOffer" : "account.lessons.sourceGift"),
@@ -370,19 +348,6 @@ export default async function AccountPage({
                       })}
                     </li>
                   ))}
-                </ul>
-              )}
-              <p>
-                <Link className="button" href="/konto/termin">
-                  {t("account.booking.book")}
-                </Link>
-              </p>
-            </>
-          )}
-          {extensions.length > 0 && (
-            <>
-              <h3>{t("account.extension.title")}</h3>
-              <ul>
                 {extensions.map((x) => (
                   <li key={x.purchaseId}>
                     {t("account.extension.line", {
@@ -402,15 +367,25 @@ export default async function AccountPage({
                   </li>
                 ))}
               </ul>
-              <p className="muted">{t("account.extension.hint")}</p>
             </>
+          )}
+          {lessons.free > 0 && (
+            <p>
+              <Link className="button" href="/konto/termin">
+                {t("account.booking.book")}
+              </Link>
+            </p>
           )}
           {(withdraw.get("") ?? []).map((w) => (
             <p key={w.href}>
               <Link href={w.href}>{w.label}</Link>
             </p>
           ))}
-          <p className="muted">{t("account.lessonsHint")}</p>
+          <details>
+            <summary>{t("account.lessons.rulesToggle")}</summary>
+            <p className="muted">{t("account.lessons.lateNote", { late })}</p>
+            <p className="muted">{t("account.lessonsHint")}</p>
+          </details>
         </section>
       )}
 
@@ -474,7 +449,7 @@ export default async function AccountPage({
         const p = byId.get(r.podcast_id);
         if (!p) return null;
         return (
-          <PodcastCard key={p._id} podcast={p} t={t} number={numbers.get(r.podcast_id)}
+          <PodcastCard key={p._id} podcast={p} t={t} number={numbers.get(r.podcast_id)} description={false}
             bookHref={r.source !== "demo" && !p.isDemo && bookable.has(p._id) ? bookHref(p._id) : undefined}
             addLessonHref={r.source !== "demo" && !p.isDemo && !bookable.has(p._id) ? `/zakup/lesson_addon?podcast=${encodeURIComponent(p._id)}` : undefined}
             withdraw={withdraw.get(r.podcast_id)}

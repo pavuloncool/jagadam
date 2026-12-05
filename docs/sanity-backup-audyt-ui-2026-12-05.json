@@ -1,0 +1,271 @@
+{
+ "note": "Kopia wartości z Sanity przed wdrożeniem audytu UI (5.12.2026). removed = pola usunięte z copyFields.ts i dokumentów; edited = stare wartości pól zmienionych przez scripts/copy-0036.json.",
+ "removed": {
+  "catalog.yours": {
+   "copyCatalog-pl": "Twoje podcasty"
+  },
+  "catalog.listen": {
+   "copyCatalog-pl": "Słuchaj"
+  },
+  "catalog.addLesson": {
+   "copyCatalog-pl": "Dokup lekcję"
+  },
+  "catalog.owned": {
+   "copyCatalog-pl": "Masz dostęp – przejdź do konta"
+  },
+  "catalog.buyMore": {
+   "copyCatalog-pl": "Dokup"
+  },
+  "catalog.buyMoreIntro": {
+   "copyCatalog-pl": "Masz już swoje materiały powyżej. Tu możesz dokupić kolejne."
+  },
+  "catalog.buy": {
+   "copyCatalog-pl": "Kup podcast – {price}"
+  },
+  "ex.yourAnswer": {
+   "copyPodcast-pl": "Twoja odpowiedź"
+  },
+  "ex.loginToSave": {
+   "copyPodcast-pl": "Załóż konto, żeby zapisywać postępy."
+  },
+  "purchase.restInBalance": {
+   "copyPurchase-pl": "Pozostałe lekcje ({n}) trafią do Twojego salda lekcji. Terminy wybierzesz później w „Moje konto”."
+  },
+  "account.lessons": {
+   "copyAccount-pl": "Zostało {left} z {total} lekcji (każda 50 min)."
+  },
+  "account.lessons.free": {
+   "copyAccount-pl": "Lekcje do umówienia: {n}"
+  },
+  "account.lessons.scheduledTitle": {
+   "copyAccount-pl": "Twoje terminy"
+  },
+  "account.lessons.pending": {
+   "copyAccount-pl": "Prośba o termin wysłana {date}. Odpowiem mailowo."
+  },
+  "account.lessons.validUntil": {
+   "copyAccount-pl": "Do umówienia: {n}, ważne do {date}"
+  },
+  "account.lessons.balance": {
+   "copyAccount-pl": "Saldo lekcji: {n}"
+  },
+  "account.lessons.summaryAbsent": {
+   "copyAccount-pl": "Lektora nie było na lekcji, czekają na Twój wybór: {n}."
+  },
+  "account.lessons.summaryCancelled": {
+   "copyAccount-pl": "Odwołane przez lektora, czekają na Twój wybór: {n}."
+  },
+  "account.tutorCancel.cancelTitle": {
+   "copyAccount-pl": "Lekcje odwołane przez lektora"
+  },
+  "account.tutorCancel.absentTitle": {
+   "copyAccount-pl": "Lekcje, na które lektora nie było"
+  },
+  "account.tutorCancel.absentChoose": {
+   "copyAccount-pl": "Lekcja nie przepada. Wybierz nowy termin albo zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności stoi w miejscu."
+  },
+  "account.tutorCancel.absentChooseNoRefund": {
+   "copyAccount-pl": "Lekcja nie przepada. Wybierz nowy termin. Ta lekcja pochodzi z prezentu, więc zwrotu pieniędzy nie ma. Do Twojej decyzji okno ważności stoi w miejscu."
+  },
+  "history.title": {
+   "copyAccount-pl": "Historia lekcji"
+  },
+  "account.report.title": {
+   "copyAccount-pl": "Ostatnie lekcje"
+  },
+  "account.report.link": {
+   "copyAccount-pl": "Lekcja się nie odbyła? Zgłoś do {until}"
+  },
+  "account.extension.title": {
+   "copyAccount-pl": "Okno ważności lekcji"
+  },
+  "account.extension.hint": {
+   "copyAccount-pl": "Okno przedłużasz dla całego zakupu, najwyżej raz na 12 tygodni."
+  },
+  "account.booking.awaiting": {
+   "copyAccount-pl": "czeka na potwierdzenie lektora (do {date})"
+  },
+  "account.booking.rescheduleAwaiting": {
+   "copyAccount-pl": "prośba o zmianę na {date} czeka na potwierdzenie"
+  },
+  "account.booking.sent": {
+   "copyAccount-pl": "Termin zarezerwowany. Lektor potwierdzi go w ciągu 24 godzin."
+  },
+  "account.booking.rescheduleSent": {
+   "copyAccount-pl": "Prośba o zmianę terminu wysłana. Do decyzji lektora obowiązuje stary termin."
+  },
+  "account.booking.cancelled": {
+   "copyAccount-pl": "Lekcja anulowana. Wróciła do salda: możesz umówić nowy termin."
+  },
+  "account.booking.forfeited": {
+   "copyAccount-pl": "Lekcja anulowana na mniej niż 12 godzin przed terminem, więc przepadła. Potwierdzenie wysłaliśmy e-mailem."
+  },
+  "offer.errVerify": {
+   "copyOffer-pl": "Link potwierdzający adres e-mail jest nieprawidłowy albo wygasł. Zaloguj się: jeśli adres nie jest jeszcze potwierdzony, wyślemy nowy link."
+  },
+  "admin.pulse.bookings": {
+   "copyAdmin-pl": "Rezerwacje do akceptacji: {n}"
+  },
+  "admin.home.studioHint": {
+   "copyAdmin-pl": "Teksty strony, opisy podcastów, regulamin i e-maile edytujesz w Studio. Tutaj: nagrania, ćwiczenia, użytkownicy i prezenty."
+  },
+  "admin.home.requestsTitle": {
+   "copyAdmin-pl": "Prośby czekające na termin"
+  },
+  "admin.home.pendingBookings": {
+   "copyAdmin-pl": "Rezerwacje i zmiany terminów do decyzji: {n}"
+  },
+  "admin.home.scheduledTitle": {
+   "copyAdmin-pl": "Umówione lekcje"
+  },
+  "admin.requests.title": {
+   "copyAdmin-pl": "Prośby o termin"
+  },
+  "admin.requests.empty": {
+   "copyAdmin-pl": "Brak próśb o termin."
+  },
+  "admin.lessons.balance": {
+   "copyAdmin-pl": "Pozostało {left} z {total} (wykorzystane: {used})."
+  },
+  "admin.lessons.useSubmit": {
+   "copyAdmin-pl": "Odnotuj odbytą lekcję bez terminu"
+  },
+  "admin.schedule.title": {
+   "copyAdmin-pl": "Umawianie lekcji"
+  },
+  "admin.schedule.summary": {
+   "copyAdmin-pl": "umówione: {scheduled}, prośby czekające: {pending}"
+  },
+  "admin.schedule.request": {
+   "copyAdmin-pl": "Prośba z {date}:"
+  },
+  "admin.schedule.scheduled": {
+   "copyAdmin-pl": "Umówiona:"
+  },
+  "admin.schedule.podcastLine": {
+   "copyAdmin-pl": "Podcast: {podcast}"
+  },
+  "admin.schedule.awaiting": {
+   "copyAdmin-pl": "Czeka na akceptację:"
+  },
+  "admin.schedule.confirmCancelRequest": {
+   "copyAdmin-pl": "Anulować prośbę o termin od: {name}?"
+  },
+  "admin.schedule.confirmCancel": {
+   "copyAdmin-pl": "Odwołać lekcję {name} {date}? Lekcja nie przepada: kursant wybierze nowy termin albo zwrot za tę lekcję."
+  },
+  "admin.schedule.cancelScheduled": {
+   "copyAdmin-pl": "Odwołaj (kursant wybierze nowy termin albo zwrot)"
+  },
+  "admin.schedule.cancelRequest": {
+   "copyAdmin-pl": "Anuluj prośbę"
+  },
+  "admin.schedule.cancelled": {
+   "copyAdmin-pl": "Anulowane. Lekcja wraca do umówienia."
+  },
+  "admin.calendar.pendingTitle": {
+   "copyAdminCalendar-pl": "Rezerwacje do akceptacji"
+  },
+  "admin.calendar.pendingEmpty": {
+   "copyAdminCalendar-pl": "Nic nie czeka na decyzję."
+  },
+  "admin.calendar.timeLeft": {
+   "copyAdminCalendar-pl": "zostało {h} h {m} min"
+  },
+  "admin.calendar.rejectRefundHint": {
+   "copyAdminCalendar-pl": "Rezerwacja z zakupu: odrzucenie albo brak decyzji do {date} = automatyczny pełny zwrot (podcasty też wracają)."
+  },
+  "admin.calendar.rejectPoolHint": {
+   "copyAdminCalendar-pl": "Lekcja z puli: odrzucenie albo brak decyzji do {date} = lekcja wraca do puli."
+  },
+  "admin.calendar.timeoutTitle": {
+   "copyAdminCalendar-pl": "Lekcje niepotwierdzone w 24 godziny (ostatnie 14 dni)"
+  },
+  "admin.calendar.timeoutRefund": {
+   "copyAdminCalendar-pl": "Lekcje niepotwierdzone – suma {suma} zwrócona na konto {kursant}"
+  },
+  "admin.calendar.timeoutPool": {
+   "copyAdminCalendar-pl": "Lekcja niepotwierdzona – wróciła do puli kursanta {kursant}"
+  },
+  "admin.calendar.accept": {
+   "copyAdminCalendar-pl": "Akceptuj"
+  },
+  "admin.calendar.reject": {
+   "copyAdminCalendar-pl": "Odrzuć"
+  },
+  "admin.calendar.rescheduleTitle": {
+   "copyAdminCalendar-pl": "Prośby o zmianę terminu"
+  },
+  "admin.calendar.rescheduleLine": {
+   "copyAdminCalendar-pl": "{from} → {to}"
+  },
+  "admin.calendar.rescheduleKeep": {
+   "copyAdminCalendar-pl": "Zostaw stary termin"
+  },
+  "admin.calendar.lateHint": {
+   "copyAdminCalendar-pl": "Na spóźnionego kursanta czekasz {late} minut. Potem „Nieobecność kursanta” (lekcja przepada). Lekcja kończy się o planowanej godzinie. Umówione lekcje rozliczają się same 15 minut po końcu."
+  },
+  "admin.calendar.confirmRejectRefund": {
+   "copyAdminCalendar-pl": "Odrzucić rezerwację ({name}: {dates})? Kursant dostanie pełny zwrot za zakup i straci dostęp do podcastów z tego zakupu."
+  },
+  "admin.calendar.confirmRejectPool": {
+   "copyAdminCalendar-pl": "Odrzucić rezerwację ({name}: {dates})? Lekcja wróci do puli kursanta."
+  },
+  "admin.calendar.accepted": {
+   "copyAdminCalendar-pl": "Zaakceptowano; kursant dostał e-mail."
+  },
+  "admin.calendar.rejected": {
+   "copyAdminCalendar-pl": "Odrzucono; lekcja wróciła do puli kursanta."
+  },
+  "admin.calendar.rejectedRefund": {
+   "copyAdminCalendar-pl": "Odrzucono; zakup zwrócony w całości, kursant dostał e-mail."
+  },
+  "admin.calendar.rescheduleAccepted": {
+   "copyAdminCalendar-pl": "Termin zmieniony; kursant dostał e-mail."
+  },
+  "admin.calendar.rescheduleRejected": {
+   "copyAdminCalendar-pl": "Zostaje stary termin; kursant dostał e-mail."
+  },
+  "admin.calendar.errConfirm": {
+   "copyAdminCalendar-pl": "Zaznacz „potwierdzam”."
+  },
+  "admin.claims.hint": {
+   "copyAdminClaims-pl": "Na każde zgłoszenie odpowiadasz w 14 dni (3 dni przed terminem przyjdzie przypomnienie na kontakt@). Zwrot pieniędzy robisz przyciskiem „Zwrot z mojej winy” w karcie kursanta, a potem tutaj „Uznaj”."
+  },
+  "admin.schedule.pastTitle": {
+   "copyAdminClaims-pl": "Ostatnie lekcje (90 dni)"
+  },
+  "admin.schedule.past.done": {
+   "copyAdminClaims-pl": "rozliczona"
+  },
+  "admin.schedule.past.forfeited": {
+   "copyAdminClaims-pl": "przepadła"
+  }
+ },
+ "edited": {
+  "account.lessons.summary": {
+   "copyAccount-pl": "Lekcje: {total} · do umówienia: {free} · umówione: {booked} · odbyte: {used}. Każda lekcja trwa 50 minut."
+  },
+  "account.lessons.sourceLine": {
+   "copyAccount-pl": "{source}: {n} do umówienia, do {date}"
+  },
+  "account.extension.line": {
+   "copyAccount-pl": "{product} z {date}: do umówienia {n}, okno do {until}."
+  },
+  "account.tutorCancel.cancelChoose": {
+   "copyAccount-pl": "Lekcja nie przepada. Wybierz nowy termin albo zwrot pieniędzy za tę lekcję. Do Twojej decyzji okno ważności stoi w miejscu."
+  },
+  "account.tutorCancel.cancelChooseNoRefund": {
+   "copyAccount-pl": "Lekcja nie przepada. Wybierz nowy termin. Ta lekcja pochodzi z prezentu, więc zwrotu pieniędzy nie ma. Do Twojej decyzji okno ważności stoi w miejscu."
+  },
+  "purchase.rules": {
+   "copyPurchase-pl": "Termin możesz zmienić albo anulować najpóźniej 12 godzin przed lekcją; lekcja anulowana później przepada. Na spóźnionego kursanta lektor czeka {late} minut; potem lekcja przepada, a spóźnienie nie przedłuża lekcji. Lekcje z zakupu umawiasz w ciągu 12 tygodni; okno możesz przedłużyć o {extension} tygodnie (raz na 12 tygodni). Od nieodbytych lekcji możesz odstąpić w ciągu 14 dni. Jeśli lektor odwoła lekcję, wybierzesz nowy termin albo zwrot za tę lekcję."
+  },
+  "purchase.slotsHint": {
+   "copyPurchase-pl": "Zaznacz od 1 do {n} terminów. Pierwszą lekcję rezerwujesz teraz, pozostałe możesz umówić później. Każda lekcja to jedno spotkanie z lektorem, 50 minut. Godziny są podane w czasie polskim."
+  },
+  "purchase.errBookingConsent": {
+   "copyPurchase-pl": "Zaznacz potwierdzenie, że kolejne terminy wybierzesz sam(a)."
+  }
+ }
+}
